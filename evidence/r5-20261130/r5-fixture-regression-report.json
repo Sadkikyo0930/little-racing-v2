@@ -1,0 +1,148 @@
+{
+  "supervisorCommentId": 7278290486,
+  "url": "http://127.0.0.1:8791/",
+  "checkedAt": "2026-11-30T12:52:25.776Z",
+  "checks": [
+    {
+      "name": "zero device insufficient coins (deficit=4000, zero_write)",
+      "result": "PASS",
+      "data": {
+        "status": "INSUFFICIENT_COINS",
+        "deficit": 4000,
+        "deducted": 0
+      }
+    },
+    {
+      "name": "funded device purchase->unlock->idempotent re-buy",
+      "result": "PASS",
+      "data": {
+        "first": "PURCHASED",
+        "deducted": 2000,
+        "second": "ALREADY_OWNED"
+      }
+    },
+    {
+      "name": "save/sync applies unlocked current vehicle",
+      "result": "PASS",
+      "data": {
+        "status": "APPLIED",
+        "warnings": []
+      }
+    },
+    {
+      "name": "save/sync rejects stale revision (conflict path)",
+      "result": "PASS",
+      "data": {
+        "status": "REVISION_CONFLICT",
+        "revision": 8
+      }
+    },
+    {
+      "name": "fixture seeds shards frag_common/frag_rare on first boot",
+      "result": "PASS",
+      "data": {
+        "fixture": "true",
+        "shards": [
+          "frag_common",
+          "frag_rare"
+        ],
+        "keys": [
+          "moto",
+          "frag_common",
+          "frag_rare",
+          "turtle"
+        ]
+      }
+    },
+    {
+      "name": "shards survive reload (persistence)",
+      "result": "PASS",
+      "data": {
+        "shards": [
+          "frag_common",
+          "frag_rare"
+        ],
+        "keys": [
+          "moto",
+          "frag_common",
+          "frag_rare",
+          "turtle"
+        ]
+      }
+    },
+    {
+      "name": "study gate ALLOW -> STUDY_PASSED/allowed:true",
+      "result": "PASS",
+      "data": {
+        "http": 200,
+        "json": {
+          "api": "r5_status",
+          "allowed": true,
+          "active": true,
+          "remaining_seconds": 1800,
+          "heartbeat_seconds": 10,
+          "reason": "STUDY_PASSED"
+        },
+        "scenario": "allowed",
+        "error": null
+      }
+    },
+    {
+      "name": "study gate DENY -> allowed:false",
+      "result": "PASS",
+      "data": {
+        "http": 200,
+        "json": {
+          "api": "r5_status",
+          "allowed": false,
+          "active": false,
+          "remaining_seconds": 1800,
+          "heartbeat_seconds": 10,
+          "reason": "STUDY_INCOMPLETE_OR_SCORE_UNVERIFIED"
+        },
+        "scenario": "denied",
+        "error": null
+      }
+    },
+    {
+      "name": "study gate QUOTA -> TIME_LIMIT_REACHED",
+      "result": "PASS",
+      "data": {
+        "http": 200,
+        "json": {
+          "api": "r5_status",
+          "allowed": false,
+          "active": false,
+          "remaining_seconds": 0,
+          "heartbeat_seconds": 10,
+          "reason": "TIME_LIMIT_REACHED"
+        },
+        "scenario": "quota",
+        "error": null
+      }
+    },
+    {
+      "name": "zero production cloud requests",
+      "result": "PASS",
+      "data": {
+        "cloud": []
+      }
+    }
+  ],
+  "fails": [],
+  "notes": [
+    {
+      "name": "garage body text sample (shard/kart names may be in shadow DOM)",
+      "result": "NOTE",
+      "data": "公网隔离试玩 · 模拟金币 · 无正式云调用\n重播生日彩蛋\n30:00"
+    },
+    {
+      "name": "page errors",
+      "result": "NOTE",
+      "data": []
+    }
+  ],
+  "errors": [],
+  "cloudRequests": [],
+  "pageErrors": []
+}

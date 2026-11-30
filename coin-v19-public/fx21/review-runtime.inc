@@ -6,13 +6,21 @@ if(fxReview){
  const snapshot=()=>{
   const p=$.player;
   const exhaust=p?.model.signatureFx?.exhaust;
-  return {id:p?.model.group.name,speed:p?.speed,boost:p?.boostTime,distance:p?.position.distanceTo(sp.camera.position),
+  const cam=sp.camera;
+  const v=cam.getWorldDirection(cam.position.clone().set(0,0,0));
+  const rv=n=>+Number(n).toFixed(4);
+  return {id:p?.model.group.name,speed:p?.speed,boost:p?.boostTime,distance:p?.position.distanceTo(cam.position),
    chase:yp.mode,fx:p?.model.signatureFx?.root.children.filter(n=>n.visible&&n.parent.visible).length||0,
    bloom:sp.bloom.enabled,fixed,clock:$.race?.raceTime??0,
    fire:exhaust?{kind:exhaust.event,serial:exhaust.serial,left:exhaust.left.energy,right:exhaust.right.energy}:null,
    steer:p?._steerSmooth,heading:p?.visualYaw,active:p?.model.signatureFx?.root.visible??false,time:fxRun,
    fps:sp.fps,geometries:sp.renderer.info.memory.geometries,textures:sp.renderer.info.memory.textures,
-   particles:vp.additive.life.reduce((n,x)=>n+(x>0),0)+vp.alpha.life.reduce((n,x)=>n+(x>0),0)};
+   particles:vp.additive.life.reduce((n,x)=>n+(x>0),0)+vp.alpha.life.reduce((n,x)=>n+(x>0),0),
+   camera:{mode:yp.mode,fixed:!!fixed,
+     position:{x:rv(cam.position.x),y:rv(cam.position.y),z:rv(cam.position.z)},
+     direction:{x:rv(v.x),y:rv(v.y),z:rv(v.z)},
+     fov:rv(cam.fov),
+     preset:fixed?'comparison':(p&&nativeCamera&&p.model.cam===nativeCamera.cam?'native':'comparison')}};
  };
  const setFixed=enabled=>{
   fixed=enabled;
@@ -23,6 +31,10 @@ if(fxReview){
   yp.mode=0;yp._init=false;
  };
  window.readFxReview=snapshot;
+ // R5 (supervisor 7278290486): opt-in hook to hand control back to REAL keyboard/touch
+ // input. Sets the scripted review override window to zero so KeyW/KeyS/KeyA/KeyD/KeyC
+ // drive the actual game loop again. Loopback review build only; no production change.
+ window.__r5RealDrive=()=>{fxRun=0;fxCruise=false;yp._init=false;if($.race)$.race.state=Wu.RACING;return {realDrive:true,clock:$.race?.raceTime??0};};
  if(fxCapture)window.captureFxReview=()=>new Promise(resolve=>{fxFramePending=resolve;});
  createReview(snapshot,async id=>{
   X.init();X.resume();fxRun=0;signatureAudio.stop();stopTigerRoar(X.ctx);

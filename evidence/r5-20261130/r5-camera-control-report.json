@@ -1,0 +1,377 @@
+{
+  "supervisorCommentId": 7278290486,
+  "build": "coin-v19-public/dist (rebuilt with R5 camera-snapshot hook)",
+  "url": "http://127.0.0.1:8791/?fx-review=1&fx-capture=1",
+  "checkedAt": "2026-11-30T12:49:18.282Z",
+  "checks": [
+    {
+      "name": "review hooks + R5 real-drive hook ready",
+      "result": "PASS",
+      "data": {
+        "readFx": true,
+        "captureFx": true,
+        "realDrive": true
+      }
+    },
+    {
+      "name": "tiger-kart camera switch is measurable (real coords/mode)",
+      "result": "PASS",
+      "data": {
+        "fixed": {
+          "mode": 0,
+          "fixed": true,
+          "position": {
+            "x": 16.8003,
+            "y": 22.5047,
+            "z": 2.14
+          },
+          "direction": {
+            "x": -0.9692,
+            "y": -0.2268,
+            "z": -0.0961
+          },
+          "fov": 67.9766,
+          "preset": "comparison"
+        },
+        "free": {
+          "mode": 0,
+          "fixed": false,
+          "position": {
+            "x": 11.3946,
+            "y": 22.2897,
+            "z": 2.0229
+          },
+          "direction": {
+            "x": -0.9657,
+            "y": -0.2356,
+            "z": -0.1089
+          },
+          "fov": 64.8621,
+          "preset": "native"
+        },
+        "positionDelta": 5.4112,
+        "directionDelta": 0.0159,
+        "modeChanged": true,
+        "presetChanged": true,
+        "fixedFlagTrue": true,
+        "freeFlagFalse": true
+      }
+    },
+    {
+      "name": "tiger-kart real KeyW accelerates",
+      "result": "PASS",
+      "data": {
+        "before": 17.956987743610924,
+        "after": 18.770281840568046
+      }
+    },
+    {
+      "name": "monster-truck camera switch is measurable (real coords/mode)",
+      "result": "PASS",
+      "data": {
+        "fixed": {
+          "mode": 0,
+          "fixed": true,
+          "position": {
+            "x": 20.9597,
+            "y": 22.4016,
+            "z": 5.9403
+          },
+          "direction": {
+            "x": -0.9739,
+            "y": -0.2129,
+            "z": -0.0788
+          },
+          "fov": 62.0513,
+          "preset": "comparison"
+        },
+        "free": {
+          "mode": 0,
+          "fixed": false,
+          "position": {
+            "x": 17.5843,
+            "y": 22.3114,
+            "z": 1.2704
+          },
+          "direction": {
+            "x": -0.9761,
+            "y": -0.2163,
+            "z": -0.0227
+          },
+          "fov": 62.0183,
+          "preset": "native"
+        },
+        "positionDelta": 5.7628,
+        "directionDelta": 0.0562,
+        "modeChanged": true,
+        "presetChanged": true,
+        "fixedFlagTrue": true,
+        "freeFlagFalse": true
+      }
+    },
+    {
+      "name": "monster-truck real KeyW accelerates",
+      "result": "PASS",
+      "data": {
+        "before": 17.568511286320895,
+        "after": 18.155188918455377
+      }
+    },
+    {
+      "name": "zero production cloud requests / zero bad resources",
+      "result": "PASS",
+      "data": {
+        "cloud": [],
+        "bad": []
+      }
+    }
+  ],
+  "fails": [],
+  "notes": [
+    {
+      "name": "tiger-kart real steer sign not resolved under software render",
+      "result": "NOTE",
+      "data": {
+        "steerD": -0.00228332438037312,
+        "steerA": 0.6534469184031528
+      }
+    },
+    {
+      "name": "tiger-kart real KeyC mode unchanged in review fixture",
+      "result": "NOTE",
+      "data": {
+        "before": 0,
+        "after": 0
+      }
+    },
+    {
+      "name": "tiger-kart perf sample count low (software render)",
+      "result": "NOTE",
+      "data": {
+        "sampleCount": 2,
+        "frameIntervals": 1,
+        "avgMs": 2027.8,
+        "fps": 0.493
+      }
+    },
+    {
+      "name": "tiger-kart perf is swiftshader software render, NOT real-device",
+      "result": "NOTE",
+      "data": {
+        "fps": 0.493,
+        "sampleCount": 2
+      }
+    },
+    {
+      "name": "monster-truck real steer sign not resolved under software render",
+      "result": "NOTE",
+      "data": {
+        "steerD": -0.014465779050038083,
+        "steerA": 0.5062064934532039
+      }
+    },
+    {
+      "name": "monster-truck real KeyC mode unchanged in review fixture",
+      "result": "NOTE",
+      "data": {
+        "before": 0,
+        "after": 0
+      }
+    },
+    {
+      "name": "monster-truck perf sample count low (software render)",
+      "result": "NOTE",
+      "data": {
+        "sampleCount": 2,
+        "frameIntervals": 1,
+        "avgMs": 2055.5,
+        "fps": 0.486
+      }
+    },
+    {
+      "name": "monster-truck perf is swiftshader software render, NOT real-device",
+      "result": "NOTE",
+      "data": {
+        "fps": 0.486,
+        "sampleCount": 2
+      }
+    },
+    {
+      "name": "page errors",
+      "result": "NOTE",
+      "data": []
+    }
+  ],
+  "errors": [],
+  "pageErrors": [],
+  "cloudRequests": [],
+  "badResources": [],
+  "karts": {
+    "tiger-kart": {
+      "cameraSamples": [
+        {
+          "fixed": {
+            "mode": 0,
+            "fixed": true,
+            "position": {
+              "x": 16.8003,
+              "y": 22.5047,
+              "z": 2.14
+            },
+            "direction": {
+              "x": -0.9692,
+              "y": -0.2268,
+              "z": -0.0961
+            },
+            "fov": 67.9766,
+            "preset": "comparison"
+          },
+          "free": {
+            "mode": 0,
+            "fixed": false,
+            "position": {
+              "x": 11.3946,
+              "y": 22.2897,
+              "z": 2.0229
+            },
+            "direction": {
+              "x": -0.9657,
+              "y": -0.2356,
+              "z": -0.1089
+            },
+            "fov": 64.8621,
+            "preset": "native"
+          },
+          "positionDelta": 5.4112,
+          "directionDelta": 0.0159,
+          "modeChanged": true,
+          "presetChanged": true,
+          "fixedFlagTrue": true,
+          "freeFlagFalse": true
+        }
+      ],
+      "keyDrive": {
+        "before": {
+          "speed": 17.956987743610924,
+          "steer": -0.00940867788434585,
+          "heading": -1.6175951421586787,
+          "cameraMode": 0
+        },
+        "afterW": {
+          "speed": 18.770281840568046,
+          "steer": -0.00228332438037312,
+          "heading": -1.6188710442388246
+        },
+        "afterD": {
+          "steer": -0.00228332438037312
+        },
+        "afterA": {
+          "steer": 0.6534469184031528
+        },
+        "afterC": {
+          "cameraMode": 0,
+          "fixed": true
+        },
+        "afterS": {
+          "speed": 19.263582561031587
+        }
+      },
+      "perf": {
+        "sampleCount": 2,
+        "frameIntervals": 1,
+        "avgMs": 2027.8,
+        "fps": 0.493
+      }
+    },
+    "monster-truck": {
+      "cameraSamples": [
+        {
+          "fixed": {
+            "mode": 0,
+            "fixed": true,
+            "position": {
+              "x": 20.9597,
+              "y": 22.4016,
+              "z": 5.9403
+            },
+            "direction": {
+              "x": -0.9739,
+              "y": -0.2129,
+              "z": -0.0788
+            },
+            "fov": 62.0513,
+            "preset": "comparison"
+          },
+          "free": {
+            "mode": 0,
+            "fixed": false,
+            "position": {
+              "x": 17.5843,
+              "y": 22.3114,
+              "z": 1.2704
+            },
+            "direction": {
+              "x": -0.9761,
+              "y": -0.2163,
+              "z": -0.0227
+            },
+            "fov": 62.0183,
+            "preset": "native"
+          },
+          "positionDelta": 5.7628,
+          "directionDelta": 0.0562,
+          "modeChanged": true,
+          "presetChanged": true,
+          "fixedFlagTrue": true,
+          "freeFlagFalse": true
+        }
+      ],
+      "keyDrive": {
+        "before": {
+          "speed": 17.568511286320895,
+          "steer": -0.03778022413030249,
+          "heading": -1.6026291784332543,
+          "cameraMode": 0
+        },
+        "afterW": {
+          "speed": 18.155188918455377,
+          "steer": -0.014465779050038083,
+          "heading": -1.6061951527425857
+        },
+        "afterD": {
+          "steer": -0.014465779050038083
+        },
+        "afterA": {
+          "steer": 0.5062064934532039
+        },
+        "afterC": {
+          "cameraMode": 0,
+          "fixed": true
+        },
+        "afterS": {
+          "speed": 18.50766195884791
+        }
+      },
+      "perf": {
+        "sampleCount": 2,
+        "frameIntervals": 1,
+        "avgMs": 2055.5,
+        "fps": 0.486
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "name": "tiger-kart-r5-camera-fixed.jpg",
+      "bytes": 128597,
+      "sha256": "197320ba4eafe0fa195b5e7f920d3606b4026a4a04ee6b39fba7b9877417c205",
+      "origin": "game canvas via window.captureFxReview()"
+    },
+    {
+      "name": "monster-truck-r5-camera-fixed.jpg",
+      "bytes": 130401,
+      "sha256": "f71eb8caf3005fa909ae5227a1f72b701b177070758793a83eee9b0a7f529895",
+      "origin": "game canvas via window.captureFxReview()"
+    }
+  ]
+}
