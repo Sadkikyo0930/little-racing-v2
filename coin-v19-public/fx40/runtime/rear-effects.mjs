@@ -112,9 +112,11 @@ void main(){
  float core=smoothstep(.16,.71,face)*(1.0-.19*t);
  float rimShape=smoothstep(.06,.58,face+.12*art.b);
  vec3 rim=mix(edgeColor,mainColor,rimShape);
- float highlight=core*.77+(art.r*.31+art.g*.10)*(.45+.55*core);
+ // Cap the white-hot contribution so the jet keeps its warm/cold identity
+ // instead of reading as a flat white column at chase-camera distance.
+ float highlight=(core*.77+(art.r*.31+art.g*.10)*(.45+.55*core))*.82;
  vec3 col=mix(rim,hot,clamp(highlight,0.0,1.0));
- col=mix(col,hot,.30*pow(art.r,3.0)*pow(core,.7));
+ col=mix(col,hot,.22*pow(art.r,3.0)*pow(core,.7));
  float edges=1.0-smoothstep(.85,1.0,t);
  float heat=.82+.18*art.a;
 
@@ -202,8 +204,14 @@ varying vec2 profile;
 void main(){
  float t=profile.x,e=abs(profile.y);
  float point=smoothstep(0.0,.065,t)*(1.0-smoothstep(.73,1.0,t));
- float moving=.38+.62*pow(.5+.5*cos(t*15.0-age*24.0),3.0);
- vec3 color=mix(mainColor,hot,1.0-smoothstep(.29,.72,e));
+ // Travelling pulses plus a per-strand phase so the contour never sits as a
+ // static white filament; reduced-motion callers drive power down instead.
+ float moving=.26+.74*pow(.5+.5*cos(t*15.0-age*24.0+mode*.9),3.0);
+ // Tint the strand body with the vehicle colour and reserve hot only for a
+ // soft core highlight (never a full white core = no white thin column).
+ float core=1.0-smoothstep(.16,.62,e);
+ vec3 color=mix(edgeColor,mainColor,smoothstep(.02,.52,e));
+ color=mix(color,hot,core*.34);
  gl_FragColor=vec4(color,point*(1.0-smoothstep(.73,1.0,e))*power*moving);
  #include <colorspace_fragment>
 }`;

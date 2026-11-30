@@ -92,7 +92,8 @@ void main(){
  float fiber=.5+.5*cos(a*4.0+t*22.0-age*27.0);
  vec3 rim=mix(edgeColor,mainColor,smoothstep(.10,.55,facing));
  float core=smoothstep(.13,.67,facing)*(1.0-.17*t);
- vec3 col=mix(rim,hot,clamp(core*.96+mix(fiber*.24,compression*.30,variant),0.0,1.0));
+ // Cap hot so the jet retains vehicle colour instead of a flat white column.
+ vec3 col=mix(rim,hot,clamp((core*.96+mix(fiber*.24,compression*.30,variant))*.82,0.0,1.0));
  gl_FragColor=vec4(col,(1.0-smoothstep(.87,1.0,t))*power);
  #include <colorspace_fragment>
 }`;
@@ -143,8 +144,11 @@ varying vec2 profile;
 void main(){
  float t=profile.x,e=abs(profile.y);
  float point=smoothstep(0.0,.065,t)*(1.0-smoothstep(.73,1.0,t));
- float moving=mode<.5||mode>3.5?.38+.62*pow(.5+.5*cos(t*15.0-age*24.0),3.0):1.0;
- vec3 color=mix(mainColor,hot,1.0-smoothstep(.29,.72,e));
+ // Keep the contour travelling and tinted; no static white filament.
+ float moving=mode<.5||mode>3.5?.26+.74*pow(.5+.5*cos(t*15.0-age*24.0+mode*.9),3.0):.58+.42*pow(.5+.5*cos(t*15.0-age*24.0),3.0);
+ float core=1.0-smoothstep(.16,.62,e);
+ vec3 color=mix(edgeColor,mainColor,smoothstep(.02,.52,e));
+ color=mix(color,hot,core*.34);
  gl_FragColor=vec4(color,point*(1.0-smoothstep(.73,1.0,e))*power*moving);
  #include <colorspace_fragment>
 }`;

@@ -1,0 +1,19 @@
+{
+  "webgl": true,
+  "renderer": "WebKit WebGL",
+  "compiles": {
+    "jetVertex": "OK",
+    "jetFragment": "OK",
+    "linesVertex": "OK",
+    "linesFragment": "OK",
+    "jetProgram": "OK",
+    "linesProgram": "OK",
+    "gradVS": "OK",
+    "gradFS": "OK"
+  },
+  "errors": [],
+  "console": [
+    "warning: [.WebGL-0x74f400108d00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+  ],
+  "checkedAt": "2026-11-30T00:19:47.843Z"
+}
