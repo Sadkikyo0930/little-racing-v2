@@ -4,8 +4,14 @@ from pathlib import Path
 
 tool=Path(__file__).resolve().parent
 base=Path(sys.argv[1]).resolve()
-out=(tool/'site').resolve()
-subprocess.run([sys.executable,'-X','utf8',str(base/'tools/build-rigged-preview.py'),str(out)],check=True)
+# AGO-WB-REAL-001 R2 (supervisor comment 7266817331): allow an isolated output
+# dir and optional --qa hook injection. Default behaviour is unchanged.
+opts=[a for a in sys.argv[2:] if a.startswith('--')]
+paths=[a for a in sys.argv[2:] if not a.startswith('--')]
+out=(Path(paths[0]).resolve() if paths else (tool/'site').resolve())
+cmd=[sys.executable,'-X','utf8',str(base/'tools/build-rigged-preview.py'),str(out)]
+if '--qa' in opts: cmd.append('--qa')
+subprocess.run(cmd,check=True)
 for name in ('coin-shop.mjs','coin-garage.mjs'):
     (out/'assets'/name).write_bytes((tool/name).read_bytes())
 page=out/'index.html'

@@ -1,0 +1,176 @@
+{
+  "supervisorCommentId": 7266817331,
+  "url": "http://127.0.0.1:8774/",
+  "checkedAt": "2026-11-30T02:55:27.419Z",
+  "checks": [
+    {
+      "name": "isolated save initial local coins",
+      "result": "PASS",
+      "data": {
+        "localCoins": 6500
+      }
+    },
+    {
+      "name": "simulated cloud coins (not production)",
+      "result": "PASS",
+      "data": {
+        "status": "本机金币 6,500云端可购买金币 6,500两份余额分开 · 本机金币不能用于新车"
+      }
+    },
+    {
+      "name": "purchase cancel keeps cloud balance",
+      "result": "PASS",
+      "data": {
+        "cloud": "本机金币 6,500云端可购买金币 6,500两份余额分开 · 本机金币不能用于新车"
+      }
+    },
+    {
+      "name": "cloud purchase deducted 6500 -> 2500 (local coins untouched)",
+      "result": "PASS",
+      "data": {
+        "cloud": "本机金币 6,500云端可购买金币 2,500两份余额分开 · 本机金币不能用于新车"
+      }
+    },
+    {
+      "name": "refresh keeps local save + cloud purchase",
+      "result": "PASS",
+      "data": {
+        "localCoins": 6500,
+        "localOwnedMoto": true,
+        "cloud": "本机金币 6,500云端可购买金币 2,500两份余额分开 · 本机金币不能用于新车"
+      }
+    },
+    {
+      "name": "monster-truck equipped and racing",
+      "result": "PASS",
+      "data": {
+        "activeKart": "monster-truck"
+      }
+    },
+    {
+      "name": "live race monster-truck",
+      "result": "PASS",
+      "data": {
+        "activeKart": "monster-truck",
+        "idle": {
+          "frames": 0,
+          "avgMs": null,
+          "fps": null,
+          "p50Ms": null,
+          "p95Ms": null
+        },
+        "cruise": null,
+        "speedAfterReverse": null,
+        "driftYaw": null,
+        "camChanged": false
+      }
+    },
+    {
+      "name": "live race tiger-kart",
+      "result": "PASS",
+      "data": {
+        "activeKart": "tiger-kart",
+        "idle": {
+          "frames": 2,
+          "avgMs": 156.2,
+          "fps": 6.402,
+          "p50Ms": 256.9,
+          "p95Ms": 256.9
+        },
+        "cruise": null,
+        "speedAfterReverse": null,
+        "driftYaw": null,
+        "camChanged": false
+      }
+    }
+  ],
+  "errors": [
+    "monster-truck keyboard-state: page.waitForFunction: Timeout 8000ms exceeded.",
+    "tiger-kart keyboard-state: page.waitForFunction: Timeout 8000ms exceeded."
+  ],
+  "pageErrors": [],
+  "cloudRequests": [],
+  "badResources": [],
+  "cars": {
+    "monster-truck": {
+      "label": "雷霆巨兽",
+      "wheels": 4,
+      "activeDriver": false,
+      "speedAfterReverse": null,
+      "driftYaw": null,
+      "camBefore": [
+        22.056130691325023,
+        22.7615656613225,
+        6.0289739843888395
+      ],
+      "camAfter": [
+        22.056130691325023,
+        22.7615656613225,
+        6.0289739843888395
+      ],
+      "render": {
+        "geometries": 308,
+        "textures": 75,
+        "frame": 432,
+        "calls": 1,
+        "triangles": 1,
+        "points": 0,
+        "lines": 0
+      }
+    },
+    "tiger-kart": {
+      "label": "虎啸流星",
+      "wheels": 4,
+      "activeDriver": true,
+      "speedAfterReverse": null,
+      "driftYaw": null,
+      "camBefore": [
+        21.339693766310443,
+        23.3615656613225,
+        6.8237809625134975
+      ],
+      "camAfter": [
+        21.339693766310443,
+        23.3615656613225,
+        6.8237809625134975
+      ],
+      "render": {
+        "geometries": 310,
+        "textures": 76,
+        "frame": 480,
+        "calls": 1,
+        "triangles": 1,
+        "points": 0,
+        "lines": 0
+      }
+    }
+  },
+  "frameStats": {
+    "monster-truck": {
+      "idle": {
+        "frames": 0,
+        "avgMs": null,
+        "fps": null,
+        "p50Ms": null,
+        "p95Ms": null
+      },
+      "cruise": null
+    },
+    "tiger-kart": {
+      "idle": {
+        "frames": 2,
+        "avgMs": 156.2,
+        "fps": 6.402,
+        "p50Ms": 256.9,
+        "p95Ms": 256.9
+      },
+      "cruise": null
+    }
+  },
+  "screenshots": [
+    "E:\\塔防\\racing-AGO-WB-REAL-001\\evidence\\r2-live-20261130\\monster-truck-chase.png",
+    "E:\\塔防\\racing-AGO-WB-REAL-001\\evidence\\r2-live-20261130\\monster-truck-keyc.png",
+    "E:\\塔防\\racing-AGO-WB-REAL-001\\evidence\\r2-live-20261130\\tiger-kart-chase.png",
+    "E:\\塔防\\racing-AGO-WB-REAL-001\\evidence\\r2-live-20261130\\tiger-kart-keyc.png"
+  ]
+}

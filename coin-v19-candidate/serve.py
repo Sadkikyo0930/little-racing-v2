@@ -95,9 +95,11 @@ def run():
     cli=argparse.ArgumentParser()
     cli.add_argument('--bind',default='127.0.0.1')
     cli.add_argument('--port',type=int,default=8769)
+    # AGO-WB-REAL-001 R2: optional site dir for isolated QA builds; default unchanged.
+    cli.add_argument('--site',default=None)
     args=cli.parse_args()
     cloud=DemoCloud()
-    site=Path(__file__).resolve().parent/'site'
+    site=Path(args.site).resolve() if args.site else (Path(__file__).resolve().parent/'site')
 
     class Handler(SimpleHTTPRequestHandler):
         extensions_map={**SimpleHTTPRequestHandler.extensions_map,'.mjs':'text/javascript','.js':'text/javascript'}
