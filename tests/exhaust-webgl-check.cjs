@@ -2,7 +2,17 @@
 // Extracts the authored GLSL from the runtime and compiles it with WebGL1.
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require('C:/Users/Administrator/WorkBuddy/2026-11-13-09-09-50/ae86/e2e/node_modules/playwright');
+// AGO-WB-REAL-001 R1 (supervisor comment 7265404376): remove hardcoded personal
+// absolute paths. Resolve Playwright from the normal module graph first, then
+// from an operator-supplied PLAYWRIGHT_MODULE_DIR. This script never installs
+// or fetches dependencies.
+function loadChromium() {
+  try { return require('playwright').chromium; } catch (_) {}
+  const dir = process.env.PLAYWRIGHT_MODULE_DIR;
+  if (dir) return require(path.join(dir, 'playwright')).chromium;
+  throw new Error('Playwright not found. Set PLAYWRIGHT_MODULE_DIR to an existing node_modules directory; do not install.');
+}
+const chromium = loadChromium();
 
 const src = fs.readFileSync(path.resolve(__dirname, '../coin-v19-public/fx40/runtime/rear-effects.mjs'), 'utf8');
 function between(startMark, from = 0) {
@@ -19,11 +29,14 @@ const lineV = shared + between('const linesVertex=sharedVertex+`').body;
 const lineF = between('const linesFragment=`').body;
 
 (async () => {
-  const browser = await chromium.launch({
+  // Prefer an operator-supplied browser path; otherwise let Playwright use its
+  // own resolved browser. No personal/absolute path is baked into the script.
+  const launchOpts = {
     headless: true,
-    executablePath: 'C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe',
     args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
-  });
+  };
+  if (process.env.PLAYWRIGHT_CHROMIUM_PATH) launchOpts.executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+  const browser = await chromium.launch(launchOpts);
   const page = await browser.newPage({ viewport: { width: 900, height: 520 } });
   const logs = [];
   page.on('console', m => logs.push(m.type() + ': ' + m.text()));
@@ -83,7 +96,7 @@ const lineF = between('const linesFragment=`').body;
       Object.entries(r.compiles).map(([k, v]) => k + ': ' + v).join('\n') +
       '\nErrors: ' + r.errors.length;
   }, result);
-  const evDir = path.resolve(__dirname, '../evidence');
+  const evDir = path.resolve(process.env.EVIDENCE_DIR || path.join(__dirname, '../evidence'));
   fs.mkdirSync(evDir, { recursive: true });
   await page.screenshot({ path: path.join(evDir, 'exhaust-webgl-check.png') });
   const summary = { ...result, console: logs, checkedAt: new Date().toISOString() };
