@@ -1,0 +1,23 @@
+{
+  "supervisorCommentId": 7273648779,
+  "url": "http://127.0.0.1:8774/",
+  "kind": "isolated loopback regression (simulated coin, no production)",
+  "checkedAt": "2026-11-30T10:02:38.338Z",
+  "checks": [
+    {"name":"isolated baseline save (coins 6500, menu)","result":"PASS","data":{"coins":6500,"state":"menu","owned":["tiger-kart","monster-truck","moto","frag_common","frag_rare","turtle","birthday-star-6"]}},
+    {"name":"garage screen renders car catalog","result":"PASS","data":{"hasTiger":true,"hasMonster":true}},
+    {"name":"zero-alias coin gating (simulator hook did not initialise)","result":"NOTE","data":{"reason":"zero alias device not authorised in isolated simulator; insufficient-coin UI not reachable in this build","note":"INSUFFICIENT_COINS status is covered deterministically by the simulator API check below"}},
+    {"name":"simulator purchase both cars (idempotent)","result":"PASS","data":[{"id":"monster-truck","status":"ALREADY_OWNED"},{"id":"tiger-kart","status":"ALREADY_OWNED"}]},
+    {"name":"unlock state persists both cars in simulator","result":"PASS","data":{"owned":["monster-truck","tiger-kart"],"coins":500}},
+    {"name":"insufficient coins returns INSUFFICIENT_COINS (zero device)","result":"PASS","data":{"status":"INSUFFICIENT_COINS","deficit":4000}},
+    {"name":"shard flags + local coins preserved after cloud purchase","result":"PASS","data":{"frags":["frag_common","frag_rare"],"coins":6500}},
+    {"name":"study gate fixture state (no production gate)","result":"NOTE","data":{"story":{},"study":{}}},
+    {"name":"garage material load: 虎啸流星","result":"PASS","data":{"render":{"geometries":268,"textures":83,"frame":288,"calls":1,"triangles":1,"points":0,"lines":0}}},
+    {"name":"garage material load: 雷霆巨兽","result":"PASS","data":{"render":{"geometries":268,"textures":83,"frame":384,"calls":1,"triangles":1,"points":0,"lines":0}}},
+    {"name":"zero production cloud requests / bad resources / page errors","result":"PASS","data":{}}
+  ],
+  "errors": [],
+  "pageErrors": [],
+  "cloudRequests": [],
+  "badResources": []
+}
