@@ -1,0 +1,22 @@
+{
+  "supervisorCommentId": 7273648779,
+  "kind": "DEBUG phase-freeze shader-level capture (NOT in-game live telemetry)",
+  "note": "Isolated candidate build mounts no fx40 flame on the two rigged karts (model.flames=[]); this uses the real authored GLSL + real mesh topology at frozen phase to make the exhaust differences reproducible and inspectable.",
+  "checkedAt": "2026-11-30T09:58:33.484Z",
+  "webgl": true,
+  "renderer": "WebKit WebGL",
+  "compiles": {"jetVS":"OK","jetFS":"OK","jetProgram":"OK","linesVS":"OK","linesFS":"OK","linesProgram":"OK"},
+  "errors": [],
+  "frames": [
+    {"car":"tiger-kart","state":"idle","litPixels":0,"whiteCorePixels":0,"meanColor":null},
+    {"car":"tiger-kart","state":"launch","litPixels":6220,"whiteCorePixels":0,"meanColor":[169,125,92]},
+    {"car":"tiger-kart","state":"cruise","litPixels":6005,"whiteCorePixels":0,"meanColor":[153,115,88]},
+    {"car":"tiger-kart","state":"drift","litPixels":6908,"whiteCorePixels":0,"meanColor":[184,133,96]},
+    {"car":"tiger-kart","state":"nitro","litPixels":9493,"whiteCorePixels":0,"meanColor":[209,141,97]},
+    {"car":"monster-truck","state":"idle","litPixels":0,"whiteCorePixels":0,"meanColor":null},
+    {"car":"monster-truck","state":"launch","litPixels":6766,"whiteCorePixels":0,"meanColor":[105,147,183]},
+    {"car":"monster-truck","state":"cruise","litPixels":6551,"whiteCorePixels":0,"meanColor":[97,135,167]},
+    {"car":"monster-truck","state":"drift","litPixels":7604,"whiteCorePixels":0,"meanColor":[112,157,196]},
+    {"car":"monster-truck","state":"nitro","litPixels":10844,"whiteCorePixels":0,"meanColor":[119,169,217]}
+  ]
+}
