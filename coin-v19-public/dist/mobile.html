@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#172a44">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="小小赛车 V2 · 隔离手机试玩 · 两车直选 · 真实触屏 · 零生产请求">
+<title>双车试玩 · 小小赛车 V2（隔离试玩）</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' blob: data:; frame-src 'self' about: blob:; worker-src 'self' blob:">
+<!-- Isolated runtime: scoped storage, simulated coins, blocked production cloud, watermark. -->
+<script src="./preview-runtime.js"></script>
+<!-- Read-only cross-origin request counter for verification (should stay empty). -->
+<script>
+window.__cloudRequests=[];
+(function(){const _f=window.fetch?window.fetch.bind(window):null;if(!_f)return;
+  window.fetch=function(input,options){try{const u=new URL(typeof input==='string'?input:input.url,location.href);
+    if(u.origin!==location.origin)window.__cloudRequests.push(u.origin+u.pathname);}catch(e){}
+    return _f(input,options);};})();
+</script>
+<link rel="stylesheet" href="./handling-lab.css">
+<style>
+  #camrow{position:fixed;z-index:2;bottom:max(calc(env(safe-area-inset-bottom) + 62px),72px);left:max(env(safe-area-inset-left),10px);display:flex;gap:5px;flex-wrap:wrap}
+  #camrow button{min-height:33px}
+  #brand{position:fixed;z-index:2;top:max(env(safe-area-inset-top),8px);left:50%;transform:translateX(-50%);font:600 12px/1.2 system-ui;color:#ffe8a8;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap}
+  /* Keep the touch pedals unobstructed: move the runtime's debug replay button above the pedals. */
+  body>button{top:auto!important;bottom:max(calc(env(safe-area-inset-bottom) + 120px),132px)!important}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="3D 双车隔离试玩"></canvas>
+<div id="brand">隔离试玩 · 模拟金币 · 无正式云调用</div>
+<header>
+  <div class="top"><a href="./">返回游戏</a><h1>双车试玩</h1><button id="mute" aria-pressed="false">静音</button></div>
+  <div id="cars" aria-label="测试车辆">
+    <button data-car="tiger-kart" aria-pressed="true">虎啸流星</button>
+    <button data-car="monster-truck" aria-pressed="false">雷霆巨兽</button>
+    <button data-car="red" aria-pressed="false">红色赛车</button>
+  </div>
+  <div id="zones" aria-label="测试路段">
+    <button data-zone="straight">直线</button><button data-zone="turns">连续弯</button>
+    <button data-zone="grass">草地</button><button data-zone="mud">泥地</button>
+    <button data-zone="gravel">碎石</button><button data-zone="ramp">坡道</button>
+  </div>
+</header>
+<aside class="telemetry" aria-live="off"><strong id="speed">0 km/h</strong><span id="ground">沥青</span><span id="skill"></span></aside>
+<p id="status" role="status"></p>
+<div id="camrow" aria-label="镜头切换">
+  <button data-cam="chase" aria-pressed="true">追尾镜头</button>
+  <button data-cam="close" aria-pressed="false">近机位</button>
+</div>
+<div class="tests"><button id="compare">三车实测</button><a href="./handling-audio.html">音效试听</a></div>
+<dialog id="results"><form method="dialog"><button value="close">返回赛道</button></form><h2>三车实测</h2><p>普通模式 · 同起点 · 同输入 · 游戏物理</p><div id="measurements"></div></dialog>
+<div id="controls">
+  <div class="steer"><button data-hold="left" aria-label="左转">‹</button><button data-hold="right" aria-label="右转">›</button></div>
+  <div class="drive"><button id="boost">氮气</button><button data-hold="brake">刹车</button><button data-hold="gas">油门</button></div>
+</div>
+<script type="module" src="./mobile-lab.mjs"></script>
+</body>
+</html>
