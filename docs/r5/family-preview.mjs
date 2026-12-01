@@ -1,6 +1,8 @@
 import {previewStorage} from './isolation-storage.mjs';
 import {getDevice} from './grant.mjs';
-import {createSyncController} from './family-sync-controller.mjs';
+import {createSyncController, hasOldProgress} from './family-sync-controller.mjs';
+import {needsMigrationConfirm, confirmIsolatedBaseline} from './sync-gate.mjs';
+import {retryDecision} from './sync-retry.mjs';
 
 let controller, timer, captureQueued = false;
 const labels = {SYNCING:'正在同步', SYNCED:'已同步', RESTORED:'已从云端恢复',
@@ -9,6 +11,8 @@ const labels = {SYNCING:'正在同步', SYNCED:'已同步', RESTORED:'已从云�
   REVIEW_REQUIRED:'同步需检查，保留本机进度', LOCAL_SAVE_REVIEW_REQUIRED:'发现旧存档，需家长检查',
   SYNC_DISABLED_PROD:'隔离保护：禁止正式家庭', MIGRATION_NOT_CONFIRMED:'测试家庭尚未建立基线'};
 function render(state) {
+  // REWORK-02: expose controller status to the retry wrapper.
+  try { dispatchEvent(new CustomEvent('r5-sync-status', {detail: state})); } catch {}
   let badge = document.getElementById('r5-sync-badge');
   if (!badge) {
     badge = document.createElement('button'); badge.id = 'r5-sync-badge'; badge.type = 'button';
@@ -48,8 +52,13 @@ export function scheduleFamilySync() {
   clearTimeout(timer); timer = setTimeout(() => controller.sync(), 300);
 }
 export async function prepareFamilyPreview() {
-  // Set only by the separately approved, verified production migration.
-  if (previewStorage.getItem('r5.family-sync.migration-confirmed.v1') !== 'true') return true;
+  // REWORK-02: gate now has a real writer. Empty devices establish an isolated
+  // baseline; devices with an old save stay behind LOCAL_SAVE_REVIEW_REQUIRED
+  // (confirmIsolatedBaseline refuses them). No production data is touched.
+  if (needsMigrationConfirm(previewStorage)) {
+    const confirmed = confirmIsolatedBaseline(previewStorage, hasOldProgress);
+    if (!confirmed.ok) { render({status:'LOCAL_SAVE_REVIEW_REQUIRED'}); return true; }
+  }
   const deviceToken = getDevice();
   if (!deviceToken) { location.replace('./bind.html'); return false; }
   controller = createSyncController({storage: previewStorage, deviceToken, onStatus: render,
@@ -66,5 +75,14 @@ export async function prepareFamilyPreview() {
   addEventListener('pagehide', () => controller.capture());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) controller.sync(); });
   setInterval(() => { if (!document.hidden) controller.sync(); }, 15000);
+  // REWORK-02: bounded backoff for recoverable failures. Observe the sync-state
+  // key written by the controller; review/conflict states are never auto-retried.
+  let retryAttempt = 0, retryTimer = null;
+  addEventListener('r5-sync-status', e => {
+    const st = e.detail, d = retryDecision(st?.status, retryAttempt);
+    clearTimeout(retryTimer);
+    if (!d.retry) return;
+    retryTimer = setTimeout(() => { retryAttempt++; controller.sync({retryBlocked:true}); }, d.delayMs);
+  });
   return true;
 }
