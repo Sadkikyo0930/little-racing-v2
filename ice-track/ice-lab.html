@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>冰雪大冒险 · 隔离试玩（AGO-WB-REAL-002 P1）</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
+<style>
+  html,body{margin:0;height:100%;background:#0a1626;color:#eaf4ff;font:14px system-ui;overflow:hidden;touch-action:none}
+  #wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+  #hud{position:absolute;top:8px;left:8px;z-index:3;background:#0d2036cc;border:1px solid #2c4b6b;border-radius:10px;padding:8px 10px;line-height:1.5;max-width:60vw}
+  #hud b{color:#8fd3ff}
+  #warn{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:4;color:#ffd166;font-weight:700;text-shadow:0 0 8px #000;opacity:0;transition:opacity .2s}
+  #warn.on{opacity:1}
+  #note{position:absolute;bottom:6px;right:8px;z-index:3;color:#9fc4e8;font-size:11px}
+  canvas{width:100%;height:100%;display:block}
+  #btns{position:absolute;bottom:14px;left:14px;z-index:3;display:flex;gap:8px}
+  #btns button{width:62px;height:62px;border-radius:50%;border:2px solid #3b6188;background:#173a5ccc;color:#eaf4ff;font-size:22px;touch-action:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+  <div id="hud">冰雪大冒险 · 隔离试玩<br>圈数 <b id="lap">0/3</b> · 相位 <b id="phase">正常</b><br>速度 <b id="speed">0</b> km/h · 抓地 <b id="grip">1.00</b><br>雪人奖励 <b id="reward">0</b> · 预警 <b id="cone">—</b></div>
+  <div id="warn">⚠ 暴风雪来袭 / 冰锥预警</div>
+  <div id="btns"><button id="left">◀</button><button id="right">▶</button></div>
+  <div id="note">隔离试玩 · 无正式云调用 · 非上线版本</div>
+</div>
+<script type="module" src="./ice-lab.mjs"></script>
+</body>
+</html>
