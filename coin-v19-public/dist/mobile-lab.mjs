@@ -5,6 +5,8 @@ import {createRiggedKart,loadRiggedKart} from './assets/rigged-karts.mjs';
 import {handling,groundTypes,damp,clamp} from './assets/vehicle-feel.mjs';
 import {SignatureAudio,playSignature,stopTigerRoar} from './assets/vehicle-audio.mjs';
 import {updateSignatureVisual} from './assets/vehicle-effects.mjs';
+// FX-INTEGRATE-05: reusable C-scheme flame, selected by the boss (params locked, two-car colours preserved).
+import {createCFlame} from './assets/c-flame.mjs';
 import {zones,length,width,center,elevation,surfaceColor,makeTrack} from './handling-terrain.mjs';
 import {benchmark,vehicles} from './handling-benchmark.mjs';
 
@@ -97,6 +99,9 @@ function makeParticles(limit){
 const particles=makeParticles(lite?90:180);
 const audio=new SignatureAudio();
 let ctx, bus, muted=false, player, id='red', zone='straight', generation=0, boostCooldown=0;
+// FX-INTEGRATE-05: one reusable C flame mounted on the current rigged kart body.
+const cFlame=createCFlame();
+let flameEnv=0; // smoothed 0..1 envelope driven by real driving telemetry (ignite/sustain/dissipate).
 const trialChaseScale=vehicle=>vehicle==='red'?1:.86;
 const held=new Set(), keys={ArrowUp:'gas',KeyW:'gas',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'brake',KeyS:'brake',ShiftLeft:'drift'};
 // MOBILE-01/02 minimal increment: a real camera-mode toggle (close-up vs chase).
@@ -123,6 +128,7 @@ function reset(next=zone){
     player.signature.effectBoost=player.signature.boostFlash=player.signature.visualDrive=0;
     player.model.signatureFx?.resetExhaust(player.signature.boostSequence,player.signature.launchSequence);
   }
+  flameEnv=0;cFlame.setEnv(0);
   boostCooldown=0;
   const scale=trialChaseScale(id);
   camera.position.set(p.x,p.y+4.6*scale,p.z-8.2*scale);camera.lookAt(p.x,1.35+p.y,p.z+4);
@@ -136,7 +142,17 @@ async function select(next){
     if(current!==generation)return;
     const model=next==='red'?stockModel(stockCar,1):createRiggedKart(next);
     const old=player;
+    // Detach the C flame from the previous body before disposing it.
+    if(old?.model?.body)cFlame.root.removeFromParent();
     player=new KartPhysics(scene,stockCar,{model:next==='red'?{...model}:model,mode:'normal',isPlayer:true});
+    // FX-INTEGRATE-05: mount the selected C flame on the rigged kart body at the verified
+    // rear outlets; hide the legacy fx40 tail so schemes never stack. Red stock car keeps its original look.
+    if(next!=='red'&&player.model?.body){
+      cFlame.setCar(next);player.model.body.add(cFlame.root);cFlame.setVisible(true);
+      if(player.model.signatureFx?.root)player.model.signatureFx.root.visible=false;
+    }else{
+      cFlame.setVisible(false);cFlame.root.removeFromParent();
+    }
     // All stock model instances use their generated default name.
     old?.dispose();id=next;reset();
     if(!muted&&next!=='red')playSignature(ctx,bus,next,'garage');
@@ -204,8 +220,18 @@ function frame(now){
     if(player.position.z>length||player.position.z<-12||player.position.y<-5) reset();
     player.syncVisual(dt);updateSignatureVisual(player,dt,particles,lite?1:2,camera);particles.update(dt);
     if(!muted&&ctx?.state==='running'&&player.signature)audio.update(ctx,bus,player.signature,player.speed);
-    const p=player.position,yaw=player.visualYaw,fx=player.signature?.effectBoost||0;
-    const distance=(id==='monster-truck'?8.4:7.6)+fx*(id==='tiger-kart'?1.7:1.0), height=id==='monster-truck'?4.9:4.6;
+    // FX-INTEGRATE-05: derive the C-flame envelope from REAL driving telemetry.
+    // boost (nitro) drives a bright sustained core; speed/throttle give a low idle flame;
+    // releasing both decays smoothly to zero (stop/dissipate), never a constant-on column.
+    const fx=player.signature?.effectBoost||0;
+    const throttle=player.signature?.throttle||0;
+    const speedN=clamp(Math.abs(player.speed)/30,0,1);
+    const targetEnv=clamp(Math.max(fx,throttle*.34+speedN*.22),0,1);
+    flameEnv+=(targetEnv-flameEnv)*(1-Math.exp(-(targetEnv>flameEnv?10:4)*dt));
+    cFlame.setEnv(flameEnv);cFlame.update(dt,performance.now()/1000);
+    const p=player.position,yaw=player.visualYaw;
+    // Camera pulled slightly closer (FX-INTEGRATE-05) while keeping forward view via lookAhead below.
+    const distance=(id==='monster-truck'?7.35:6.75)+fx*(id==='tiger-kart'?1.7:1.0), height=id==='monster-truck'?4.25:4.05;
     const scale=trialChaseScale(id)*camFactor(), follow=distance*scale;
     desired.set(p.x-Math.sin(yaw)*follow,p.y+height*scale,p.z-Math.cos(yaw)*follow);
     target.set(p.x+Math.sin(yaw)*4,p.y+1.23,p.z+Math.cos(yaw)*4);
@@ -222,6 +248,9 @@ function frame(now){
 window.__mobileDemo=()=>({car:id,cameraMode,zone,lite,
   speed:player?Math.round(Math.abs(player.speed)*3.6):0,
   hasSignatureFx:!!player?.model?.signatureFx,
+  legacyFxVisible:player?.model?.signatureFx?.root?.visible??null,
+  cFlame:cFlame.info(),
+  cameraDist:player?+camera.position.distanceTo(player.position).toFixed(3):null,
   renderer:renderer?{geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}:null,
   cloudRequests:window.__cloudRequests||[]});
 void select('tiger-kart');requestAnimationFrame(frame);
