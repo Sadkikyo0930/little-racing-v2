@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#12233b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="小小赛车 V2 · 动态尾焰实验室 · 三方案对比 · 隔离试玩 · 零生产请求">
+<title>动态尾焰实验室 · 小小赛车 V2（隔离试玩）</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' blob: data:; frame-src 'self' about: blob:; worker-src 'self' blob:">
+<script src="./preview-runtime.js"></script>
+<style>
+  :root{font-family:system-ui,-apple-system,sans-serif;color:#f4f8ff;background:#12233b;color-scheme:dark}
+  *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .panel{position:fixed;z-index:3;background:#0e1c30e8;border:1px solid #41608c;border-radius:12px;backdrop-filter:blur(6px)}
+  #top{top:max(env(safe-area-inset-top),6px);left:max(env(safe-area-inset-left),6px);right:max(env(safe-area-inset-right),6px);padding:7px 9px}
+  #top .row{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+  #top h1{font-size:clamp(13px,3.4vw,18px);margin:0 5px 5px 0;color:#ffe8b0}
+  #schemeName{font-size:12px;color:#fff3d0;margin-left:2px}
+  button{min-height:32px;padding:6px 9px;border:1px solid #6f8ec0;border-radius:10px;background:#173357;color:inherit;font:600 12.5px/1.1 system-ui;touch-action:manipulation}
+  button[aria-pressed=true]{background:#ffe39c;color:#2b2113;border-color:#ffe39c}
+  .lbl{font-size:11px;color:#9fc0e8;margin-right:2px}
+  #left{left:max(env(safe-area-inset-left),6px);top:max(calc(env(safe-area-inset-top) + 96px),102px);padding:7px 8px;display:grid;gap:5px;max-width:42vw}
+  #left .grp{display:flex;gap:4px;flex-wrap:wrap}
+  #right{right:max(env(safe-area-inset-right),6px);top:max(calc(env(safe-area-inset-top) + 96px),102px);padding:7px 9px;font-size:11px;line-height:1.5;text-align:right}
+  #perf{color:#9fe6c0;font-variant-numeric:tabular-nums}
+  #note{color:#ffd28a;max-width:46vw;font-size:10.5px}
+  #bottom{left:max(env(safe-area-inset-left),6px);right:max(env(safe-area-inset-right),6px);bottom:max(calc(env(safe-area-inset-bottom) + 22px),28px);padding:6px 9px;display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  #bottom .sl{display:flex;align-items:center;gap:4px;flex:1 1 130px;min-width:120px}
+  #bottom input[type=range]{flex:1;min-width:70px}
+  #bottom .v{font-variant-numeric:tabular-nums;color:#ffe8b0;font-size:11px;min-width:26px;text-align:right}
+  #status{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:max(env(safe-area-inset-bottom),3px);font:11px system-ui;color:#bcd4f2;text-shadow:0 1px 3px #000;white-space:nowrap}
+  /* Hide the isolation runtime's debug-only birthday replay button: not relevant to the flame lab. */
+  body>button{display:none!important}
+  @media (orientation:portrait){#left{top:max(calc(env(safe-area-inset-top) + 150px),156px)}#right{top:max(calc(env(safe-area-inset-top) + 150px),156px)}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="动态尾焰实验室 3D 预览"></canvas>
+<div id="top" class="panel">
+  <div class="row"><h1>动态尾焰实验室</h1><span id="schemeName">C 动态 Shader 火焰 + 少量粒子</span></div>
+  <div class="row">
+    <span class="lbl">方案</span>
+    <button data-scheme="0" aria-pressed="false">A 翻页</button>
+    <button data-scheme="1" aria-pressed="false">B 粒子</button>
+    <button data-scheme="2" aria-pressed="true">C Shader</button>
+    <span class="lbl">阶段</span>
+    <button data-phase="ignite" aria-pressed="false">启动</button>
+    <button data-phase="sustain" aria-pressed="true">持续</button>
+    <button data-phase="stop" aria-pressed="false">停止消散</button>
+    <button id="demo">▶ 演示全程</button>
+  </div>
+  <div class="row" style="margin-top:5px">
+    <span class="lbl">角度</span>
+    <button data-angle="chase" aria-pressed="true">追尾</button>
+    <button data-angle="side" aria-pressed="false">侧视</button>
+    <button data-angle="close" aria-pressed="false">近尾</button>
+    <button data-angle="high" aria-pressed="false">高机位</button>
+    <span class="lbl">车辆</span>
+    <button data-car="tiger-kart" aria-pressed="true">虎啸流星</button>
+    <button data-car="monster-truck" aria-pressed="false">雷霆巨兽</button>
+  </div>
+</div>
+<div id="left" class="panel">
+  <div class="grp"><span class="lbl">实际车尾喷口比例：两车独立坐标与半径，火焰随车身缩放挂载</span></div>
+  <div class="grp"><span class="lbl">A=动态纹理翻页 · B=CPU 粒子喷射 · C=GLSL 噪声火焰 + 少量火星（三套独立实现）</span></div>
+</div>
+<div id="right" class="panel">
+  <div id="perf">FPS —</div>
+  <div id="note">模拟预览：Chromium/WebGL 软件渲染，帧率不代表真机；真实 iPhone/Safari 未实测。</div>
+</div>
+<div id="bottom" class="panel">
+  <div class="sl"><span class="lbl">长度</span><input id="rng-length" type="range" min="30" max="240" value="135"><span class="v" id="val-length">1.35</span></div>
+  <div class="sl"><span class="lbl">宽度</span><input id="rng-width" type="range" min="40" max="200" value="100"><span class="v" id="val-width">1.00</span></div>
+  <div class="sl"><span class="lbl">强度</span><input id="rng-intensity" type="range" min="20" max="180" value="100"><span class="v" id="val-intensity">1.00</span></div>
+</div>
+<p id="status" role="status">加载中…</p>
+<script type="module" src="./fx-lab.mjs"></script>
+</body>
+</html>
