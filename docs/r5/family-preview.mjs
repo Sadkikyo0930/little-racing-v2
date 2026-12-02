@@ -67,6 +67,9 @@ function render(state) {
         const ok = verifyApproval(approval.token, {device: isolatedDevice(), familyId: FAMILY_ID,
           operation: 'replay-events', verifySession: () => live});
         if (!ok.ok) { render({status:'PARENT_AUTH_FAILED', error: ok.reason}); return; }
+        // REWORK-07/P0-1: 仅绑定真实服务端 verify 回执（含真实 remaining_seconds），
+        // 供 controller 同步重放校验使用；禁止任何人工构造的 ok:true。
+        approval.token.__liveVerify = live;
         approval.token.__verified = {device: isolatedDevice(), familyId: FAMILY_ID, operation: 'replay-events'};
         const r = controller.replayQuarantined(replayable, approval.token);
         approval.token.used = true;
@@ -222,13 +225,18 @@ export async function prepareFamilyPreview() {
     baseUrl: ISOLATED_BASE, allowedBase: ISOLATED_BASE,
     verifyApproval: (t) => {
       const v = t?.__verified;
-      if (v && v.device === deviceToken && v.familyId === FAMILY_ID && v.operation === t?.operation)
-        return verifyApproval(t, {device: deviceToken, familyId: FAMILY_ID,
-          operation: t.operation, verifySession: () => ({ok: true, device: deviceToken,
-            familyId: FAMILY_ID, account: t.account, operation: t.operation, remaining_seconds: 60})});
-      // No live gateway binding was established: fail closed.
+      // REWORK-07/P0-1: 旧实现曾在此用硬编码 true 回执伪造授权（已移除）。
+      // 新契约：只接受绑定在 token 上的「真实服务端 verify 回执」（__liveVerify），
+      // 且字段必须与设备/家庭/操作/账号逐项一致、remaining_seconds>0；缺回执一律 fail-closed。
+      const live = t?.__liveVerify;
+      const bound = v && v.device === deviceToken && v.familyId === FAMILY_ID &&
+        v.operation === t?.operation && live && live.ok === true &&
+        live.device === deviceToken && live.familyId === FAMILY_ID &&
+        live.account === t?.account && live.operation === t?.operation &&
+        Number(live.remaining_seconds) > 0;
+      // 不再构造 ok:true；verifySession 仅回传真实服务端回执，缺失则 ok:false（fail-closed）。
       return verifyApproval(t, {device: deviceToken, familyId: FAMILY_ID,
-        operation: t?.operation, verifySession: () => ({ok: false})});
+        operation: t?.operation, verifySession: () => bound ? live : {ok: false}});
     },
     onStatus: render, onRestore: () => { try { dispatchEvent(new Event('r5-family-restored')); } catch {} },
     onEvent: (name, detail) => { try { dispatchEvent(new CustomEvent(name, {detail})); } catch {} }});
