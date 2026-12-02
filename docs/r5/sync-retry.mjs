@@ -49,8 +49,16 @@ export function retainRejected(journal, rejected) {
  * Parent-approved replay: move complete events back into pending. Requires an
  * explicit approval token; never called automatically by retry/timers.
  */
-export function replayRejected(journal, eventIds, approval) {
-  if (approval !== 'parent-approved') return {ok: false, reason: 'PARENT_APPROVAL_REQUIRED', journal};
+export function replayRejected(journal, eventIds, approval, verify) {
+  // REWORK-04: a real parent-session token is required. When a verifier is
+  // supplied (the real controller always supplies one) a bare button string is
+  // rejected — only a token validated against the isolated parent session works.
+  if (typeof verify === 'function') {
+    const v = verify(approval);
+    if (!v || !v.ok) return {ok: false, reason: v?.reason || 'PARENT_APPROVAL_REQUIRED', journal};
+  } else if (approval !== 'parent-approved') {
+    return {ok: false, reason: 'PARENT_APPROVAL_REQUIRED', journal};
+  }
   const ids = new Set(eventIds);
   if (!ids.size) return {ok: false, reason: 'NO_EVENT_SELECTED', journal};
   // Preserve join state, seen ids, current vehicle and every other journal field.

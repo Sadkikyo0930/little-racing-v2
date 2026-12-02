@@ -27,7 +27,7 @@ export function hasOldProgress(storage) {
 // newer gameplay. No migration, backup upload or production-family write exists here.
 export function createSyncController({storage, fetchImpl = globalThis.fetch.bind(globalThis),
   baseUrl, deviceToken, expectedFamily = PRODUCTION_FAMILY, onStatus = () => {}, onRestore = () => {},
-  onEvent = () => {}}) {
+  onEvent = () => {}, verifyApproval}) {
   let journal = parse(storage.getItem(JOURNAL), {joined: false, seen: [], pending: [], current: 'red', currentDirty: false});
   journal.quarantined ||= [];
   let flight, rerun = false, lastStatus;
@@ -57,7 +57,13 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       return {ok: true, status: res.status, text: async () => text};
     } finally { clearTimeout(timer); }
   }
-  const base = baseUrl || 'https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5';
+  // REWORK-04: no silent fallback to the real gateway. The isolated candidate
+  // must be given an explicit test base and must never target the production
+  // family. Production defaults are blocked below by productionBlocked().
+  const REAL_GATEWAY = 'https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5';
+  const gatewayBlocked = () => expectedFamily === TEST_FAMILY &&
+    (!baseUrl || String(baseUrl).includes('normal-goose'));
+  const base = gatewayBlocked() ? '' : (baseUrl || REAL_GATEWAY);
   async function getCloud() {
     if (!deviceToken) throw new Error('R5_DEVICE_REQUIRED');
     return JSON.parse(await (await guardedFetch(base + '/v1/racing/save/get', {
@@ -81,6 +87,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   }
   async function join({confirmReplace = false} = {}) {
     if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
+    if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
     if (journal.joined) return sync();
     if (hasOldProgress(storage) && !confirmReplace) return state('LOCAL_SAVE_REVIEW_REQUIRED');
     try {
@@ -107,6 +114,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   }
   async function run(retryBlocked = false) {
     if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
+    if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
     if (!journal.joined) return join();
     if (journal.blocked && (!retryBlocked || ['REVIEW_REQUIRED','EVENT_CONFLICT'].includes(journal.blocked))) return state(journal.blocked, {queued:journal.pending.length, authoritative_coins:journal.authoritativeCoins});
     // Serialize one browser's calls, including periodic refresh and reconnect.
@@ -187,10 +195,12 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   return {join, sync, capture, getState: () => lastStatus, joined: () => journal.joined,
     blocked: () => journal.blocked || null, pending: () => copy(journal.pending), quarantined: () => copy(journal.quarantined),
     replayQuarantined(eventIds, approval) {
-      const result = replayRejected(journal, eventIds, approval);
+      // REWORK-04: real parent-session token required; a bare button string is
+      // rejected by replayRejected once a verifier is supplied.
+      const result = replayRejected(journal, eventIds, approval, verifyApproval);
       if (!result.ok) return result;
       journal = result.journal; persist(); state('PENDING', {queued: journal.pending.length});
-      emit('r5-sync-replay', {eventIds: [...eventIds], approval});
+      emit('r5-sync-replay', {eventIds: [...eventIds], account: approval?.account || null});
       return result;
     },
     queueEvent(event) { if (!journal.joined) throw new Error('RESTORE_REQUIRED'); journal.pending.push(copy(event)); persist(); state('PENDING'); },
