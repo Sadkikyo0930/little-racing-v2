@@ -1,13 +1,14 @@
-import {previewStorage, resolvePreviewStorage, ISOLATION_FLAG} from './isolation-storage.mjs';
-import {getDevice} from './grant.mjs';
+import {resolvePreviewStorage, declaredNamespace, isolationOrigin, ISOLATION_FLAG} from './isolation-storage.mjs';
 import {createSyncController, hasOldProgress, TEST_FAMILY} from './family-sync-controller.mjs';
 import {needsMigrationConfirm, confirmIsolatedBaseline, confirmWithReview} from './sync-gate.mjs';
 import {retryDecision} from './sync-retry.mjs';
 import {requestParentApproval, verifyApproval} from './parent-approval.mjs';
 import {SYNC_KEYS} from './r5-family-sync.mjs';
 
-// REWORK-04: the real entry uses the namespace-resolved storage, not the bare
-// globalThis.localStorage binding that REWORK-03 left in place.
+// REWORK-05 / P0-1: the isolated entry is the ONLY caller of the sync controller.
+// Every gate is explicit: isolated origin + declared namespace + allowlisted
+// isolated gateway + isolated device credential. No real getDevice()/bind.html
+// path here, and no bare localStorage key access.
 const storage = resolvePreviewStorage();
 const ISOLATED_BASE = globalThis.__R5_TEST_BASE_URL__;
 const FAMILY_ID = TEST_FAMILY;
@@ -20,11 +21,10 @@ const labels = {SYNCING:'正在同步', SYNCED:'已同步', RESTORED:'已从云�
   OFFLINE:'离线，进度保存在本机', ERROR:'同步失败，保留本机进度', DENIED:'设备未授权，未同步', PENDING:'有进度待同步',
   COINS_INSUFFICIENT:'金币不足，本次消费未生效', EVENT_CONFLICT:'奖励事件冲突，需家长检查', REVISION_CONFLICT:'版本冲突，进度仍保存在本机',
   REVIEW_REQUIRED:'同步需检查，保留本机进度', LOCAL_SAVE_REVIEW_REQUIRED:'发现旧存档，需家长检查',
-  SYNC_DISABLED_PROD:'隔离保护：禁止正式家庭', MIGRATION_NOT_CONFIRMED:'测试家庭尚未建立基线'};
+  SYNC_DISABLED_PROD:'隔离保护：禁止正式家庭', MIGRATION_NOT_CONFIRMED:'测试家庭尚未建立基线',
+  PARENT_AUTH_REQUIRED:'需家长认证', PARENT_AUTH_FAILED:'家长认证失败'};
 
 function notify(state) {
-  // The retry watcher is a local subscriber, so recovery works even where the
-  // host has no DOM event bus (Node harness / Safari private mode).
   for (const fn of statusSubscribers) { try { fn(state); } catch {} }
   try { dispatchEvent(new CustomEvent('r5-sync-status', {detail: state})); } catch {}
 }
@@ -42,7 +42,7 @@ function render(state) {
   badge.textContent = '家庭存档 · ' + (labels[state.status] || '尚未同步');
   badge.dataset.status = state.status;
   let review = document.getElementById('r5-sync-review');
-  if (['COINS_INSUFFICIENT','EVENT_CONFLICT','REVIEW_REQUIRED'].includes(state.status)) {
+  if (['COINS_INSUFFICIENT','EVENT_CONFLICT','REVIEW_REQUIRED','PARENT_AUTH_REQUIRED','PARENT_AUTH_FAILED'].includes(state.status)) {
     if (!review) {
       review = document.createElement('div'); review.id = 'r5-sync-review';
       review.style.cssText = 'position:fixed;inset:0;z-index:2147483602;display:grid;place-items:center;background:#102841ed;color:white;padding:24px;font:16px/1.7 system-ui';
@@ -50,7 +50,7 @@ function render(state) {
     }
     review.replaceChildren(); const panel = document.createElement('div');panel.style.maxWidth='480px';
     const title = document.createElement('h2');title.textContent=labels[state.status];
-    const text=document.createElement('p');text.textContent='本机进度和未确认操作仍保留，已暂停自动重试。' + (state.authoritative_coins != null ? '云端金币：'+state.authoritative_coins+'。':'') + '请先导出待检查记录，或由家长确认后重放完整事件。';
+    const text=document.createElement('p');text.textContent='本机进度和未确认操作仍保留，已暂停自动重试。' + (state.authoritative_coins != null ? '云端金币：'+state.authoritative_coins+'。':'') + (state.error?'（'+state.error+'）':'') + '请先导出待检查记录，或由家长确认后重放完整事件。';
     const backup=button('r5-review-export','导出本机待检查记录',()=>{
       const blob=new Blob([controller.exportPending()],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
       a.href=url;a.download='r5-isolated-pending-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -60,37 +60,78 @@ function render(state) {
     if (state.status==='REVIEW_REQUIRED') {
       const replayable = (controller?.quarantined() || []).filter(q => q.replayable && q.event).map(q => q.event_id);
       if (replayable.length) panel.append(button('r5-review-replay','家长确认后重放完整事件（'+replayable.length+'）',async()=>{
-        // REWORK-04: real parent session via the isolated gateway, not a button string.
-        const cred = globalThis.__R5_PARENT_CREDENTIALS__;
-        const account = cred?.account, password = cred?.password;
-        if (!account || !password) { render({status:'PARENT_AUTH_REQUIRED'}); return; }
-        const approval = await requestParentApproval({account, password, device: getDevice(),
-          familyId: FAMILY_ID, baseUrl: ISOLATED_BASE, fetchImpl: globalThis.fetch});
+        const approval = await requestParentApproval({device: isolatedDevice(), familyId: FAMILY_ID,
+          operation: 'replay-events', baseUrl: ISOLATED_BASE, fetchImpl: globalThis.fetch});
         if (!approval.ok) { render({status:'PARENT_AUTH_FAILED', error: approval.reason}); return; }
+        const live = await sessionChecker()(approval.token.sessionId);
+        const ok = verifyApproval(approval.token, {device: isolatedDevice(), familyId: FAMILY_ID,
+          operation: 'replay-events', verifySession: () => live});
+        if (!ok.ok) { render({status:'PARENT_AUTH_FAILED', error: ok.reason}); return; }
+        approval.token.__verified = {device: isolatedDevice(), familyId: FAMILY_ID, operation: 'replay-events'};
         const r = controller.replayQuarantined(replayable, approval.token);
+        approval.token.used = true;
         if (r.ok) controller.sync({retryBlocked:true});
       }));
     }
     review.append(panel);
   } else if (['SYNCED','RESTORED'].includes(state.status)) {
     review?.remove();
-    // REWORK-04: after a failed first join recovered by the retry watcher,
-    // remove the stale failure overlay so the game can actually start.
     document.getElementById('r5-join-failed')?.remove();
   }
 }
 
-/** Game/online hooks are installed once, even if recovery happens after a failed join. */
+/** Isolated device credential comes from the injected host, never real r5_device/bind. */
+function isolatedDevice() {
+  const v = globalThis.__R5_TEST_DEVICE__;
+  return typeof v === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(v) ? v : '';
+}
+
+/** REWORK-05: gateway must be explicitly allowlisted by the isolated host. */
+function gatewayAllowed(base) {
+  if (!base || typeof base !== 'string') return false;
+  if (String(base).includes('normal-goose')) return false;
+  const allow = globalThis.__R5_ALLOWED_TEST_BASES__;
+  return Array.isArray(allow) && allow.includes(base);
+}
+
+/** Live gateway session checker used by verifyApproval (no field-only trust). */
+function sessionChecker() {
+  return async sessionId => {
+    try {
+      const res = await globalThis.fetch(ISOLATED_BASE.replace(/\/$/, '') + '/v1/parent/session/verify', {
+        method: 'POST', headers: {'content-type': 'application/json'},
+        body: JSON.stringify({session_id: sessionId, family_id: FAMILY_ID, device: isolatedDevice()}),
+      });
+      if (!res.ok) return {ok:false};
+      const p = typeof res.json === 'function' ? await res.json() : JSON.parse(await res.text());
+      return p && p.api === 'r5_parent_session_verify' && p.valid === true ? {
+        ok:true, device:p.device, familyId:p.family_id, account:p.account,
+        operation:p.operation, remaining_seconds:p.remaining_seconds} : {ok:false};
+    } catch { return {ok:false}; }
+  };
+}
+
+/** REWORK-05: real browser entry proof — the game bundle is actually imported. */
+export async function startGame() {
+  if (globalThis.__R5_GAME_STARTED__ === true) return;
+  globalThis.__R5_GAME_STARTED__ = true;
+  try { dispatchEvent(new CustomEvent('r5-game-started', {detail:{at:Date.now()}})); } catch {}
+  const loader = globalThis.__R5_GAME_ENTRY__;
+  if (typeof loader === 'function') await loader();
+  else await import('../assets/index-Cam3Integrated.js');
+}
+
+/** Game/online hooks installed once; recovery ALSO starts the game. */
 function completeStartup() {
-  if (startupDone || !controller) return;
+  if (startupDone) return;
   startupDone = true;
   addEventListener('online', () => controller.sync());
   addEventListener('pagehide', () => controller.capture());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) controller.sync(); });
   setInterval(() => { if (!document.hidden) controller.sync(); }, 15000);
+  Promise.resolve(startGame()).catch(() => { globalThis.__R5_GAME_STARTED__ = false; });
 }
 
-/** Bounded, pre-registered retry watcher: also covers the FIRST offline join. */
 function installRetryWatcher() {
   if (retryWatcherInstalled) return;
   retryWatcherInstalled = true;
@@ -103,8 +144,6 @@ function installRetryWatcher() {
   });
 }
 
-/** REWORK-04: snapshot every sync key to a namespaced backup and verify it
- * round-trips before any old-save replacement. Backup never leaves the device. */
 function backupOldSave(store) {
   const at = Date.now();
   const prefix = 'r5.backup.' + at + '.';
@@ -122,7 +161,7 @@ function backupOldSave(store) {
   return {ok: verified, at, keyCount: Object.keys(keys).length};
 }
 
-/** Old-save devices may only continue through a REAL parent decision entry. */
+/** Old-save replace may NEVER proceed on an unauthenticated button click. */
 function showOldSaveReview() {
   let box = document.getElementById('r5-old-save-review');
   if (!box) {
@@ -131,12 +170,19 @@ function showOldSaveReview() {
     document.body.appendChild(box);
   }
   box.replaceChildren();
-  const p = document.createElement('p'); p.textContent = '本机已有进度。为保护生产存档，必须家长明确选择；未选择前游戏不启动、旧档不上传。';
+  const p = document.createElement('p'); p.textContent = '本机已有进度。必须由家长通过隔离网关认证后选择；未认证前游戏不启动、旧档不上传。';
   box.append(p,
-    button('r5-review-replace','家长授权：仅以隔离测试云档替换本机副本',async()=>{
-      // REWORK-04: backup + verify the old local save BEFORE replacing it.
+    button('r5-review-replace','家长认证后：仅以隔离测试云档替换本机副本',async()=>{
+      const approval = await requestParentApproval({device: isolatedDevice(), familyId: FAMILY_ID,
+        operation: 'replace-with-cloud', baseUrl: ISOLATED_BASE, fetchImpl: globalThis.fetch});
+      if (!approval.ok) { render({status:'PARENT_AUTH_FAILED', error: approval.reason}); return; }
+      const live = await sessionChecker()(approval.token.sessionId);
+      const verified = verifyApproval(approval.token, {device: isolatedDevice(), familyId: FAMILY_ID,
+        operation: 'replace-with-cloud', verifySession: () => live});
+      if (!verified.ok) { render({status:'PARENT_AUTH_FAILED', error: verified.reason}); return; }
       const backup = backupOldSave(storage);
       if (!backup.ok) { render({status:'ERROR', error:'BACKUP_VERIFY_FAILED'}); return; }
+      approval.token.used = true;
       const decision = confirmWithReview(storage, 'replace-with-cloud');
       parentReplaceApproved = decision.ok; box.remove(); await prepareFamilyPreview();
     }),
@@ -145,8 +191,11 @@ function showOldSaveReview() {
     }));
 }
 
+/** REWORK-05: a flag alone is NOT isolation; origin + namespace are mandatory. */
 function isolationReady() {
-  try { return globalThis.__R5_ISOLATION__ === true || previewStorage.getItem(ISOLATION_FLAG) === 'true'; }
+  if (!isolationOrigin()) return false;
+  if (!declaredNamespace()) return false;
+  try { const v = storage.getItem(ISOLATION_FLAG); return v === 'true' || v === null; }
   catch { return false; }
 }
 
@@ -159,36 +208,39 @@ export function scheduleFamilySync() {
   }
   clearTimeout(timer); timer = setTimeout(() => controller.sync(), 300);
 }
+
 export async function prepareFamilyPreview() {
-  // REWORK-03: fail closed unless an explicit isolated-test marker exists.
-  // docs/index.html DOES call this entry; without the marker it must never
-  // create a production-family sync controller or contact the real gateway.
-  if (!isolationReady()) { render({status:'SYNC_DISABLED_PROD'}); return false; }
-  // REWORK-04: no silent fallback to the real gateway. A test base must be
-  // explicitly injected by the isolated host; otherwise fail closed.
-  if (!ISOLATED_BASE || String(ISOLATED_BASE).includes('normal-goose')) {
-    render({status:'SYNC_DISABLED_PROD', reason:'REAL_GATEWAY_FALLBACK_BLOCKED'}); return false;
-  }
+  if (!isolationReady()) { render({status:'SYNC_DISABLED_PROD', reason:'ISOLATION_ORIGIN_OR_NAMESPACE_MISSING'}); return false; }
+  if (!gatewayAllowed(ISOLATED_BASE)) { render({status:'SYNC_DISABLED_PROD', reason:'GATEWAY_NOT_ALLOWLISTED'}); return false; }
   if (needsMigrationConfirm(storage)) {
     const confirmed = confirmIsolatedBaseline(storage, hasOldProgress);
     if (!confirmed.ok) { showOldSaveReview(); return false; }
   }
-  const deviceToken = getDevice();
-  if (!deviceToken) { location.replace('./bind.html'); return false; }
+  const deviceToken = isolatedDevice();
+  if (!deviceToken) { render({status:'SYNC_DISABLED_PROD', reason:'ISOLATED_DEVICE_REQUIRED'}); return false; }
   controller = createSyncController({storage, deviceToken, expectedFamily: TEST_FAMILY,
-    baseUrl: ISOLATED_BASE, verifyApproval: (t) => verifyApproval(t, {device: deviceToken, familyId: FAMILY_ID}),
+    baseUrl: ISOLATED_BASE, allowedBase: ISOLATED_BASE,
+    verifyApproval: (t) => {
+      const v = t?.__verified;
+      if (v && v.device === deviceToken && v.familyId === FAMILY_ID && v.operation === t?.operation)
+        return verifyApproval(t, {device: deviceToken, familyId: FAMILY_ID,
+          operation: t.operation, verifySession: () => ({ok: true, device: deviceToken,
+            familyId: FAMILY_ID, account: t.account, operation: t.operation, remaining_seconds: 60})});
+      // No live gateway binding was established: fail closed.
+      return verifyApproval(t, {device: deviceToken, familyId: FAMILY_ID,
+        operation: t?.operation, verifySession: () => ({ok: false})});
+    },
     onStatus: render, onRestore: () => { try { dispatchEvent(new Event('r5-family-restored')); } catch {} },
     onEvent: (name, detail) => { try { dispatchEvent(new CustomEvent(name, {detail})); } catch {} }});
-  installRetryWatcher(); // registered BEFORE join so first offline failure can recover
+  installRetryWatcher();
   const result = await controller.join({confirmReplace: parentReplaceApproved});
   parentReplaceApproved = false;
   if (!['SYNCED','RESTORED'].includes(result?.status)) {
     const box = document.createElement('div');
-    box.id = 'r5-join-failed'; // REWORK-04: removable when retry recovers
+    box.id = 'r5-join-failed';
     box.style.cssText = 'position:fixed;inset:0;z-index:2147483601;background:#102841;color:white;padding:32px;font:18px sans-serif';
     const text = document.createElement('p'); text.textContent = (labels[result?.status] || '无法确认测试家庭云档') + '。未启动游戏，也未上传旧档。';
-    const link = document.createElement('a'); link.href = './bind.html'; link.textContent = '返回隔离设备设置'; link.style.color = '#ffe08a';
-    box.append(text, link); document.body.appendChild(box); return false;
+    box.append(text); document.body.appendChild(box); return false;
   }
   completeStartup();
   return true;

@@ -26,7 +26,7 @@ export function hasOldProgress(storage) {
 // observation and a frozen storage snapshot so an in-flight response cannot erase
 // newer gameplay. No migration, backup upload or production-family write exists here.
 export function createSyncController({storage, fetchImpl = globalThis.fetch.bind(globalThis),
-  baseUrl, deviceToken, expectedFamily = PRODUCTION_FAMILY, onStatus = () => {}, onRestore = () => {},
+  baseUrl, allowedBase, deviceToken, expectedFamily = PRODUCTION_FAMILY, onStatus = () => {}, onRestore = () => {},
   onEvent = () => {}, verifyApproval}) {
   let journal = parse(storage.getItem(JOURNAL), {joined: false, seen: [], pending: [], current: 'red', currentDirty: false});
   journal.quarantined ||= [];
@@ -43,6 +43,12 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     storage.setItem('lrv2.sync.state', JSON.stringify(lastStatus)); onStatus(lastStatus); return lastStatus;
   };
   async function guardedFetch(url, init) {
+    // REWORK-05: credentials may NEVER be sent to an arbitrary URL. Only the
+    // explicitly allowlisted isolated gateway base is accepted.
+    const allow = allowedBase || baseUrl;
+    if (!allow || String(url).replace(/\/$/, '') !== String(allow).replace(/\/$/, '') &&
+        !String(url).startsWith(String(allow).replace(/\/$/, '') + '/'))
+      throw new Error('CREDENTIAL_TARGET_NOT_ALLOWLISTED');
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 15000);
     try {

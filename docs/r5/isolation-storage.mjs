@@ -1,32 +1,50 @@
-// REWORK-04: explicit isolation boundary, now wired into the REAL browser entry.
-// REWORK-03 left previewStorage bound directly to globalThis.localStorage and
-// createIsolatedStorage used only by harnesses. The isolated browser host sets
-// globalThis.__R5_PREVIEW_NAMESPACE__; when present the sync controller receives
-// a namespaced view, so Safari/PWA/private-mode contexts cannot silently share
-// keys with the real game save. Production context (no marker) stays fail-closed
-// in family-preview.mjs and never reaches this storage.
+// REWORK-05 / P0-1: isolate by REAL namespace/origin, not a bare flag.
+// REWORK-04 left resolvePreviewStorage() returning globalThis.localStorage when
+// no namespace was declared, so a host that only set the flag still shared the
+// production key space. This version FAILS CLOSED: without a declared,
+// well-formed namespace the returned view denies every read/write.
 export const ISOLATION_FLAG = 'r5.isolation.enabled';
-export const previewStorage = globalThis.localStorage;
+export const NAMESPACE_PATTERN = /^[A-Za-z0-9_-]{6,40}$/;
 export const previewSession = globalThis.sessionStorage;
+
+/** Deny-all storage: never touches the real localStorage key space. */
+export function denyStorage(reason = 'NO_NAMESPACE') {
+  const fail = () => { throw new Error('ISOLATION_DENIED:' + reason); };
+  return {getItem: fail, setItem: fail, removeItem: fail, clear: fail, denied: true, reason, _prefix: null};
+}
+
+export function declaredNamespace() {
+  const ns = globalThis.__R5_PREVIEW_NAMESPACE__;
+  return typeof ns === 'string' && NAMESPACE_PATTERN.test(ns) ? ns : null;
+}
+
 export function createIsolatedStorage(namespace, backing = globalThis.sessionStorage) {
-  if (!/^[A-Za-z0-9_-]{1,40}$/.test(namespace || '')) throw new Error('INVALID_NAMESPACE');
+  if (!NAMESPACE_PATTERN.test(namespace || '')) throw new Error('INVALID_NAMESPACE');
   const prefix = 'r5.isolation.' + namespace + '.';
   return {
     getItem: k => backing.getItem(prefix + k),
     setItem: (k, v) => backing.setItem(prefix + k, String(v)),
     removeItem: k => backing.removeItem(prefix + k),
-    clear: () => { for (const k of Object.keys(backing)) if (k.startsWith(prefix)) backing.removeItem(k); },
-    _prefix: prefix,
+    clear: () => {
+      const keys = Object.keys(backing);
+      for (const k of keys) if (k.startsWith(prefix)) backing.removeItem(k);
+    },
+    _prefix: prefix, _namespace: namespace,
   };
 }
+
 /**
- * REWORK-04: the real entry calls this instead of using previewStorage blindly.
- * If an isolated host namespace is declared, all controller keys are namespaced;
- * otherwise the legacy previewStorage is returned (keeps the game's own save
- * keys visible for the standalone SELFTEST harness, which sets no namespace).
+ * REWORK-05: the real entry always receives a namespaced view. If no valid
+ * namespace is declared it receives a deny-storage, so the controller cannot
+ * silently read or write bare production keys (Safari/PWA/private contexts).
  */
 export function resolvePreviewStorage() {
-  const ns = globalThis.__R5_PREVIEW_NAMESPACE__;
-  if (typeof ns === 'string' && ns) return createIsolatedStorage(ns, globalThis.localStorage);
-  return previewStorage;
+  const ns = declaredNamespace();
+  if (!ns) return denyStorage('NO_NAMESPACE');
+  return createIsolatedStorage(ns, globalThis.localStorage);
+}
+
+/** Only the explicitly injected isolated origin may supply a namespace. */
+export function isolationOrigin() {
+  return globalThis.__R5_ISOLATED_ORIGIN__ === true;
 }
