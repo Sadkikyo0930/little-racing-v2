@@ -1,5 +1,6 @@
 import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTx, buildPatch,
   SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
+import {retainRejected, replayRejected, bridgeCloudCoins} from './sync-retry.mjs';
 
 // The production family's ID is not a test fixture. Tests must inject the isolated family.
 export const PRODUCTION_FAMILY = 'little-growth-family-001';
@@ -25,11 +26,18 @@ export function hasOldProgress(storage) {
 // observation and a frozen storage snapshot so an in-flight response cannot erase
 // newer gameplay. No migration, backup upload or production-family write exists here.
 export function createSyncController({storage, fetchImpl = globalThis.fetch.bind(globalThis),
-  baseUrl, deviceToken, expectedFamily = PRODUCTION_FAMILY, onStatus = () => {}, onRestore = () => {}}) {
+  baseUrl, deviceToken, expectedFamily = PRODUCTION_FAMILY, onStatus = () => {}, onRestore = () => {},
+  onEvent = () => {}}) {
   let journal = parse(storage.getItem(JOURNAL), {joined: false, seen: [], pending: [], current: 'red', currentDirty: false});
   journal.quarantined ||= [];
   let flight, rerun = false, lastStatus;
   const persist = () => storage.setItem(JOURNAL, JSON.stringify(journal));
+  // REWORK-03: never join/sync a production family from this isolated candidate.
+  const productionBlocked = () => expectedFamily === PRODUCTION_FAMILY;
+  const emit = (name, detail) => {
+    storage.setItem('lrv2.sync.last-event', JSON.stringify({name, detail, at: Date.now()}));
+    onEvent(name, detail);
+  };
   const state = (status, extra = {}) => {
     lastStatus = {status, synced: status === 'SYNCED', ...extra};
     storage.setItem('lrv2.sync.state', JSON.stringify(lastStatus)); onStatus(lastStatus); return lastStatus;
@@ -72,6 +80,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     persist();
   }
   async function join({confirmReplace = false} = {}) {
+    if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
     if (journal.joined) return sync();
     if (hasOldProgress(storage) && !confirmReplace) return state('LOCAL_SAVE_REVIEW_REQUIRED');
     try {
@@ -82,6 +91,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       const before = Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]));
       try {
         writeLocalSave(storage, cloud.save);
+        bridgeCloudCoins(storage, cloud.save, emit);
         storage.setItem('lrv2.garage.meta', JSON.stringify({version:4,createdAt:Date.now(),migratedAt:Date.now()}));
         // SDK intentionally preserves .tx; history belongs to the old device,
         // and must never be replayed into the new baseline.
@@ -96,6 +106,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     } catch (error) { return state('ERROR', {error: error.message}); }
   }
   async function run(retryBlocked = false) {
+    if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
     if (!journal.joined) return join();
     if (journal.blocked && (!retryBlocked || ['REVIEW_REQUIRED','EVENT_CONFLICT'].includes(journal.blocked))) return state(journal.blocked, {queued:journal.pending.length, authoritative_coins:journal.authoritativeCoins});
     // Serialize one browser's calls, including periodic refresh and reconnect.
@@ -123,10 +134,11 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       const result = await api.sync();
       const rejected = (response?.rejected_events || []).filter(r => r.reason !== 'DUPLICATE_EVENT_ID_IN_REQUEST');
       if (rejected.length) {
-        for (const rejection of rejected) journal.quarantined.push({
-          event: copy(journal.pending.find(e => e.event_id === rejection.event_id) || null), ...rejection, at:Date.now()});
-        const dead = new Set(rejected.map(r => r.event_id));
-        journal.pending = journal.pending.filter(e => !dead.has(e.event_id));
+        // REWORK-03: the controller itself uses retainRejected, keeping the FULL
+        // event so a parent-approved replay can really re-submit it.
+        const kept = retainRejected(journal, rejected);
+        journal.quarantined = kept.quarantined;
+        journal.pending = kept.pending;
         journal.blocked = 'REVIEW_REQUIRED'; persist();
       }
       if (response?.status !== 'APPLIED' || !response?.save) {
@@ -150,6 +162,10 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       const before = Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]));
       try {
         writeLocalSave(storage, response.save);
+        // REWORK-03: cloud authoritative coins are actually bridged into the
+        // local game key by the controller, not only by a test helper.
+        const bridged = bridgeCloudCoins(storage, response.save, emit);
+        journal.coinBridge = {at: Date.now(), ok: bridged.ok, coins: bridged.coins ?? null};
         journal.current = readLocalSave(storage).current.vehicle || 'red'; journal.currentDirty = false; delete journal.blocked; delete journal.authoritativeCoins; persist();
       } catch (error) {
         for (const [k,v] of Object.entries(before)) v == null ? storage.removeItem(k) : storage.setItem(k,v);
@@ -170,6 +186,13 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   }
   return {join, sync, capture, getState: () => lastStatus, joined: () => journal.joined,
     blocked: () => journal.blocked || null, pending: () => copy(journal.pending), quarantined: () => copy(journal.quarantined),
+    replayQuarantined(eventIds, approval) {
+      const result = replayRejected(journal, eventIds, approval);
+      if (!result.ok) return result;
+      journal = result.journal; persist(); state('PENDING', {queued: journal.pending.length});
+      emit('r5-sync-replay', {eventIds: [...eventIds], approval});
+      return result;
+    },
     queueEvent(event) { if (!journal.joined) throw new Error('RESTORE_REQUIRED'); journal.pending.push(copy(event)); persist(); state('PENDING'); },
     exportPending: () => JSON.stringify({journal, raw:Object.fromEntries(SYNC_KEYS.map(k => [k,storage.getItem(k)]))},null,2)};
 }

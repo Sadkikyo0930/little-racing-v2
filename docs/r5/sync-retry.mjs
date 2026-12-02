@@ -1,12 +1,12 @@
-// REWORK-02 / P0-1 fix #2 + #3: recoverable failures never retried, and
-// rejected events were permanently dropped from pending. Pure helpers here are
-// used by a wrapper around createSyncController and are directly unit-testable.
+// REWORK-03 / P0-1: retry policy + full-event quarantine + coin bridge.
+// REWORK-02 introduced these helpers but they were only called by tests.
+// They are now imported and used by family-sync-controller.mjs itself.
 
-/** Statuses that are safe to retry automatically (never REVIEW_REQUIRED/conflict). */
-export const RETRYABLE = new Set(['OFFLINE', 'ERROR', 'DENIED', 'PENDING', 'SYNCING']);
+/** Statuses safe to retry automatically. DENIED needs re-authorisation; SYNCING is in flight. */
+export const RETRYABLE = new Set(['OFFLINE', 'ERROR', 'PENDING']);
 export const HARD_BLOCK = new Set([
-  'REVIEW_REQUIRED', 'LOCAL_SAVE_REVIEW_REQUIRED', 'EVENT_CONFLICT',
-  'SYNC_DISABLED_PROD', 'MIGRATION_NOT_CONFIRMED',
+  'REVIEW_REQUIRED', 'LOCAL_SAVE_REVIEW_REQUIRED', 'EVENT_CONFLICT', 'SYNC_DISABLED_PROD',
+  'MIGRATION_NOT_CONFIRMED', 'COINS_INSUFFICIENT',
 ]);
 
 /** Exponential backoff with cap; deterministic and dependency-free. */
@@ -17,31 +17,63 @@ export function backoffMs(attempt, base = 1000, cap = 60000) {
 
 export function retryDecision(status, attempt) {
   if (HARD_BLOCK.has(status)) return {retry: false, reason: 'HARD_BLOCK'};
+  if (status === 'DENIED') return {retry: false, reason: 'REAUTH_REQUIRED'};
+  if (status === 'SYNCING') return {retry: false, reason: 'IN_FLIGHT'};
   if (!RETRYABLE.has(status)) return {retry: false, reason: 'TERMINAL_OR_SUCCESS'};
   return {retry: true, delayMs: backoffMs(attempt)};
 }
 
 /**
- * Keep rejected events in a durable review queue instead of silently deleting.
- * Dedup by event_id; nothing is replayed automatically (conflicts need a human).
+ * Keep rejected events in a durable review queue instead of silently dropping
+ * them. The FULL event object (payload, coin_delta, txId) is retained, so a
+ * parent-approved replay can actually re-submit it. Nothing replays automatically.
  */
 export function retainRejected(journal, rejected) {
   const out = {quarantined: [...(journal.quarantined || [])], pending: [...(journal.pending || [])]};
   const ids = new Set(rejected.map(r => r.event_id));
   for (const r of rejected) {
-    if (!out.quarantined.some(q => q.event_id === r.event_id)) {
-      out.quarantined.push({event_id: r.event_id, reason: r.reason, at: Date.now(), replayable: true});
-    }
+    if (!r?.event_id || out.quarantined.some(q => q.event_id === r.event_id)) continue;
+    const full = out.pending.find(e => e.event_id === r.event_id) ||
+      (r.event ? JSON.parse(JSON.stringify(r.event)) : null);
+    out.quarantined.push({
+      event_id: r.event_id, reason: r.reason, at: Date.now(), replayable: !!full,
+      event: full ? JSON.parse(JSON.stringify(full)) : null,
+      rejection: JSON.parse(JSON.stringify(r)),
+    });
   }
-  // Remove from pending but preserve a replayable copy in quarantined.
   out.pending = out.pending.filter(e => !ids.has(e.event_id));
   return out;
 }
 
 /**
+ * Parent-approved replay: move complete events back into pending. Requires an
+ * explicit approval token; never called automatically by retry/timers.
+ */
+export function replayRejected(journal, eventIds, approval) {
+  if (approval !== 'parent-approved') return {ok: false, reason: 'PARENT_APPROVAL_REQUIRED', journal};
+  const ids = new Set(eventIds);
+  if (!ids.size) return {ok: false, reason: 'NO_EVENT_SELECTED', journal};
+  // Preserve join state, seen ids, current vehicle and every other journal field.
+  const out = {...journal, quarantined: [...(journal.quarantined || [])], pending: [...(journal.pending || [])]};
+  let moved = 0;
+  for (const q of out.quarantined) {
+    if (!ids.has(q.event_id) || !q.replayable || !q.event) continue;
+    if (!out.pending.some(e => e.event_id === q.event_id)) {
+      out.pending.push(JSON.parse(JSON.stringify(q.event)));
+      moved++;
+    }
+    q.replayedAt = Date.now();
+    q.replayable = false;
+  }
+  if (!moved) return {ok: false, reason: 'NO_REPLAYABLE_EVENT', journal};
+  delete out.blocked;
+  return {ok: true, moved, journal: out};
+}
+
+/**
  * Two-track coin bridge: cloud authoritative balance -> local game coin key,
  * with an event so the shop snapshot refreshes. Never touches device-private
- * keys and never writes a birthday kart. Safe to call after every SYNCED.
+ * keys and never writes a birthday kart. Called after every successful sync.
  */
 export function bridgeCloudCoins(storage, save, emit = () => {}) {
   if (!save || !Number.isSafeInteger(Number(save.coins_balance)) || Number(save.coins_balance) < 0) return {ok: false};
