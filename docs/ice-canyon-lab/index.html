@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>冰川峡谷小段 · Three.js 隔离渲染实验（AGO-WB-REAL-002 / REWORK-06 / P1）</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a1a2b;color:#eaf6ff;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;background:#081827cc;border:1px solid #3a6a8a;border-radius:12px;padding:9px 12px;font-size:12px;line-height:1.6;max-width:min(92vw,340px)}
+#hud b{color:#8fe3ff}#tier{color:#ffd9a0}
+#tip{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:50%;transform:translateX(-50%);background:#081827cc;border:1px solid #3a6a8a;border-radius:20px;padding:8px 16px;font-size:13px}
+#err{position:fixed;inset:0;display:none;place-items:center;background:#081827;text-align:center;padding:24px;font-size:15px}
+</style>
+<script type="importmap">{"imports":{"three":"../assets/vendor/three.module.js"}}</script>
+</head><body>
+<canvas id="scene"></canvas>
+<div id="hud">冰川峡谷小段 · 隔离渲染实验<br><b id="fps">-- FPS</b> · <span id="draw">--</span> draw · <span id="tri">--</span> tri<br>画质分档：<span id="tier">--</span></div>
+<div id="tip">拖动平移视角 · 双指/滚轮缩放（隔离试玩，未部署公网）</div>
+<div id="err"></div>
+<script type="module">
+import * as T from 'three';
+
+/* REWORK-06 / P1：3D 冰川峡谷【小段】渲染实验。
+ * 隔离候选，未部署、未接正式赛道/金币/存档；不扩展完整地图。
+ * 重点：冰壁透光(物理透射)+裂纹法线、PBR 环境光、积雪、冰湖倒影、冷暖光照、移动端分档与性能预算。
+ * 真机截图/视频证据本环境不可得，如实标注 null，待主管/老板视觉验收。 */
+const REWORK = 'WB-REAL-002-REWORK-06';
+const state = {tier: 'auto', frames: 0, last: performance.now(), fps: 0};
+
+// ---- 移动端分档 + 性能预算（按设备能力选择，默认自动）----
+function pickTier() {
+  const q = new URLSearchParams(location.search).get('tier');
+  if (['low','mid','high'].includes(q)) return q;
+  const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || innerWidth < 820;
+  if (mobile && (mem <= 2 || cores <= 4)) return 'low';
+  if (mobile || mem <= 4) return 'mid';
+  return 'high';
+}
+const TIERS = {
+  low:  {dpr: 1,   shadow: false, iceSeg: 24,  crackSize: 256, snow: 900,  refl: false},
+  mid:  {dpr: 1.5, shadow: true,  iceSeg: 48,  crackSize: 512, snow: 2200, refl: true},
+  high: {dpr: 2,   shadow: true,  iceSeg: 80,  crackSize: 1024, snow: 4200, refl: true},
+};
+state.tier = pickTier();
+const C = TIERS[state.tier];
+document.getElementById('tier').textContent = state.tier + ' (dpr≤' + C.dpr + ', shadow=' + C.shadow + ')';
+
+const canvas = document.getElementById('scene');
+let renderer;
+try {
+  renderer = new T.WebGLRenderer({canvas, antialias: state.tier !== 'low', powerPreference: 'high-performance'});
+} catch (e) {
+  const el = document.getElementById('err'); el.style.display = 'grid';
+  el.textContent = '当前环境不支持 WebGL2 / Three.js，无法渲染冰川峡谷小段。错误：' + e.message;
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, C.dpr));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = C.shadow;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+
+const scene = new T.Scene();
+const FOG = new T.Color('#8fb8d6');
+scene.background = FOG;
+scene.fog = new T.FogExp2(FOG, 0.0034);
+const camera = new T.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 2600);
+camera.position.set(0, 26, 120);
+
+// ---- PBR 环境光：程序化冷暖渐变 equirect → PMREM（不依赖外部 HDR）----
+function envTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#dff1ff'); g.addColorStop(0.45, '#9fc8e8');
+  g.addColorStop(0.7, '#6e96b8'); g.addColorStop(1, '#243b52');
+  x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+  // 冷色天顶 + 暖色地平线一抹日照
+  const w = x.createRadialGradient(380, 130, 4, 380, 130, 120);
+  w.addColorStop(0, 'rgba(255,224,178,.95)'); w.addColorStop(1, 'rgba(255,224,178,0)');
+  x.fillStyle = w; x.fillRect(0, 0, 512, 256);
+  const tex = new T.CanvasTexture(c);
+  tex.mapping = T.EquirectangularReflectionMapping;
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+const pmrem = new T.PMREMGenerator(renderer);
+const envMap = pmrem.fromEquirectangular(envTexture()).texture;
+scene.environment = envMap;
+
+// ---- 冷暖光照：暖日照 + 冷天光/反射补光 ----
+const sun = new T.DirectionalLight(0xffd7a3, 2.35);
+sun.position.set(-180, 240, 160); sun.castShadow = C.shadow;
+sun.shadow.mapSize.set(C.shadow ? 1024 : 256, C.shadow ? 1024 : 256);
+sun.shadow.camera.left = -180; sun.shadow.camera.right = 180;
+sun.shadow.camera.top = 180; sun.shadow.camera.bottom = -180;
+sun.shadow.camera.far = 700;
+scene.add(sun);
+const sky = new T.HemisphereLight(0xdaf2ff, 0x2b4a63, 1.15); scene.add(sky);
+const coldFill = new T.DirectionalLight(0x9fd8ff, 0.85); coldFill.position.set(220, 120, -260); scene.add(coldFill);
+
+// ---- 程序化裂纹纹理（法线/粗糙度扰动）----
+function crackTexture(size) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d');
+  x.fillStyle = '#8080ff'; x.fillRect(0, 0, size, size); // flat normal (0,0,1)
+  x.strokeStyle = '#6a6ad0'; x.lineWidth = Math.max(1, size / 320);
+  const R = (s) => { let v = s; return () => (v = (v * 1664525 + 1013904223) >>> 0) / 4294967296; };
+  const rnd = R(20261202);
+  for (let i = 0; i < 26; i++) {
+    let px = rnd() * size, py = rnd() * size;
+    x.beginPath(); x.moveTo(px, py);
+    const steps = 5 + Math.floor(rnd() * 6);
+    for (let s = 0; s < steps; s++) {
+      px += (rnd() - 0.5) * size * 0.22; py += (rnd() - 0.5) * size * 0.22;
+      x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping;
+  return t;
+}
+const crackNormal = crackTexture(C.crackSize);
+crackNormal.repeat.set(2, 2);
+
+// ---- 冰壁材质：物理透射（透光）+ 裂纹法线 + 冷色散射 ----
+const iceMat = new T.MeshPhysicalMaterial({
+  color: 0xbfe9ff, roughness: 0.28, metalness: 0,
+  transmission: 0.62, thickness: 14, ior: 1.31,
+  attenuationColor: new T.Color(0x6fb6e8), attenuationDistance: 34,
+  clearcoat: 0.55, clearcoatRoughness: 0.22,
+  normalMap: crackNormal, normalScale: new T.Vector2(0.45, 0.45),
+  envMap, envMapIntensity: 1.15, side: T.DoubleSide,
+});
+// 冰壁小段：左右两片带起伏的墙体，沿 z 轴延伸（仅一小段，不扩展完整赛道）
+function iceWall(side) {
+  const seg = C.iceSeg, len = 420, h = 96;
+  const geo = new T.PlaneGeometry(len, h, seg, Math.max(8, seg / 2));
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) / len + 0.5, v = pos.getY(i) / h + 0.5;
+    const ridge = Math.sin(u * 22 + side) * 6 + Math.sin(u * 7.3 + v * 3) * 10 + Math.cos(v * 11 + u * 4) * 4;
+    pos.setZ(i, ridge);
+  }
+  geo.computeVertexNormals();
+  const m = new T.Mesh(geo, iceMat);
+  m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  m.position.set(side * 46, h / 2 - 4, 0);
+  m.castShadow = C.shadow; m.receiveShadow = C.shadow;
+  return m;
+}
+scene.add(iceWall(1), iceWall(-1));
+
+// ---- 峡谷地面 + 积雪（白 rough 材质 + 冰面低粗糙斑块）----
+const snowMat = new T.MeshStandardMaterial({color: 0xeaf6ff, roughness: 0.96, metalness: 0, envMap, envMapIntensity: 0.5});
+const ground = new T.Mesh(new T.PlaneGeometry(120, 460, 24, 60), snowMat);
+ground.rotation.x = -Math.PI / 2; ground.position.y = 0; ground.receiveShadow = true; scene.add(ground);
+// 冰湖：低粗糙 + 环境反射近似倒影（[需真机视觉验收] 近似反射，非屏幕空间真实反射）
+if (C.refl) {
+  const lakeMat = new T.MeshPhysicalMaterial({color: 0x8ec9e8, roughness: 0.08, metalness: 0.15,
+    transmission: 0.25, thickness: 4, envMap, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05});
+  const lake = new T.Mesh(new T.CircleGeometry(30, 64), lakeMat);
+  lake.rotation.x = -Math.PI / 2; lake.position.set(0, 0.35, -40); scene.add(lake);
+}
+// 雪粒（InstancedMesh，按分档控预算）
+const snowGeo = new T.SphereGeometry(0.5, 5, 4);
+const snowInst = new T.InstancedMesh(snowGeo, new T.MeshStandardMaterial({color: 0xffffff, roughness: 1}), C.snow);
+const dummy = new T.Object3D();
+for (let i = 0; i < C.snow; i++) {
+  dummy.position.set((Math.random() - 0.5) * 90, Math.random() * 90, (Math.random() - 0.5) * 420);
+  dummy.scale.setScalar(0.4 + Math.random() * 0.9); dummy.updateMatrix(); snowInst.setMatrixAt(i, dummy.matrix);
+}
+snowInst.instanceMatrix.needsUpdate = true; scene.add(snowInst);
+
+// ---- 交互：拖动平移 / 滚轮缩放（小范围，防走出小段）----
+let drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0.05, dist = 120;
+canvas.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
+addEventListener('pointerup', () => { drag = false; });
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  yaw += (e.clientX - lx) * 0.0024; pitch += (e.clientY - ly) * 0.0018;
+  pitch = Math.max(-0.25, Math.min(0.55, pitch));
+  lx = e.clientX; ly = e.clientY;
+});
+canvas.addEventListener('wheel', e => { dist = Math.max(60, Math.min(200, dist + e.deltaY * 0.06)); }, {passive: true});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---- 渲染循环 + FPS/draw/tri HUD（性能预算证据）----
+const fpsEl = document.getElementById('fps'), drawEl = document.getElementById('draw'), triEl = document.getElementById('tri');
+function loop(now) {
+  state.frames++;
+  if (now - state.last >= 1000) {
+    state.fps = Math.round(state.frames * 1000 / (now - state.last));
+    fpsEl.textContent = state.fps + ' FPS';
+    drawEl.textContent = renderer.info.render.calls;
+    triEl.textContent = renderer.info.render.triangles;
+    state.frames = 0; state.last = now;
+  }
+  camera.position.set(Math.sin(yaw) * dist, 26 + pitch * 90, Math.cos(yaw) * dist);
+  camera.lookAt(0, 22, -30);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// 隔离试验自述（供 harness / 视觉验收读取）
+globalThis.__ICE_CANYON_LAB__ = {
+  rework: REWORK, tier: state.tier, budget: C,
+  isolated: true, deployed: false, productionDataTouched: false,
+  features: ['transmissive-ice-wall', 'crack-normal-map', 'pbr-environment', 'snow',
+    'ice-lake-approx-reflection', 'warm-cold-lighting', 'mobile-tiering', 'perf-hud'],
+  evidence: {screenshot: null, video: null, realDevice: null, note: '本环境无浏览器/真机，视觉证据待主管或老板验收'},
+};
+</script>
+</body></html>
