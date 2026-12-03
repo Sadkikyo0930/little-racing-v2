@@ -104,17 +104,79 @@ export function evaluateOfficialGate(opts = {}) {
  * 受控接线：门禁通过才创建隔离控制器；任何情况下都不使用 PRODUCTION_FAMILY，
  * 不触碰生产网关。返回 {connected, controller, gate}。
  */
+/**
+ * RESUME-09-C / P0-1 — 传输层受控 fetch（真实请求链拒绝重定向，非仅比较两个 URL 字符串）。
+ * 主管指出 R9G-10 只比较 URL，门禁未实现传输层拒绝跳转。此包装在「实际发出的每个请求」上：
+ *  1. 请求 URL 必须仍落在受控 base 的 origin+path（query/hash 显式拒绝，避免用查询串逃逸路径白名单）；
+ *  2. fetchImpl 只允许注入的隔离实现（假 fetch / 本地测试网关），绝不默认走外网；
+ *  3. 响应 res.redirected===true 或 res.url 解析后 origin 与受控 base 不一致 → REDIRECT_FORBIDDEN；
+ *  4. 响应 3xx（未被自动 follow）→ REDIRECT_FORBIDDEN；
+ *  5. 任何解析失败 fail-closed。
+ * 返回 {ok, reason, fetch: wrappedFetch}；wrappedFetch 抛错即请求链被拒，controller.sync/join 会转 ERROR。
+ */
+export function createControlledFetch(opts = {}) {
+  const fail = reason => ({ok: false, reason, fetch: null});
+  const base = opts.baseUrl || '';
+  const parsed = parseControlledBase(base);
+  if (!parsed.ok) return fail('BASE_' + parsed.reason);
+  const fetchImpl = opts.fetchImpl;
+  if (typeof fetchImpl !== 'function') return fail('ISOLATED_FETCH_REQUIRED');
+  const expected = {origin: parsed.origin, host: parsed.host, protocol: parsed.protocol,
+    pathname: parsed.pathname, port: parsed.port};
+  const controlled = parsed.url;
+
+  async function wrappedFetch(url, init) {
+    // 请求侧：每次实际请求都重新严格判定目标，不接受查询串/锚点改变目标。
+    let reqUrl;
+    try { reqUrl = new URL(String(url), controlled.href); }
+    catch { throw new Error('REQUEST_URL_PARSE_FAILED'); }
+    if (reqUrl.username || reqUrl.password) throw new Error('REQUEST_USERINFO_FORBIDDEN');
+    if (reqUrl.search || reqUrl.hash) throw new Error('REQUEST_QUERY_HASH_FORBIDDEN');
+    const rp = parseControlledBase(reqUrl.toString());
+    if (!rp.ok || rp.origin !== expected.origin || rp.protocol !== expected.protocol ||
+        rp.host !== expected.host || rp.port !== expected.port)
+      throw new Error('REQUEST_ORIGIN_MISMATCH');
+    // 路径必须在受控 base 的 pathPrefix 内（复用白名单的 pathPrefix 判定）。
+    if (!(rp.pathname === expected.pathname || rp.pathname.startsWith(expected.pathname.replace(/\/$/, '') + '/')))
+      throw new Error('REQUEST_PATH_OUT_OF_SCOPE');
+
+    const res = await fetchImpl(reqUrl.toString(), init);
+    if (!res) throw new Error('EMPTY_RESPONSE');
+    // 响应侧：真实请求链若发生重定向（浏览器自动 follow 后 redirected=true），一律拒绝。
+    if (res.redirected === true) throw new Error('REDIRECT_FORBIDDEN');
+    const status = Number(res.status);
+    if (status >= 300 && status < 400) throw new Error('REDIRECT_FORBIDDEN');
+    if (res.url) {
+      let finalUrl;
+      try { finalUrl = new URL(String(res.url)); }
+      catch { throw new Error('RESPONSE_URL_PARSE_FAILED'); }
+      if (finalUrl.origin !== expected.origin || finalUrl.protocol !== expected.protocol ||
+          finalUrl.hostname !== expected.host || (finalUrl.username || finalUrl.password))
+        throw new Error('REDIRECT_FORBIDDEN');
+      const fp = parseControlledBase(finalUrl.toString());
+      if (!fp.ok || fp.port !== expected.port) throw new Error('REDIRECT_FORBIDDEN');
+    }
+    return res;
+  }
+  return {ok: true, reason: 'CONTROLLED_FETCH_READY', fetch: wrappedFetch, expected};
+}
+
 export function connectControlledSync(opts = {}) {
   const gate = evaluateOfficialGate(opts);
   if (!gate.ok) return {connected: false, controller: null, gate};
   const parsed = parseControlledBase(opts.baseUrl);
+  const cf = createControlledFetch({baseUrl: opts.baseUrl, fetchImpl: opts.fetchImpl});
+  if (!cf.ok) return {connected: false, controller: null, gate, controlledFetch: cf};
   const controller = createSyncController({
     storage: opts.storage || previewStorage,
+    // 正式入口真实调用路径：controller 的每次 HTTP 都经过受控 fetch（传输层拒绝跳转），
+    // 不再只靠 evaluateOfficialGate 的静态判定。fetchImpl 只允许注入的隔离实现，默认无外网。
+    fetchImpl: cf.fetch,
     deviceToken: opts.deviceToken !== undefined ? opts.deviceToken : getDevice(),
     expectedFamily: TEST_FAMILY,          // 硬编码测试家庭，绝不接收调用方传入的生产家庭
     baseUrl: parsed.url.toString(),        // 传规范化后的严格 URL，杜绝前缀歧义
     onStatus: opts.onStatus || (() => {}),
     onRestore: opts.onRestore || (() => {}),
   });
-  return {connected: true, controller, gate};
+  return {connected: true, controller, gate, controlledFetch: {ok: true, reason: cf.reason}};
 }
