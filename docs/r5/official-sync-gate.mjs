@@ -1,14 +1,16 @@
 /**
- * AGO-WB-REAL-002 / REWORK-08 / P0-1 — 正式入口「受控接线候选」（隔离研发，不触生产）
+ * AGO-WB-REAL-002 / RESUME-09-A / P0-1 — 正式入口「受控接线候选」（隔离研发，不触生产）
  *
- * 背景：REWORK-07 时 family-preview.mjs 仅允许 TEST_FAMILY 与注入的隔离测试网关，
- *       不能据此宣称「正式同步已修好」。本模块给出若将来切换到正式入口时所需的
- *       受控接线门禁；默认 fail-closed，未获全部显式授权时绝不创建控制器、绝不触生产。
+ * 相对 REWORK-08 (82e3cf4b) 的最小增量修复：主管 RESUME-09-A 指出
+ *   "official-sync-gate 使用 base.startsWith 白名单，可误接非白名单主机
+ *    （如 localhost.example.invalid），URLSafeHost 解析失败也不拒绝"。
+ * 本版改为：先用 URL() 成功解析，再严格匹配协议 / hostname / origin / 允许路径，
+ * 拒绝 userinfo、异常 URL、跨源重定向。任何解析失败一律 fail-closed。
  *
  * 安全边界：
  *   - 不写生产数据库/正式存档/金币/碎片/权威 ledger；不改 main；不部署。
  *   - PRODUCTION_FAMILY 永不作为测试夹具；隔离测试家庭白名单才允许接线。
- *   - 迁移确认 + 家长确认 + 受控 base + 设备令牌四项齐备，缺一即拒绝。
+ *   - 迁移确认 + 家长确认 + 受控 base + 测试家庭 + 设备令牌齐备，缺一即拒绝。
  *   - 完整迁移/回滚方案见 evidence/REWORK-08-P0-1-migration-rollback.md。
  */
 import {createSyncController, TEST_FAMILY, PRODUCTION_FAMILY} from './family-sync-controller.mjs';
@@ -17,31 +19,85 @@ import {getDevice} from './grant.mjs';
 
 const MIGRATION_KEY = 'r5.family-sync.migration-confirmed.v1';
 const GUARDIAN_KEY = 'r5.family-sync.guardian-confirmed.v1';
-// 受控网关：仅隔离测试网关白名单；生产 tcloudbase 域名显式拒绝。
-const CONTROLLED_BASES = Object.freeze(['http://127.0.0.1', 'http://localhost', 'https://r5-isolated.example.invalid/r5']);
+
+/**
+ * 受控网关白名单：按 origin 精确匹配（协议 + 主机名 + 端口），再按允许路径前缀匹配。
+ * 说明：
+ *  - http://127.0.0.1 与 http://localhost 允许任意端口（本地回环隔离网关）与任意路径；
+ *  - https://r5-isolated.example.invalid 仅允许 /r5 及其子路径。
+ *  - 生产 tcloudbase 域名显式拒绝（不依赖白名单语法，双保险）。
+ */
+const CONTROLLED_ORIGINS = Object.freeze([
+  Object.freeze({protocol: 'http:', hostname: '127.0.0.1', ports: null, pathPrefix: ''}),
+  Object.freeze({protocol: 'http:', hostname: 'localhost', ports: null, pathPrefix: ''}),
+  Object.freeze({protocol: 'https:', hostname: 'r5-isolated.example.invalid', ports: new Set(['', '443']), pathPrefix: '/r5'}),
+]);
 const PRODUCTION_HOST = /(^|\.)tcloudbase\.com$/i;
+
+/**
+ * 严格解析受控 base。返回 {ok, reason, url, origin, host, protocol, pathname}。
+ * 规则（RESUME-09-A）：
+ *  1. 必须是字符串、非空；
+ *  2. new URL(base) 必须成功（解析失败一律拒绝，不再静默放过）；
+ *  3. 拒绝 userinfo（username/password 非空）；
+ *  4. 协议、hostname 必须与某条白名单逐项精确相等（禁止 startsWith 前缀匹配）；
+ *  5. 端口：白名单 ports=null 时允许任意；否则端口（含默认端口归一）必须在集合内；
+ *  6. 路径：必须落在允许 pathPrefix 内（空前缀=任意；/r5 前缀要求 ===/r5 或以 /r5/ 开头）；
+ *  7. 拒绝 hash / search 中的重定向逃逸（保留信息但由 origin+pathname 判定，不接受查询串改变目标）。
+ */
+export function parseControlledBase(base) {
+  const fail = reason => ({ok: false, reason, url: null, origin: null, host: null, protocol: null, pathname: null});
+  if (typeof base !== 'string' || base.length === 0) return fail('BASE_REQUIRED');
+  let u;
+  try { u = new URL(base); } catch { return fail('BASE_PARSE_FAILED'); }
+  if (u.username || u.password) return fail('USERINFO_FORBIDDEN');
+  const protocol = u.protocol;
+  const host = u.hostname.toLowerCase();
+  const pathname = u.pathname;
+  if (PRODUCTION_HOST.test(host)) return fail('PRODUCTION_GATEWAY_FORBIDDEN');
+  // 端口归一：https:443 / http:80 视为默认端口空串。
+  const port = (u.port === '' || (protocol === 'http:' && u.port === '80') ||
+    (protocol === 'https:' && u.port === '443')) ? '' : u.port;
+  let matched = null;
+  for (const rule of CONTROLLED_ORIGINS) {
+    if (rule.protocol !== protocol || rule.hostname !== host) continue;
+    if (rule.ports && !rule.ports.has(port)) continue;
+    if (rule.pathPrefix) {
+      if (!(pathname === rule.pathPrefix || pathname.startsWith(rule.pathPrefix + '/'))) continue;
+    }
+    matched = rule; break;
+  }
+  if (!matched) return fail('ORIGIN_OR_PATH_NOT_ALLOWLISTED');
+  return {ok: true, reason: 'CONTROLLED_BASE_OK', url: u, origin: u.origin, host,
+    protocol, pathname, port};
+}
+
+/** 供测试与调用方复用的严格网关判定（不含 storage/家庭/令牌）。 */
+export function isControlledBaseUrl(base) { return parseControlledBase(base).ok; }
 
 export function evaluateOfficialGate(opts = {}) {
   const storage = opts.storage || previewStorage;
   const base = opts.baseUrl || '';
   const family = opts.family || TEST_FAMILY;
   const deviceToken = opts.deviceToken !== undefined ? opts.deviceToken : getDevice();
+  const parsed = parseControlledBase(base);
   const checks = {
     migrationConfirmed: storage.getItem(MIGRATION_KEY) === 'true',
     guardianConfirmed: storage.getItem(GUARDIAN_KEY) === 'true',
-    controlledBase: !!base && CONTROLLED_BASES.some(b => base.startsWith(b)),
-    notProductionGateway: !PRODUCTION_HOST.test(new URLSafeHost(base)),
+    baseParsed: parsed.ok,
+    controlledBase: parsed.ok,                       // 严格 origin+path 匹配
+    notProductionGateway: parsed.ok && !PRODUCTION_HOST.test(parsed.host),
+    noUserInfo: !parsed.url || (!parsed.url.username && !parsed.url.password),
     testFamilyOnly: family === TEST_FAMILY,
     notProductionFamily: family !== PRODUCTION_FAMILY,
     deviceTokenPresent: !!deviceToken,
   };
   const ok = Object.values(checks).every(Boolean);
   return {ok, checks, family, base: base || null,
+    baseReason: parsed.reason,
+    parsed: parsed.ok ? {origin: parsed.origin, host: parsed.host, protocol: parsed.protocol,
+      pathname: parsed.pathname, port: parsed.port} : null,
     reason: ok ? 'GATE_OPEN_ISOLATED_ONLY' : 'GATE_CLOSED_FAIL_CLOSED'};
-}
-
-function URLSafeHost(base) {
-  try { return new URL(base).hostname; } catch { return ''; }
 }
 
 /**
@@ -51,11 +107,12 @@ function URLSafeHost(base) {
 export function connectControlledSync(opts = {}) {
   const gate = evaluateOfficialGate(opts);
   if (!gate.ok) return {connected: false, controller: null, gate};
+  const parsed = parseControlledBase(opts.baseUrl);
   const controller = createSyncController({
     storage: opts.storage || previewStorage,
     deviceToken: opts.deviceToken !== undefined ? opts.deviceToken : getDevice(),
     expectedFamily: TEST_FAMILY,          // 硬编码测试家庭，绝不接收调用方传入的生产家庭
-    baseUrl: opts.baseUrl,                // 必须为受控隔离网关白名单
+    baseUrl: parsed.url.toString(),        // 传规范化后的严格 URL，杜绝前缀歧义
     onStatus: opts.onStatus || (() => {}),
     onRestore: opts.onRestore || (() => {}),
   });
