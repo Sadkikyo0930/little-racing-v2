@@ -45,4 +45,40 @@ export async function syncOfficialEntryIsolated(entry, retryBlocked = false) {
   return {ok: state.synced === true, state, controller: entry.controller};
 }
 
+/**
+ * RESUME-09-D / P0-1 — 正式游戏 HTML 启动生命周期实际调用的受控同步入口。
+ * docs/index.html 的唯一 module loader 在隔离标志打开时调用本函数；
+ * 非隔离环境（无 __R5_ISOLATION_ACTIVE__）一律返回 false，不改变正式入口行为。
+ * 所有依赖必须由隔离宿主显式注入（base / fetchImpl / storage / deviceToken），默认无外网。
+ */
+export async function bootOfficialStartup(opts = {}) {
+  if (globalThis.__R5_ISOLATION_ACTIVE__ !== true) {
+    globalThis.__R5_OFFICIAL_STARTUP__ = {ok: false, reason: 'NOT_ISOLATED'};
+    return false;
+  }
+  const baseUrl = opts.baseUrl || globalThis.__R5_TEST_BASE_URL__;
+  const fetchImpl = opts.fetchImpl || globalThis.__R5_TEST_FETCH__;
+  const storage = opts.storage || globalThis.__R5_TEST_STORAGE__;
+  const deviceToken = opts.deviceToken || globalThis.__R5_TEST_DEVICE__;
+  if (!baseUrl || typeof fetchImpl !== 'function' || !storage || !deviceToken) {
+    globalThis.__R5_OFFICIAL_STARTUP__ = {ok: false, reason: 'ISOLATED_DEPS_REQUIRED'};
+    return false;
+  }
+  const entry = bootOfficialEntryIsolated({baseUrl, fetchImpl, storage, deviceToken, family: TEST_FAMILY});
+  globalThis.__R5_OFFICIAL_STARTUP__ = entry;
+  if (!entry.ok) return false;
+  // 启动生命周期：先恢复（旧档需家长确认，未确认则 join 返回 LOCAL_SAVE_REVIEW_REQUIRED，不启动游戏），
+  // 恢复后再跑一轮真实 sync。
+  const join = await entry.controller.join({confirmReplace: opts.confirmReplace === true});
+  let sync = {ok: false, state: join};
+  if (['SYNCED', 'RESTORED'].includes(join.status)) sync = await syncOfficialEntryIsolated(entry, false);
+  globalThis.__R5_OFFICIAL_STARTUP__ = {ok: sync.ok, reason: 'OFFICIAL_STARTUP', join, sync, entry};
+  // 生命周期钩子（浏览器启动时安装；Node 测试无 addEventListener 时跳过）。
+  if (typeof globalThis.addEventListener === 'function') {
+    globalThis.addEventListener('online', () => entry.controller.sync());
+    globalThis.addEventListener('pagehide', () => entry.controller.capture());
+  }
+  return sync.ok === true;
+}
+
 export const OFFICIAL_ENTRY_API = 'r5-official-entry-isolated-v1';

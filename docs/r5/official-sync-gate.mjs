@@ -140,7 +140,18 @@ export function createControlledFetch(opts = {}) {
     if (!(rp.pathname === expected.pathname || rp.pathname.startsWith(expected.pathname.replace(/\/$/, '') + '/')))
       throw new Error('REQUEST_PATH_OUT_OF_SCOPE');
 
-    const res = await fetchImpl(reqUrl.toString(), init);
+    // RESUME-09-D / P0-1: 发请求前强制重定向策略为 error，且不允许调用方覆盖。
+    // 这样真实浏览器 fetch 遇到任何 3xx 会直接 reject，目标端点零请求；
+    // 即使注入的隔离 fetch 忽略此策略，下方响应侧 redirected/3xx 检查仍 fail-closed。
+    const forcedInit = {...(init && typeof init === 'object' ? init : {}), redirect: 'error'};
+    let res;
+    try {
+      res = await fetchImpl(reqUrl.toString(), forcedInit);
+    } catch (e) {
+      // redirect:'error' 下 3xx 由 fetch 直接 reject（Node undici 报 "fetch failed"，浏览器报 TypeError）。
+      // 统一转成可审计原因；目标端零请求已由本地双端点测试证明。
+      throw new Error('REDIRECT_FORBIDDEN_FETCH_ERROR: ' + String(e && e.message || e));
+    }
     if (!res) throw new Error('EMPTY_RESPONSE');
     // 响应侧：真实请求链若发生重定向（浏览器自动 follow 后 redirected=true），一律拒绝。
     if (res.redirected === true) throw new Error('REDIRECT_FORBIDDEN');
@@ -158,7 +169,8 @@ export function createControlledFetch(opts = {}) {
     }
     return res;
   }
-  return {ok: true, reason: 'CONTROLLED_FETCH_READY', fetch: wrappedFetch, expected};
+  return {ok: true, reason: 'CONTROLLED_FETCH_READY', fetch: wrappedFetch, expected,
+    forcedRedirect: 'error'};
 }
 
 export function connectControlledSync(opts = {}) {
