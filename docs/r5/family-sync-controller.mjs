@@ -164,7 +164,12 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
           authoritative_coins:journal.authoritativeCoins, rejected_events:rejected,
           existing_event_conflicts:response?.existing_event_conflicts || 0});
       }
-      const confirmed = new Set([...(response.applied_events || []), ...(response.duplicate_events || [])]);
+      // REVIEW-F: applied_events/duplicate_events may be id strings or {event_id} objects.
+      // Normalise to ids; keep all 09D safety guards (productionBlocked/gatewayBlocked/allowedBase/sync-retry).
+      const confirmedIds = (arr) => (Array.isArray(arr) ? arr : [])
+        .map(x => (typeof x === 'string' ? x : (x && typeof x === 'object' ? x.event_id : '')))
+        .filter(x => typeof x === 'string' && x.length > 0);
+      const confirmed = new Set([...confirmedIds(response.applied_events), ...confirmedIds(response.duplicate_events)]);
       capture();
       journal.pending = journal.pending.filter(e => !confirmed.has(e.event_id)); persist();
       if (rejected.length || (response.warnings || []).length) {

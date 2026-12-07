@@ -44,6 +44,13 @@ export function resolvePreviewStorage() {
   return createIsolatedStorage(ns, globalThis.localStorage);
 }
 
+/**
+ * REVIEW-F 兼容导出：official-sync-gate.mjs 从 REWORK-09-A 起 import {previewStorage}，
+ * 但本安全基线 isolation-storage 只导出 resolvePreviewStorage/denyStorage。
+ * 在无声明命名空间的环境里，返回 fail-closed 的 denyStorage，绝不给裸露的 localStorage。
+ */
+export const previewStorage = resolvePreviewStorage();
+
 /** Only the explicitly injected isolated origin may supply a namespace. */
 export function isolationOrigin() {
   return globalThis.__R5_ISOLATED_ORIGIN__ === true;
