@@ -25,11 +25,19 @@ const DEVICE_BINDINGS = Object.freeze({
 });
 const PRODUCTION_ORIGINS = ['normal-goose', 'tcloudbase.com'];
 
-/** 稳定规范化 payload 指纹：检测同 id 不同 payload（kind/coin_delta/payload 全纳入）。 */
+// REVIEW-G: 真实契约白名单。kind 来自 r5-family-sync.mjs 的 TX_KIND 映射值；
+// 车辆来自本地 garage 的真实可建车种（生日车由客户端剔除，服务端同样拒）。
+const VALID_KINDS = Object.freeze(['race_reward', 'purchase', 'grant', 'story_reward', 'fragment_change', 'item_grant']);
+const KNOWN_VEHICLES = Object.freeze(['red', 'blue', 'green', 'yellow', 'tiger-kart', 'panda-kart', 'fox-kart']);
+const MAX_DELTA = 1000000;
+
+/** 稳定规范化 payload 指纹：检测同 id 不同 payload。
+ * REVIEW-G: 顶层 vehicle 也纳入指纹（此前未纳入，导致同 id 改车辆不判冲突）。 */
 function fingerprint(ev) {
   const norm = {
     coin_delta: Number(ev.coin_delta || 0),
     kind: String(ev.kind || ''),
+    vehicle: (ev && ev.vehicle !== undefined) ? String(ev.vehicle) : null,
     payload: (ev.payload && typeof ev.payload === 'object') ? ev.payload : {},
   };
   const stable = v => (v && typeof v === 'object' && !Array.isArray(v))
@@ -96,14 +104,27 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
             rejected_events.push({ event_id: id, reason: 'EVENT_CONFLICT' });
             continue;
           }
+          // REVIEW-G: 按真实契约校验 kind / delta / 未知车辆，不再接受任意 kind/delta。
+          const kind = String((ev && ev.kind) || '');
+          if (!VALID_KINDS.includes(kind)) { rejected_events.push({ event_id: id, reason: 'INVALID_KIND' }); continue; }
           const delta = Number((ev && ev.coin_delta) || 0);
-          if (!Number.isInteger(delta)) { rejected_events.push({ event_id: id, reason: 'INVALID_DELTA' }); continue; }
+          if (!Number.isInteger(delta) || Math.abs(delta) > MAX_DELTA) { rejected_events.push({ event_id: id, reason: 'INVALID_DELTA' }); continue; }
+          // 余额检查必须先于车辆校验，保持 REVIEW-F F5 语义（负余额拒绝而非车辆错误）。
           if (balance + delta < 0) { rejected_events.push({ event_id: id, reason: 'BALANCE_WOULD_GO_NEGATIVE' }); continue; }
-          ledger.set(id, fp);
-          balance = balance + delta;
           // 车辆购买权益：真实 eventsFromTx 把车辆放在 payload.vehicle_id（兼容顶层 vehicle）。
           const vehicleId = (ev && ev.vehicle) || (ev && ev.payload && ev.payload.vehicle_id);
-          if (delta < 0 && String((ev && ev.kind) || '') === 'purchase' && vehicleId) owned[String(vehicleId)] = true;
+          if (kind === 'purchase') {
+            if (!vehicleId || !KNOWN_VEHICLES.includes(String(vehicleId))) {
+              rejected_events.push({ event_id: id, reason: 'UNKNOWN_VEHICLE' }); continue;
+            }
+            // REVIEW-G: 同车重复购买（不同 event_id）不得重复扣款——按服务端 owned 权益判重。
+            if (owned[String(vehicleId)] === true) {
+              duplicate_events.push({ event_id: id, reason: 'VEHICLE_ALREADY_OWNED' }); continue;
+            }
+          }
+          ledger.set(id, fp);
+          balance = balance + delta;
+          if (delta < 0 && kind === 'purchase' && vehicleId) owned[String(vehicleId)] = true;
           applied_events.push({ event_id: id });
           applied.push({ event_id: id, delta, device, kind: ev && ev.kind, vehicle: ev && ev.vehicle, at: Date.now() });
         }
