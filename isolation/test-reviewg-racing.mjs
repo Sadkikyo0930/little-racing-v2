@@ -108,19 +108,24 @@ test('G4 真实契约校验：未知 kind / 非法 delta / 未知车辆拒绝', 
   } finally { await gw.close(); }
 });
 
-test('G5 同车重复购买（不同 event_id）幂等：owned 已持有不再扣款', async () => {
-  const gw = createSharedGateway({ initialCoins: 500 });
+test('G5 同车重复购买（不同 event_id）幂等：owned 已持有不再扣款（真实目录价 2000）', async () => {
+  const gw = createSharedGateway({ initialCoins: 5000 });
   await gw.listen();
   try {
     const post = (body) => fetch(gw.base() + '/v1/racing/save/sync', { method: 'POST',
       headers: { 'content-type': 'application/json', 'x-r5-device': 'iso-device-ipad' }, body: JSON.stringify(body) }).then(r => r.json());
-    const a = await post({ events: [{ event_id: 'buy-1', kind: 'purchase', coin_delta: -100, vehicle: 'tiger-kart' }] });
+    // REVIEW-H: 真实目录 tiger-kart 标价 2000，delta 必须为 -2000；-100 的臆造价应被拒。
+    const wrong = await post({ events: [{ event_id: 'buy-wrong', kind: 'purchase', coin_delta: -100, vehicle: 'tiger-kart' }] });
+    assert.equal(wrong.applied_events.length, 0, '臆造价格 -100 拒绝');
+    assert.ok(wrong.rejected_events.some(x => x.reason === 'PURCHASE_PRICE_MISMATCH'));
+    const a = await post({ events: [{ event_id: 'buy-1', kind: 'purchase', coin_delta: -2000, vehicle: 'tiger-kart' }] });
     assert.equal(a.applied_events.length, 1);
-    const b = await post({ events: [{ event_id: 'buy-2', kind: 'purchase', coin_delta: -100, vehicle: 'tiger-kart' }] });
+    const b = await post({ events: [{ event_id: 'buy-2', kind: 'purchase', coin_delta: -2000, vehicle: 'tiger-kart' }] });
     assert.equal(b.applied_events.length, 0, '同车重复购买不再次扣款');
     assert.ok(b.duplicate_events.some(x => x.reason === 'VEHICLE_ALREADY_OWNED'));
-    assert.equal(gw.balance(), 400, '仅扣一次 100');
+    assert.equal(gw.balance(), 3000, '仅扣一次真实标价 2000');
     assert.equal(gw.owned['tiger-kart'], true);
+    assert.ok(gw.stableAdjudications.some(x => x.event_id === 'buy-2' && x.decision === 'VEHICLE_ALREADY_OWNED'), '稳定裁定留痕');
   } finally { await gw.close(); }
 });
 

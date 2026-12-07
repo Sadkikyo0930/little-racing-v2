@@ -177,17 +177,18 @@ test('F6 真实并发：三设备同时提交不同事件，权威账本一致�
   } finally { await gw.close(); }
 });
 
-test('F7 车辆购买权益：purchase 负 delta 登记 owned，余额权威', async () => {
-  const gw = createSharedGateway({ initialCoins: 200 });
+test('F7 车辆购买权益：purchase 真实目录价负 delta 登记 owned，余额权威', async () => {
+  const gw = createSharedGateway({ initialCoins: 3000 });
   await gw.listen();
   try {
     const { st, c } = await start(gw, 'iso-device-mom');
-    localTx(st, [TX('purchase-tiger-1', -100, 'purchase', 'tiger-kart')], 200);
+    // REVIEW-H: tiger-kart 真实目录标价 2000，臆造价 -100 应被拒。
+    localTx(st, [TX('purchase-tiger-1', -2000, 'purchase', 'tiger-kart')], 3000);
     c.capture();
     const r = await c.sync();
     assert.equal(r.status, 'SYNCED');
-    assert.equal(coinsOf(st), 100, '购买后余额权威 100');
-    assert.equal(gw.balance(), 100);
+    assert.equal(coinsOf(st), 1000, '购买后余额权威 1000');
+    assert.equal(gw.balance(), 1000);
     assert.equal(gw.owned['tiger-kart'], true, '购买权益登记在服务端权威 owned');
   } finally { await gw.close(); }
 });

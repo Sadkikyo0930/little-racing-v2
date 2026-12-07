@@ -15,6 +15,7 @@
  * 不写生产存档/金币/权威 ledger；生产 origin 目标端点可注入并断言零请求。
  */
 import http from 'node:http';
+import { VEHICLE_CATALOG, BIRTHDAY_IDS, extractVehicleId, expectedPurchaseDelta } from './racing-vehicle-catalog.mjs';
 
 export const TEST_FAMILY = 'r5-selftest-family';
 export const PRODUCTION_FAMILY = 'little-growth-family-001';
@@ -28,7 +29,8 @@ const PRODUCTION_ORIGINS = ['normal-goose', 'tcloudbase.com'];
 // REVIEW-G: 真实契约白名单。kind 来自 r5-family-sync.mjs 的 TX_KIND 映射值；
 // 车辆来自本地 garage 的真实可建车种（生日车由客户端剔除，服务端同样拒）。
 const VALID_KINDS = Object.freeze(['race_reward', 'purchase', 'grant', 'story_reward', 'fragment_change', 'item_grant']);
-const KNOWN_VEHICLES = Object.freeze(['red', 'blue', 'green', 'yellow', 'tiger-kart', 'panda-kart', 'fox-kart']);
+// REVIEW-H: 用车库真实目录替换臆造 KNOWN_VEHICLES；价格由目录权威校验。
+const KNOWN_VEHICLES = Object.freeze(Object.keys(VEHICLE_CATALOG));
 const MAX_DELTA = 1000000;
 
 /** 稳定规范化 payload 指纹：检测同 id 不同 payload。
@@ -51,6 +53,7 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
   const ledger = new Map();          // event_id -> 规范化 payload 指纹（跨设备共享权威账本）
   const applied = [];                // 已应用事件明细
   const conflicts = [];              // 同 id 不同 payload 冲突记录
+  const stableAdjudications = [];    // REVIEW-H: 稳定裁定记录（同 id 冲突 / 同车重复），判一次留一次痕
   const requestLog = [];
   const productionHits = [];         // 任何指向生产目标的请求都记录（应为零）
   let balance = initialCoins;
@@ -101,6 +104,8 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
             if (ledger.get(id) === fp) { duplicate_events.push({ event_id: id }); continue; }
             conflictCount += 1;
             conflicts.push({ event_id: id, stored: ledger.get(id), incoming: fp, device, at: Date.now() });
+            // REVIEW-H: 同 id 变 payload 的稳定裁定——一旦冲突永久拒绝该 id，不再入账。
+            stableAdjudications.push({ event_id: id, decision: 'EVENT_CONFLICT_PERMANENT_REJECT', at: Date.now() });
             rejected_events.push({ event_id: id, reason: 'EVENT_CONFLICT' });
             continue;
           }
@@ -111,14 +116,28 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
           if (!Number.isInteger(delta) || Math.abs(delta) > MAX_DELTA) { rejected_events.push({ event_id: id, reason: 'INVALID_DELTA' }); continue; }
           // 余额检查必须先于车辆校验，保持 REVIEW-F F5 语义（负余额拒绝而非车辆错误）。
           if (balance + delta < 0) { rejected_events.push({ event_id: id, reason: 'BALANCE_WOULD_GO_NEGATIVE' }); continue; }
-          // 车辆购买权益：真实 eventsFromTx 把车辆放在 payload.vehicle_id（兼容顶层 vehicle）。
-          const vehicleId = (ev && ev.vehicle) || (ev && ev.payload && ev.payload.vehicle_id);
+          // REVIEW-H: 车辆身份来自真实事件的承载字段（syncEventId / reason / vehicle_id），
+          // 且按真实车型目录校验；生日车客户端即剔除，服务端同样拒。
+          const vehicleId = extractVehicleId(ev);
+          if (vehicleId && BIRTHDAY_IDS.includes(String(vehicleId))) {
+            rejected_events.push({ event_id: id, reason: 'BIRTHDAY_VEHICLE_DENIED' }); continue;
+          }
           if (kind === 'purchase') {
             if (!vehicleId || !KNOWN_VEHICLES.includes(String(vehicleId))) {
               rejected_events.push({ event_id: id, reason: 'UNKNOWN_VEHICLE' }); continue;
             }
+            // REVIEW-H: 购买 delta 必须严格等于真实目录标价的负数；零/正 delta 一律拒。
+            const expected = expectedPurchaseDelta(vehicleId);
+            if (expected === null) {
+              rejected_events.push({ event_id: id, reason: 'VEHICLE_NOT_PURCHASABLE' }); continue;
+            }
+            if (delta !== expected) {
+              rejected_events.push({ event_id: id, reason: 'PURCHASE_PRICE_MISMATCH', expected, received: delta }); continue;
+            }
             // REVIEW-G: 同车重复购买（不同 event_id）不得重复扣款——按服务端 owned 权益判重。
+            // REVIEW-H: 稳定裁定记录——每次判重都留痕，且判重发生在入账前，防同 id 变 payload 再入账。
             if (owned[String(vehicleId)] === true) {
+              stableAdjudications.push({ event_id: id, vehicle: String(vehicleId), decision: 'VEHICLE_ALREADY_OWNED', at: Date.now() });
               duplicate_events.push({ event_id: id, reason: 'VEHICLE_ALREADY_OWNED' }); continue;
             }
           }
@@ -136,7 +155,7 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
     });
   });
   return {
-    server, requestLog, ledger, applied, conflicts, productionHits, owned,
+    server, requestLog, ledger, applied, conflicts, stableAdjudications, productionHits, owned,
     listen() { return new Promise(r => server.listen(port, host, () => r(server.address().port))); },
     close() { return new Promise(r => { if (server.closeAllConnections) server.closeAllConnections(); server.close(r); }); },
     base() { return 'http://' + host + ':' + (server.address() ? server.address().port : 0) + '/r5'; },
