@@ -273,7 +273,12 @@ export function createFamilySync(opts = {}) {
     writeLocalSave(storage, out.save);
     // 只清除服务端明确确认（applied / duplicate）的队列事件；
     // 被拒绝或未确认的必须保留，否则断网期间的道具/碎片事件会被误清空
-    const confirmed = new Set([...asArr(out.applied_events), ...asArr(out.duplicate_events)]);
+    // REVIEW-E：服务端确认列表可能是 id 字符串或 {event_id} 对象，必须归一为 id 再比对；
+    // 否则队列里的事件永远匹配不上，未确认事件无法清空、旧档重放会反复提交。
+    const confirmedIds = (arr) => asArr(arr)
+      .map(x => (typeof x === 'string' ? x : (asObj(x).event_id || '')))
+      .filter(x => typeof x === 'string' && x.length > 0);
+    const confirmed = new Set([...confirmedIds(out.applied_events), ...confirmedIds(out.duplicate_events)]);
     const unconfirmed = readQueue(storage).filter(e => !confirmed.has(e.event_id));
     writeQueue(storage, unconfirmed);
     return setState(asArr(out.rejected_events).length ? 'REVIEW_REQUIRED' : 'SYNCED', {
