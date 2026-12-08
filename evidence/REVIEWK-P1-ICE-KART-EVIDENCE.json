@@ -1,0 +1,77 @@
+{
+  "tool": "playwright + chromium-1148 (本机既有)",
+  "startedAt": "2026-12-08T06:31:13.542Z",
+  "checks": [
+    {
+      "name": "K1-REAL-KART-MODEL-LOADED",
+      "pass": true,
+      "detail": "{\"model\":\"tiger-kart-final.glb\",\"hud\":\"驾驶：正常 · 第1圈 · 奖励0 · 碰撞0 · 模型：真实赛车\"}"
+    },
+    {
+      "name": "K2-TOUCH-POINTER-STEER",
+      "pass": true,
+      "detail": "{\"xBeforeTouch\":0,\"xAfterTouch\":-35.75000000000001}"
+    },
+    {
+      "name": "K3-TRACK-PASSABLE",
+      "pass": true,
+      "detail": "{\"zA\":130.8960000000003,\"zB\":76.40000000000072,\"advanced\":54.49599999999958}"
+    },
+    {
+      "name": "D1-FIXED-CAMERA-DRIVE-MODE",
+      "pass": true,
+      "detail": "{\"drive\":true,\"hud\":\"驾驶：正常 · 第1圈 · 奖励0 · 碰撞0 · 模型：真实赛车\",\"tip\":\"block\"}"
+    },
+    {
+      "name": "D2-DRIVE-PATH-ADVANCES-AND-STEERS",
+      "pass": true,
+      "detail": "{\"z0\":73.48800000000074,\"z1\":31.056000000001053,\"x0\":-35.75000000000001,\"x1\":-42,\"advanced\":42.43199999999969,\"steered\":6.249999999999993}"
+    },
+    {
+      "name": "D3-COLLISION-SHORT-SLOWDOWN",
+      "pass": true,
+      "detail": "{\"hits\":2,\"warned\":[],\"z\":-46.09119999999884,\"hud\":\"驾驶：正常 · 第1圈 · 奖励0 · 碰撞2 · 减速中 · 模型：真实赛车\"}"
+    },
+    {
+      "name": "D4-REWARD-ONCE-PER-LAP-NO-DUP",
+      "pass": true,
+      "detail": "{\"rBefore\":0,\"rHit\":1,\"rAfter\":1,\"note\":\"一次性计入，同圈重复不增长\"}"
+    },
+    {
+      "name": "D6-PERF-EVIDENCE-HONEST",
+      "pass": true,
+      "detail": "{\"fps\":\"142 FPS\",\"draw\":\"28\",\"tri\":\"177632\"}（headless SwiftShader 软件渲染，非真机）"
+    },
+    {
+      "name": "NO-PAGE-ERRORS",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "D5-VIDEO-EVIDENCE",
+      "pass": true,
+      "detail": "{\"path\":\"E:\\\\塔防\\\\.workbuddy\\\\tmp\\\\r24_racing\\\\evidence\\\\ice-reviewk-kart-drive.webm\",\"bytes\":504359}"
+    }
+  ],
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r24_racing\\evidence\\ice-reviewk-kart-01-fixed-camera.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r24_racing\\evidence\\ice-reviewk-kart-02-driving-collision.png"
+  ],
+  "video": {
+    "path": "E:\\塔防\\.workbuddy\\tmp\\r24_racing\\evidence\\ice-reviewk-kart-drive.webm",
+    "bytes": 504359
+  },
+  "errors": [],
+  "performance": {
+    "fps": "142 FPS",
+    "draw": "28",
+    "tri": "177632"
+  },
+  "summary": {
+    "total": 10,
+    "pass": 10,
+    "fail": 0,
+    "allPass": true
+  },
+  "finishedAt": "2026-12-08T06:31:21.085Z"
+}
