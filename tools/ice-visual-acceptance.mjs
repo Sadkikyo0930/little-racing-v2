@@ -51,7 +51,7 @@ function check() {
     console.log((ok ? 'PASS ' : 'FAIL ') + name);
     ok ? pass++ : fail++;
   }
-  console.log(`\n静态渲染契约：${pass} PASS / ${fail} FAIL（本机无浏览器，截图/视频/真机=null）`);
+  console.log(`\n静态渲染契约：${pass} PASS / ${fail} FAIL（静态契约不含视觉；真实浏览器证据见 tools/ice-browser-evidence.mjs 与 evidence/，真机=null）`);
   process.exitCode = fail ? 1 : 0;
 }
 

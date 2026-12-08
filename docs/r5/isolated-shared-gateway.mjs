@@ -11,8 +11,18 @@
  *   3. 负余额：balance + delta < 0 时拒绝事件，不截断到 0 后仍确认入账。
  *   4. 拒绝事件留存：rejected_events 附 reason，供 controller retainRejected 隔离留存。
  *
- * 全程 TEST_FAMILY + 127.0.0.1 + 隔离设备令牌；服务端进程内 Map，进程退出即消失；
- * 不写生产存档/金币/权威 ledger；生产 origin 目标端点可注入并断言零请求。
+ * REVIEW-I（本轮，7483217015）：
+ *   - stableAdjudications 此前只 push 数组、入口从不查；重复购买/被拒事件未登记 ledger，
+ *     同一 event_id 换 payload / 改 kind / 还原后可能重新入账。本轮新增**权威裁定索引**
+ *     adjudications（id -> 终端裁定），入口先查该索引：一旦 id 被裁定 APPLIED 或
+ *     PERMANENT_REJECT，任何后续同 id 变化都零新增入账；所有终端分支（应用/重复/冲突/
+ *     拒绝/重复购买）都落索引，索引成为唯一权威来源。
+ *   - 重启恢复：exportState() 导出可序列化权威状态，createSharedGateway({initialState})
+ *     重建索引/账本/余额/权益，证明重启后同 id 改 payload 仍零入账（非手工注入 Map 冒充）。
+ *
+ * 全程 TEST_FAMILY + 127.0.0.1 + 隔离设备令牌；服务端进程内 Map，进程退出即消失（重启用
+ * exportState/initialState 显式恢复，模拟服务端持久化）；不写生产存档/金币/权威 ledger；
+ * 生产 origin 目标端点可注入并断言零请求。
  */
 import http from 'node:http';
 import { VEHICLE_CATALOG, BIRTHDAY_IDS, extractVehicleId, expectedPurchaseDelta } from './racing-vehicle-catalog.mjs';
@@ -49,16 +59,24 @@ function fingerprint(ev) {
 }
 
 export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins = 100, delayMs = 0,
-  productionTargets = [] } = {}) {
-  const ledger = new Map();          // event_id -> 规范化 payload 指纹（跨设备共享权威账本）
-  const applied = [];                // 已应用事件明细
-  const conflicts = [];              // 同 id 不同 payload 冲突记录
-  const stableAdjudications = [];    // REVIEW-H: 稳定裁定记录（同 id 冲突 / 同车重复），判一次留一次痕
+  productionTargets = [], initialState = null } = {}) {
+  // REVIEW-I 重启恢复：从 initialState 重建权威状态；未提供则从空开始。initialState 只来自
+  // 本隔离网关自己的 exportState()，不接受外部伪造的生产 ledger。
+  const S = initialState && typeof initialState === 'object' ? initialState : {};
+  const ledger = new Map(Array.isArray(S.ledger) ? S.ledger : []);  // event_id -> 规范化 payload 指纹
+  // REVIEW-I 权威裁定索引：id -> { decision, fingerprint, at }。入口先查，一次裁定终身有效。
+  // decision ∈ APPLIED / REJECTED_PERMANENT。重复购买/被拒事件也落此索引，杜绝同 id 变 payload 再入账。
+  const adjudications = new Map(Array.isArray(S.adjudications) ? S.adjudications : []);
+  const applied = Array.isArray(S.applied) ? [...S.applied] : [];                // 已应用事件明细
+  const conflicts = Array.isArray(S.conflicts) ? [...S.conflicts] : [];          // 同 id 不同 payload 冲突记录
+  const stableAdjudications = Array.isArray(S.stableAdjudications) ? [...S.stableAdjudications] : [];
   const requestLog = [];
   const productionHits = [];         // 任何指向生产目标的请求都记录（应为零）
-  let balance = initialCoins;
-  let revision = 1;
-  const owned = {};                  // 车辆购买权益（服务端权威）
+  let balance = Number.isInteger(S.balance) ? S.balance : initialCoins;
+  let revision = Number.isInteger(S.revision) ? S.revision : 1;
+  const owned = (S.owned && typeof S.owned === 'object') ? { ...S.owned } : {};  // 车辆权益（服务端权威）
+  // 入口唯一裁定：只要该 id 已有终局裁定，任何后续请求零新增入账（即使 payload/kind 改写/还原）。
+  const terminalVerdict = (id, r) => adjudications.get(id) || null;
   const server = http.createServer((req, res) => {
     let u;
     try { u = new URL(req.url, 'http://' + (req.headers.host || host)); } catch { res.writeHead(400); return res.end(); }
@@ -96,52 +114,63 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
         if (isGet) return send({ api: 'r5_racing_save', status: 'OK', revision, save: save() });
         const applied_events = [], duplicate_events = [], rejected_events = [];
         let conflictCount = 0;
+        // REVIEW-I: 每个 terminal 分支都落权威裁定索引——id 一旦裁定，终身不变；入口先查。
+        const settle = (id, decision, fp) => {
+          adjudications.set(id, { decision, fingerprint: fp, at: Date.now() });
+          if (decision === 'APPLIED') ledger.set(id, fp); // 向后兼容 ledger 导出
+        };
+        const reject = (id, fp, reason, extra) => {
+          settle(id, 'REJECTED_PERMANENT', fp);
+          rejected_events.push({ event_id: id, reason, ...(extra || {}) });
+        };
         for (const ev of (Array.isArray(body.events) ? body.events : [])) {
           const id = String((ev && ev.event_id) || '');
           if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(id)) { rejected_events.push({ event_id: id, reason: 'INVALID_EVENT_ID' }); continue; }
           const fp = fingerprint(ev || {});
-          if (ledger.has(id)) {
-            if (ledger.get(id) === fp) { duplicate_events.push({ event_id: id }); continue; }
-            conflictCount += 1;
-            conflicts.push({ event_id: id, stored: ledger.get(id), incoming: fp, device, at: Date.now() });
-            // REVIEW-H: 同 id 变 payload 的稳定裁定——一旦冲突永久拒绝该 id，不再入账。
-            stableAdjudications.push({ event_id: id, decision: 'EVENT_CONFLICT_PERMANENT_REJECT', at: Date.now() });
-            rejected_events.push({ event_id: id, reason: 'EVENT_CONFLICT' });
-            continue;
+          // ---- REVIEW-I 入口权威裁定：任何已裁定 id 后续零新增入账 ----
+          const prior = adjudications.get(id);
+          if (prior) {
+            if (prior.decision === 'APPLIED' && prior.fingerprint === fp) {
+              duplicate_events.push({ event_id: id }); continue;             // 真重复：幂等
+            }
+            if (prior.decision === 'APPLIED') {
+              conflictCount += 1;                                              // 已入账 id 变 payload → 冲突
+              conflicts.push({ event_id: id, stored: prior.fingerprint, incoming: fp, device, at: Date.now() });
+              stableAdjudications.push({ event_id: id, decision: 'EVENT_CONFLICT_PERMANENT_REJECT', at: Date.now() });
+              adjudications.set(id, { decision: 'REJECTED_PERMANENT', fingerprint: prior.fingerprint, at: Date.now() });
+              rejected_events.push({ event_id: id, reason: 'EVENT_CONFLICT' }); continue;
+            }
+            // REJECTED_PERMANENT：重复购买/校验拒绝过的 id，即便改 kind/payload/还原也零新增入账。
+            stableAdjudications.push({ event_id: id, decision: 'REJECTED_ID_REPLAY_REJECT', at: Date.now() });
+            rejected_events.push({ event_id: id, reason: 'EVENT_CONFLICT' }); continue;
           }
           // REVIEW-G: 按真实契约校验 kind / delta / 未知车辆，不再接受任意 kind/delta。
           const kind = String((ev && ev.kind) || '');
-          if (!VALID_KINDS.includes(kind)) { rejected_events.push({ event_id: id, reason: 'INVALID_KIND' }); continue; }
+          if (!VALID_KINDS.includes(kind)) { reject(id, fp, 'INVALID_KIND'); continue; }
           const delta = Number((ev && ev.coin_delta) || 0);
-          if (!Number.isInteger(delta) || Math.abs(delta) > MAX_DELTA) { rejected_events.push({ event_id: id, reason: 'INVALID_DELTA' }); continue; }
+          if (!Number.isInteger(delta) || Math.abs(delta) > MAX_DELTA) { reject(id, fp, 'INVALID_DELTA'); continue; }
           // 余额检查必须先于车辆校验，保持 REVIEW-F F5 语义（负余额拒绝而非车辆错误）。
-          if (balance + delta < 0) { rejected_events.push({ event_id: id, reason: 'BALANCE_WOULD_GO_NEGATIVE' }); continue; }
+          if (balance + delta < 0) { reject(id, fp, 'BALANCE_WOULD_GO_NEGATIVE'); continue; }
           // REVIEW-H: 车辆身份来自真实事件的承载字段（syncEventId / reason / vehicle_id），
           // 且按真实车型目录校验；生日车客户端即剔除，服务端同样拒。
           const vehicleId = extractVehicleId(ev);
-          if (vehicleId && BIRTHDAY_IDS.includes(String(vehicleId))) {
-            rejected_events.push({ event_id: id, reason: 'BIRTHDAY_VEHICLE_DENIED' }); continue;
-          }
+          if (vehicleId && BIRTHDAY_IDS.includes(String(vehicleId))) { reject(id, fp, 'BIRTHDAY_VEHICLE_DENIED'); continue; }
           if (kind === 'purchase') {
-            if (!vehicleId || !KNOWN_VEHICLES.includes(String(vehicleId))) {
-              rejected_events.push({ event_id: id, reason: 'UNKNOWN_VEHICLE' }); continue;
-            }
+            if (!vehicleId || !KNOWN_VEHICLES.includes(String(vehicleId))) { reject(id, fp, 'UNKNOWN_VEHICLE'); continue; }
             // REVIEW-H: 购买 delta 必须严格等于真实目录标价的负数；零/正 delta 一律拒。
             const expected = expectedPurchaseDelta(vehicleId);
-            if (expected === null) {
-              rejected_events.push({ event_id: id, reason: 'VEHICLE_NOT_PURCHASABLE' }); continue;
-            }
-            if (delta !== expected) {
-              rejected_events.push({ event_id: id, reason: 'PURCHASE_PRICE_MISMATCH', expected, received: delta }); continue;
-            }
+            if (expected === null) { reject(id, fp, 'VEHICLE_NOT_PURCHASABLE'); continue; }
+            if (delta !== expected) { reject(id, fp, 'PURCHASE_PRICE_MISMATCH', { expected, received: delta }); continue; }
             // REVIEW-G: 同车重复购买（不同 event_id）不得重复扣款——按服务端 owned 权益判重。
-            // REVIEW-H: 稳定裁定记录——每次判重都留痕，且判重发生在入账前，防同 id 变 payload 再入账。
+            // REVIEW-I: 重复购买 id 必须落 REJECTED_PERMANENT 索引，杜绝后续同 id 改 kind 入账。
             if (owned[String(vehicleId)] === true) {
+              settle(id, 'REJECTED_PERMANENT', fp);
               stableAdjudications.push({ event_id: id, vehicle: String(vehicleId), decision: 'VEHICLE_ALREADY_OWNED', at: Date.now() });
               duplicate_events.push({ event_id: id, reason: 'VEHICLE_ALREADY_OWNED' }); continue;
             }
           }
-          ledger.set(id, fp);
+          // 通过全部校验 → 唯一入账点，并登记 APPLIED 权威裁定。
+          settle(id, 'APPLIED', fp);
           balance = balance + delta;
           if (delta < 0 && kind === 'purchase' && vehicleId) owned[String(vehicleId)] = true;
           applied_events.push({ event_id: id });
@@ -155,11 +184,23 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
     });
   });
   return {
-    server, requestLog, ledger, applied, conflicts, stableAdjudications, productionHits, owned,
+    server, requestLog, ledger, adjudications, applied, conflicts, stableAdjudications, productionHits, owned,
     listen() { return new Promise(r => server.listen(port, host, () => r(server.address().port))); },
     close() { return new Promise(r => { if (server.closeAllConnections) server.closeAllConnections(); server.close(r); }); },
     base() { return 'http://' + host + ':' + (server.address() ? server.address().port : 0) + '/r5'; },
     balance: () => balance,
     revision: () => revision,
+    // REVIEW-I 重启恢复：导出权威裁定索引 + 账本 + 余额 + 权益，供新网关 initialState 重建。
+    // 全部来自本隔离进程内存，不含生产 ledger；序列化后回读，证明同 id 变更零入账。
+    exportState() {
+      return {
+        ledger: [...ledger.entries()],
+        adjudications: [...adjudications.entries()],
+        applied: applied.map(x => ({ ...x })),
+        conflicts: conflicts.map(x => ({ ...x })),
+        stableAdjudications: stableAdjudications.map(x => ({ ...x })),
+        balance, revision, owned: { ...owned },
+      };
+    },
   };
 }
