@@ -1,0 +1,38 @@
+/**
+ * AGO-WB-REAL-002 / REVIEW-L 第3项 — 赛车隔离网关子进程。
+ *
+ * 为什么必须是独立进程：验收要证明「服务端进程重启」后余额/权益/裁定仍在、
+ * 同 event_id 零重复入账。同一进程内 new 一个实例只能证明内存对象可重建，
+ * 不能证明进程重启。本子进程用真实 docs/r5/isolated-shared-gateway.mjs
+ * + stateFile 原子落盘，父进程 kill 后再拉起 = 真实重启。
+ *
+ * 安全边界：只绑 127.0.0.1，只接 TEST_FAMILY 绑定设备，不写生产。
+ * 参数：--port / --state / --coins
+ */
+import { createSharedGateway } from '../docs/r5/isolated-shared-gateway.mjs';
+
+const argv = process.argv.slice(2);
+const arg = (name, dflt) => {
+  const i = argv.indexOf('--' + name);
+  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : dflt;
+};
+
+const port = Number(arg('port', 0));
+const stateFile = arg('state', '');
+const coins = Number(arg('coins', 5000));
+
+const gw = createSharedGateway({
+  port, host: '127.0.0.1', initialCoins: coins,
+  stateFile: stateFile || null,
+});
+
+const actual = await gw.listen();
+// 父进程只认这一行 JSON，避免解析日志噪声。
+process.stdout.write(JSON.stringify({ ready: true, port: actual, pid: process.pid }) + '\n');
+
+async function shutdown() {
+  try { await gw.close(); } catch { /* ignore */ }
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
