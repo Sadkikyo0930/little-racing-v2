@@ -26,6 +26,7 @@
  */
 import http from 'node:http';
 import { VEHICLE_CATALOG, BIRTHDAY_IDS, extractVehicleId, expectedPurchaseDelta } from './racing-vehicle-catalog.mjs';
+import { VERDICTS, REJECT_REASONS, loadState, atomicWriteState } from './racing-persistent-state.mjs';
 
 export const TEST_FAMILY = 'r5-selftest-family';
 export const PRODUCTION_FAMILY = 'little-growth-family-001';
@@ -59,10 +60,13 @@ function fingerprint(ev) {
 }
 
 export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins = 100, delayMs = 0,
-  productionTargets = [], initialState = null } = {}) {
+  productionTargets = [], initialState = null, stateFile = null } = {}) {
   // REVIEW-I 重启恢复：从 initialState 重建权威状态；未提供则从空开始。initialState 只来自
   // 本隔离网关自己的 exportState()，不接受外部伪造的生产 ledger。
-  const S = initialState && typeof initialState === 'object' ? initialState : {};
+  // REVIEW-J: stateFile 注入时优先从磁盘自动恢复（真实进程重启），并迁移旧 ledger；
+  // 显式 initialState 仅在未提供 stateFile 时使用。两者都只接受本隔离网关自己的状态。
+  const diskState = stateFile ? loadState(stateFile) : null;
+  const S = diskState || (initialState && typeof initialState === 'object' ? initialState : {});
   const ledger = new Map(Array.isArray(S.ledger) ? S.ledger : []);  // event_id -> 规范化 payload 指纹
   // REVIEW-I 权威裁定索引：id -> { decision, fingerprint, at }。入口先查，一次裁定终身有效。
   // decision ∈ APPLIED / REJECTED_PERMANENT。重复购买/被拒事件也落此索引，杜绝同 id 变 payload 再入账。
@@ -116,11 +120,11 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
         let conflictCount = 0;
         // REVIEW-I: 每个 terminal 分支都落权威裁定索引——id 一旦裁定，终身不变；入口先查。
         const settle = (id, decision, fp) => {
-          adjudications.set(id, { decision, fingerprint: fp, at: Date.now() });
-          if (decision === 'APPLIED') ledger.set(id, fp); // 向后兼容 ledger 导出
+          adjudications.set(id, { decision, fingerprint: fp, originalAppliedFp: fp, at: Date.now() });
+          if (decision === VERDICTS.APPLIED) ledger.set(id, fp); // 向后兼容 ledger 导出
         };
         const reject = (id, fp, reason, extra) => {
-          settle(id, 'REJECTED_PERMANENT', fp);
+          settle(id, VERDICTS.PERMANENT_REJECT, fp);
           rejected_events.push({ event_id: id, reason, ...(extra || {}) });
         };
         for (const ev of (Array.isArray(body.events) ? body.events : [])) {
@@ -130,19 +134,30 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
           // ---- REVIEW-I 入口权威裁定：任何已裁定 id 后续零新增入账 ----
           const prior = adjudications.get(id);
           if (prior) {
-            if (prior.decision === 'APPLIED' && prior.fingerprint === fp) {
-              duplicate_events.push({ event_id: id }); continue;             // 真重复：幂等
+            if (prior.decision === VERDICTS.APPLIED && prior.fingerprint === fp) {
+              duplicate_events.push({ event_id: id }); continue;             // 真重复：幂等收敛
             }
-            if (prior.decision === 'APPLIED') {
+            if (prior.decision === VERDICTS.APPLIED) {
+              // REVIEW-J: 冲突降级为 REJECTED_PERMANENT（保持 REVIEW-I 终态语义），但保留
+              // originalAppliedFp + fromApplied 标记。篡改 payload 被拒并零入账；原始 payload
+              // 重放时命中下方 REJECTED_PERMANENT 分支的「源自已入账且指纹一致」→ duplicate
+              // 幂等确认，客户端队列可收敛。全程零新增入账、不重复扣款。
               conflictCount += 1;                                              // 已入账 id 变 payload → 冲突
               conflicts.push({ event_id: id, stored: prior.fingerprint, incoming: fp, device, at: Date.now() });
               stableAdjudications.push({ event_id: id, decision: 'EVENT_CONFLICT_PERMANENT_REJECT', at: Date.now() });
-              adjudications.set(id, { decision: 'REJECTED_PERMANENT', fingerprint: prior.fingerprint, at: Date.now() });
-              rejected_events.push({ event_id: id, reason: 'EVENT_CONFLICT' }); continue;
+              adjudications.set(id, { decision: VERDICTS.PERMANENT_REJECT, fingerprint: prior.fingerprint,
+                originalAppliedFp: prior.originalAppliedFp || prior.fingerprint, fromApplied: true, at: Date.now() });
+              rejected_events.push({ event_id: id, reason: REJECT_REASONS.EVENT_CONFLICT }); continue;
             }
-            // REJECTED_PERMANENT：重复购买/校验拒绝过的 id，即便改 kind/payload/还原也零新增入账。
+            // REJECTED_PERMANENT：校验拒绝/重复购买过的 id，改 kind/payload/还原也零新增入账。
+            // REVIEW-J: 唯一例外——源自已入账(fromApplied)且重放指纹===originalAppliedFp 的
+            // 原始 payload，作为 duplicate 幂等确认（队列收敛），仍然零新增入账/不重复扣款。
+            // 其余（含从未入账的被拒 id）一律 EVENT_CONFLICT 永久拒绝。
+            if (prior.fromApplied && prior.originalAppliedFp && prior.originalAppliedFp === fp) {
+              duplicate_events.push({ event_id: id }); continue;              // 原始重放收敛
+            }
             stableAdjudications.push({ event_id: id, decision: 'REJECTED_ID_REPLAY_REJECT', at: Date.now() });
-            rejected_events.push({ event_id: id, reason: 'EVENT_CONFLICT' }); continue;
+            rejected_events.push({ event_id: id, reason: REJECT_REASONS.EVENT_CONFLICT }); continue;
           }
           // REVIEW-G: 按真实契约校验 kind / delta / 未知车辆，不再接受任意 kind/delta。
           const kind = String((ev && ev.kind) || '');
@@ -164,19 +179,29 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
             // REVIEW-G: 同车重复购买（不同 event_id）不得重复扣款——按服务端 owned 权益判重。
             // REVIEW-I: 重复购买 id 必须落 REJECTED_PERMANENT 索引，杜绝后续同 id 改 kind 入账。
             if (owned[String(vehicleId)] === true) {
-              settle(id, 'REJECTED_PERMANENT', fp);
+              settle(id, VERDICTS.PERMANENT_REJECT, fp);
               stableAdjudications.push({ event_id: id, vehicle: String(vehicleId), decision: 'VEHICLE_ALREADY_OWNED', at: Date.now() });
               duplicate_events.push({ event_id: id, reason: 'VEHICLE_ALREADY_OWNED' }); continue;
             }
           }
           // 通过全部校验 → 唯一入账点，并登记 APPLIED 权威裁定。
-          settle(id, 'APPLIED', fp);
+          settle(id, VERDICTS.APPLIED, fp);
           balance = balance + delta;
           if (delta < 0 && kind === 'purchase' && vehicleId) owned[String(vehicleId)] = true;
           applied_events.push({ event_id: id });
           applied.push({ event_id: id, delta, device, kind: ev && ev.kind, vehicle: ev && ev.vehicle, at: Date.now() });
         }
         revision += 1;
+        // REVIEW-J: 状态变更后自动原子落盘（注入 stateFile 时）。真实进程重启可从磁盘恢复，
+        // 不再依赖手工 exportState/initialState 快照。落盘在响应前完成，保证确认即持久。
+        if (stateFile) atomicWriteState(stateFile, {
+          ledger: [...ledger.entries()],
+          adjudications: [...adjudications.entries()],
+          applied: applied.map(x => ({ ...x })),
+          conflicts: conflicts.map(x => ({ ...x })),
+          stableAdjudications: stableAdjudications.map(x => ({ ...x })),
+          balance, revision, owned: { ...owned },
+        });
         send({ api: 'r5_racing_save', status: 'APPLIED', revision, save: save(),
           applied_events, duplicate_events, rejected_events, existing_event_conflicts: conflictCount });
       };
