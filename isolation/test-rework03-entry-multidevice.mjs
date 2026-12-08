@@ -3,14 +3,20 @@
 // imports the very same modules (fresh copy per device) and drives those exports.
 // No production cloud, no production family, no real ledger, no GitHub writes.
 import assert from 'node:assert/strict';
-import {mkdirSync, copyFileSync, rmSync} from 'node:fs';
+import {mkdirSync, copyFileSync, rmSync, readdirSync} from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TMP = path.resolve(ROOT, '..', '.workbuddy', 'tmp', 'rework03-devices');
-const MODULES = ['family-preview.mjs','family-sync-controller.mjs','r5-family-sync.mjs',
-  'sync-retry.mjs','sync-gate.mjs','isolation-storage.mjs','grant.mjs'];
+// RESUME-22: 夹具目录不再假定「仓库根下必有 .workbuddy/tmp」（真实仓库无此目录，
+// 会导致 .workbuddy/tmp/.workbuddy/tmp 双拼路径）。默认落系统临时目录，可用
+// RACING_TEST_TMP 显式覆盖，便于主管在干净克隆里复跑。
+const TMP = process.env.RACING_TEST_TMP
+  ? path.resolve(process.env.RACING_TEST_TMP)
+  : path.join(os.tmpdir(), 'ago-racing-rework03-devices');
+// 依赖闭包整体复制，避免手写清单漏项（曾漏 parent-approval.mjs 导致 import 失败）。
+const MODULES = readdirSync(path.join(ROOT, 'docs', 'r5')).filter(f => f.endsWith('.mjs'));
 const BASE = 'https://selftest.invalid/r5';
 const TEST_FAMILY = 'r5-selftest-family';
 let pass = 0;
@@ -26,11 +32,29 @@ const cloud = {
   save: {revision: 1, coins_balance: 200, current_vehicle: 'red', owned: {red: {}},
     chapter1_state: 'idle', chapter2_state: 'idle', family_id: TEST_FAMILY, coin_rewards: []},
   seen: new Set(), offline: false, rejectOnce: new Set(), calls: 0,
+  // RESUME-22: REWORK-05/07 起家长审批必须绑定真实网关签发的会话回执，
+  // 夹具网关需实现 /v1/parent/session 与 /v1/parent/session/verify（隔离宿主职责）。
+  sessions: new Map(), sessSeq: 0,
 };
 const fetchImpl = async (url, init = {}) => {
   cloud.calls++;
   if (cloud.offline) throw new Error('OFFLINE');
   const body = JSON.parse(init.body || '{}');
+  if (url.endsWith('/v1/parent/session')) {
+    const sid = 'sess-' + (++cloud.sessSeq).toString(16).padStart(8, '0');
+    cloud.sessions.set(sid, {family_id: body.family_id, device: body.device,
+      account: body.account, operation: body.operation, remaining_seconds: 300});
+    return Response.json({api: 'r5_parent_session', authorized: true, session_id: sid, remaining_seconds: 300});
+  }
+  if (url.endsWith('/v1/parent/session/verify')) {
+    const ses = cloud.sessions.get(body.session_id);
+    if (!ses || ses.device !== body.device || ses.family_id !== body.family_id) {
+      return Response.json({api: 'r5_parent_session_verify', valid: false});
+    }
+    return Response.json({api: 'r5_parent_session_verify', valid: true, device: ses.device,
+      family_id: ses.family_id, account: ses.account, operation: ses.operation,
+      remaining_seconds: ses.remaining_seconds});
+  }
   if (url.endsWith('/save/get')) {
     return Response.json({api: 'r5_racing_save', status: 'OK', save: cloud.save, revision: cloud.save.revision});
   }
@@ -90,15 +114,21 @@ async function makeDevice(id, {isolated = true, offline = false, oldSave = false
   mkdirSync(dir, {recursive: true});
   for (const f of MODULES) copyFileSync(path.join(ROOT, 'docs', 'r5', f), path.join(dir, f));
   const storage = memory(), session = memory(), dom = makeDom(), bus = makeEventBus();
+  // RESUME-22: 隔离宿主注入项（REWORK-05+ 契约：来源/命名空间/设备凭证/网关白名单）。
+  // 非隔离设备（isolated:false）不注入任何一项，用于生产边界负向断言。
+  const isolatedOrigin = isolated;
+  const namespace = isolated ? 'r5-selftest-ns-' + id.slice(0, 12) : undefined;
+  const deviceToken = isolated ? 'dev-' + id + '-token0123' : undefined;
   if (isolated) storage.setItem('r5.isolation.enabled', 'true');
-  if (oldSave) storage.setItem('lrv2.garage.coins', JSON.stringify({coins: 456}));
+  // 旧档必须写在模块实际读取的命名空间内（否则 hasOldProgress 恒为 false，旧档用例失效）。
+  if (oldSave) storage.setItem('r5.isolation.' + namespace + '.lrv2.garage.coins', JSON.stringify({coins: 456}));
   storage.setItem('r5_device', 'dev-' + id + '-token0123');
   const statuses = [];
   bus.addEventListener('r5-sync-status', e => statuses.push(e.detail?.status));
-  useGlobals({storage, session, dom, bus, statuses});
+  useGlobals({storage, session, dom, bus, statuses, isolatedOrigin, namespace, deviceToken});
   const mod = await import(pathToFileURL(path.join(dir, 'family-preview.mjs')).href + '?dev=' + id);
   const iso = await import(pathToFileURL(path.join(dir, 'isolation-storage.mjs')).href + '?dev=' + id);
-  return {id, storage, session, dom, bus, statuses, mod, iso};
+  return {id, storage, session, dom, bus, statuses, mod, iso, isolatedOrigin, namespace, deviceToken};
 }
 function useGlobals(d) {
   globalThis.localStorage = d.storage;
@@ -111,18 +141,31 @@ function useGlobals(d) {
   globalThis.fetch = fetchImpl;
   globalThis.__R5_TEST_BASE_URL__ = BASE;
   globalThis.__R5_ISOLATION__ = true;
+  // 隔离宿主注入的家长凭据读取函数（契约要求 function，不落全局明文字符串）。
+  globalThis.__R5_PARENT_CREDENTIALS__ = () => ({account: 'growth_mom', password: 'correct-parent-password'});
+  // RESUME-22: 真实 family-preview.mjs 自 REWORK-05 起不再只认单一 flag，
+  // 必须同时具备 isolatedOrigin + declaredNamespace + 注入设备凭证 + 网关白名单。
+  // 由「隔离宿主」注入；缺任一项即 fail-closed（见第 7 段负向断言）。
+  globalThis.__R5_ISOLATED_ORIGIN__ = d.isolatedOrigin === true;
+  globalThis.__R5_PREVIEW_NAMESPACE__ = d.namespace;
+  globalThis.__R5_TEST_DEVICE__ = d.deviceToken;
+  globalThis.__R5_ALLOWED_TEST_BASES__ = [BASE];
   globalThis.setInterval = () => 0; // no background timers in the harness
   globalThis.setTimeout = (fn, ms) => realSetTimeout(fn, 0); // bounded backoff runs immediately
   globalThis.URL.createObjectURL = () => 'blob:test';
   globalThis.URL.revokeObjectURL = () => {};
   globalThis.Blob = class {constructor() {}};
 }
+// RESUME-22: 模块自 REWORK-05 起经命名空间隔离存储读写（键前缀 r5.isolation.<ns>.），
+// 断言必须读同一命名空间；直接读裸键会恒为空（曾把 200 金币误判为 undefined）。
+const nsk = (d, key) => 'r5.isolation.' + d.namespace + '.' + key;
+const raw = (d, key) => d.storage.getItem(nsk(d, key));
 const addTx = (d, id, kind, amount) => {
-  const tx = JSON.parse(d.storage.getItem('lrv2.garage.tx') || '[]');
+  const tx = JSON.parse(raw(d, 'lrv2.garage.tx') || '[]');
   tx.push({id, kind, amount, reason: 'harness', at: Date.now(), syncEventId: id});
-  d.storage.setItem('lrv2.garage.tx', JSON.stringify(tx));
+  d.storage.setItem(nsk(d, 'lrv2.garage.tx'), JSON.stringify(tx));
 };
-const coins = d => JSON.parse(d.storage.getItem('lrv2.garage.coins') || '{}').coins;
+const coins = d => JSON.parse(raw(d, 'lrv2.garage.coins') || '{}').coins;
 
 // === 1. Real entry + real controller: three devices join one shared cloud ===
 const A = await makeDevice('a'), B = await makeDevice('b'), C = await makeDevice('c');
@@ -148,7 +191,7 @@ useGlobals(C);
 cloud.rejectOnce.add('race:r3');
 addTx(C, 'race:r3', 'race', 25);
 C.mod.scheduleFamilySync(); await tick(60);
-assert.equal(JSON.parse(C.storage.getItem('lrv2.sync.state')).status, 'REVIEW_REQUIRED', 'conflict must block');
+assert.equal(JSON.parse(raw(C, 'lrv2.sync.state')).status, 'REVIEW_REQUIRED', 'conflict must block');
 const review = C.dom.nodes.get('r5-sync-review');
 assert.ok(review, 'review panel rendered from real entry');
 const replayBtn = C.dom.nodes.get('r5-review-replay');
@@ -165,11 +208,11 @@ const D = await makeDevice('d');
 useGlobals(D);
 cloud.offline = true;
 assert.equal(await D.mod.prepareFamilyPreview(), false);
-assert.equal(JSON.parse(D.storage.getItem('lrv2.sync.state')).status, 'ERROR', 'first offline join reports ERROR');
-assert.equal(D.storage.getItem('lrv2.garage.coins'), null, 'offline never writes local save');
+assert.equal(JSON.parse(raw(D, 'lrv2.sync.state')).status, 'ERROR', 'first offline join reports ERROR');
+assert.equal(raw(D, 'lrv2.garage.coins'), null, 'offline never writes local save');
 cloud.offline = false;
 await tick(80);
-assert.equal(JSON.parse(D.storage.getItem('lrv2.sync.state')).status, 'RESTORED', 'pre-registered watcher recovered first offline failure');
+assert.equal(JSON.parse(raw(D, 'lrv2.sync.state')).status, 'RESTORED', 'pre-registered watcher recovered first offline failure');
 assert.equal(coins(D), 265, 'restored from cloud after recovery');
 ok('first-offline join recovers via pre-registered bounded retry; DENIED/SYNCING never retried');
 assert.equal((await import(pathToFileURL(path.join(TMP, 'a', 'r5', 'sync-retry.mjs')).href)).retryDecision('DENIED', 0).retry, false);
@@ -183,10 +226,10 @@ useGlobals(E);
 assert.equal(await E.mod.prepareFamilyPreview(), false);
 assert.ok(E.dom.nodes.get('r5-old-save-review'), 'old-save review entry rendered');
 assert.ok(E.dom.nodes.get('r5-review-replace') && E.dom.nodes.get('r5-review-keep'));
-assert.equal(E.storage.getItem('r5.family-sync.migration-confirmed.v1'), null);
+assert.equal(raw(E, 'r5.family-sync.migration-confirmed.v1'), null);
 E.dom.nodes.get('r5-review-replace').click(); await tick(80);
-assert.equal(E.storage.getItem('r5.family-sync.migration-confirmed.v1'), 'true');
-assert.equal(JSON.parse(E.storage.getItem('lrv2.sync.state')).status, 'RESTORED', 'parent-approved replace starts real controller');
+assert.equal(raw(E, 'r5.family-sync.migration-confirmed.v1'), 'true');
+assert.equal(JSON.parse(raw(E, 'lrv2.sync.state')).status, 'RESTORED', 'parent-approved replace starts real controller');
 ok('old save cannot auto-start; parent authorization entry wires confirmWithReview');
 
 // === 6. Production boundary + Safari/PWA style storage partition ===
@@ -199,10 +242,10 @@ assert.equal(cloud.calls, callsBefore, 'no gateway call from production context'
 assert.ok(F.statuses.includes('SYNC_DISABLED_PROD'));
 ok('production entry without isolation marker is fail-closed (no production-family write)');
 useGlobals(A);
-const ns1 = A.iso.createIsolatedStorage('pwa-a', A.session), ns2 = A.iso.createIsolatedStorage('pwa-b', A.session);
+const ns1 = A.iso.createIsolatedStorage('pwa-a-ns', A.session), ns2 = A.iso.createIsolatedStorage('pwa-b-ns', A.session);
 ns1.setItem('lrv2.garage.coins', '{"coins":1}');
 assert.equal(ns2.getItem('lrv2.garage.coins'), null);
-assert.equal(A.session.getItem('r5.isolation.pwa-a.lrv2.garage.coins'), '{"coins":1}');
+assert.equal(A.session.getItem('r5.isolation.pwa-a-ns.lrv2.garage.coins'), '{"coins":1}');
 ok('isolated storage namespaces do not leak across PWA/browser contexts');
 
 // restore globals for the runner

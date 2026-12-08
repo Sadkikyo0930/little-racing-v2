@@ -8,6 +8,17 @@ import { mock } from 'node:test';
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+// RESUME-22: mock.module 只有 --experimental-test-module-mocks 下可用。未带旗标时以同一
+// Node 二进制自重启（stdio 继承、退出码透传），使「node --test isolation/*.mjs」与直接
+// 运行本文件都得到真实断言结果——不跳过、不降级为静态正则。
+if (typeof mock.module !== 'function' && process.env.R9G_REEXEC !== '1') {
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath,
+    ['--experimental-test-module-mocks', fileURLToPath(import.meta.url)],
+    { stdio: 'inherit', env: { ...process.env, R9G_REEXEC: '1' } });
+  process.exit(r.status ?? 1);
+}
+
 const GATE_URL = '../docs/r5/official-sync-gate.mjs';
 // Node ESM 解析要求被 import 的 specifier 文件真实存在；本测试仅临时创建占位，
 // mock.module 随后覆盖其导出，运行结束即删除，不把占位写入候选分支。

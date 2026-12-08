@@ -3,15 +3,18 @@
 // imports the very same modules (fresh copy per device) and drives those exports.
 // No production cloud, no production family, no real ledger, no GitHub writes.
 import assert from 'node:assert/strict';
-import {mkdirSync, copyFileSync, rmSync} from 'node:fs';
+import {mkdirSync, copyFileSync, rmSync, readdirSync} from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TMP = path.resolve(ROOT, '..', '.workbuddy', 'tmp', 'rework03-devices');
-const MODULES = ['family-preview.mjs','family-sync-controller.mjs','r5-family-sync.mjs',
-  'sync-retry.mjs','sync-gate.mjs','isolation-storage.mjs','grant.mjs',
-  'parent-approval.mjs','parent-accounts.mjs'];
+// RESUME-22: 夹具目录不再假定「仓库根下必有 .workbuddy/tmp」（会拼出 .workbuddy/tmp/.workbuddy/tmp）。
+const TMP = process.env.RACING_TEST_TMP
+  ? path.resolve(process.env.RACING_TEST_TMP)
+  : path.join(os.tmpdir(), 'ago-racing-rework04-devices');
+// 依赖闭包整体复制（手写清单曾漏项）。
+const MODULES = readdirSync(path.join(ROOT, 'docs', 'r5')).filter(f => f.endsWith('.mjs'));
 const BASE = 'https://selftest.invalid/r5';
 const TEST_FAMILY = 'r5-selftest-family';
 let pass = 0;
@@ -27,6 +30,8 @@ const cloud = {
   save: {revision: 1, coins_balance: 200, current_vehicle: 'red', owned: {red: {}},
     chapter1_state: 'idle', chapter2_state: 'idle', family_id: TEST_FAMILY, coin_rewards: []},
   seen: new Set(), offline: false, rejectOnce: new Set(), calls: 0,
+  // RESUME-22: REWORK-05/07 契约要求家长审批绑定网关签发的真实会话回执（session_id + live verify）。
+  sessions: new Map(), sessSeq: 0,
 };
 const fetchImpl = async (url, init = {}) => {
   cloud.calls++;
@@ -39,7 +44,20 @@ const fetchImpl = async (url, init = {}) => {
   if (url.endsWith('/v1/parent/session')) {
     if (body.family_id !== TEST_FAMILY) return Response.json({api:'r5_parent_session', authorized:false, remaining_seconds:0}, {status:403});
     const okCred = ['growth_mom','growth_dad','growth_grandma'].includes(body.account) && body.password === 'correct-parent-password';
-    return Response.json({api:'r5_parent_session', authorized: okCred, remaining_seconds: okCred ? 1800 : 0}, {status: okCred ? 200 : 401});
+    if (!okCred) return Response.json({api:'r5_parent_session', authorized:false, remaining_seconds:0}, {status:401});
+    const sid = 'sess-r4-' + (++cloud.sessSeq).toString(16).padStart(8, '0');
+    cloud.sessions.set(sid, {family_id: body.family_id, device: body.device, account: body.account,
+      operation: body.operation, remaining_seconds: 1800});
+    return Response.json({api:'r5_parent_session', authorized: true, session_id: sid, remaining_seconds: 1800});
+  }
+  if (url.endsWith('/v1/parent/session/verify')) {
+    const ses = cloud.sessions.get(body.session_id);
+    if (!ses || ses.device !== body.device || ses.family_id !== body.family_id) {
+      return Response.json({api:'r5_parent_session_verify', valid:false});
+    }
+    return Response.json({api:'r5_parent_session_verify', valid:true, device: ses.device,
+      family_id: ses.family_id, account: ses.account, operation: ses.operation,
+      remaining_seconds: ses.remaining_seconds});
   }
   if (url.endsWith('/save/sync')) {
     const applied = [], duplicate = [], rejected = [];
@@ -97,15 +115,20 @@ async function makeDevice(id, {isolated = true, offline = false, oldSave = false
   mkdirSync(dir, {recursive: true});
   for (const f of MODULES) copyFileSync(path.join(ROOT, 'docs', 'r5', f), path.join(dir, f));
   const storage = memory(), session = memory(), dom = makeDom(), bus = makeEventBus();
+  // RESUME-22: 隔离宿主注入项（REWORK-05+ 契约：来源/命名空间/设备凭证/网关白名单）。
+  const isolatedOrigin = isolated;
+  const namespace = isolated ? 'r5-r4-ns-' + id.slice(0, 12) : undefined;
+  const deviceToken = isolated ? 'dev-' + id + '-token0123' : undefined;
   if (isolated) storage.setItem('r5.isolation.enabled', 'true');
-  if (oldSave) storage.setItem('lrv2.garage.coins', JSON.stringify({coins: 456}));
+  // 旧档写进模块实际读取的命名空间（否则 hasOldProgress 恒 false）。
+  if (oldSave) storage.setItem('r5.isolation.' + namespace + '.lrv2.garage.coins', JSON.stringify({coins: 456}));
   storage.setItem('r5_device', 'dev-' + id + '-token0123');
   const statuses = [];
   bus.addEventListener('r5-sync-status', e => statuses.push(e.detail?.status));
-  useGlobals({storage, session, dom, bus, statuses});
+  useGlobals({storage, session, dom, bus, statuses, isolatedOrigin, namespace, deviceToken});
   const mod = await import(pathToFileURL(path.join(dir, 'family-preview.mjs')).href + '?dev=' + id);
   const iso = await import(pathToFileURL(path.join(dir, 'isolation-storage.mjs')).href + '?dev=' + id);
-  return {id, storage, session, dom, bus, statuses, mod, iso};
+  return {id, storage, session, dom, bus, statuses, mod, iso, isolatedOrigin, namespace, deviceToken};
 }
 function useGlobals(d) {
   globalThis.localStorage = d.storage;
@@ -118,20 +141,29 @@ function useGlobals(d) {
   globalThis.fetch = fetchImpl;
   globalThis.__R5_TEST_BASE_URL__ = BASE;
   globalThis.__R5_ISOLATION__ = true;
-  // REWORK-04: parent credentials injected by the isolated host (never in prod).
-  globalThis.__R5_PARENT_CREDENTIALS__ = {account: 'growth_mom', password: 'correct-parent-password'};
+  // RESUME-22: 真实 family-preview 自 REWORK-05 起必须同时具备 isolatedOrigin +
+  // declaredNamespace + 注入设备凭证 + 网关白名单，由隔离宿主注入，缺项 fail-closed。
+  globalThis.__R5_ISOLATED_ORIGIN__ = d.isolatedOrigin === true;
+  globalThis.__R5_PREVIEW_NAMESPACE__ = d.namespace;
+  globalThis.__R5_TEST_DEVICE__ = d.deviceToken;
+  globalThis.__R5_ALLOWED_TEST_BASES__ = [BASE];
+  // REWORK-05: 凭据由宿主回调在请求时提供（契约要求 function，不落全局明文字符串）。
+  globalThis.__R5_PARENT_CREDENTIALS__ = () => ({account: 'growth_mom', password: 'correct-parent-password'});
   globalThis.setInterval = () => 0; // no background timers in the harness
   globalThis.setTimeout = (fn, ms) => realSetTimeout(fn, 0); // bounded backoff runs immediately
   globalThis.URL.createObjectURL = () => 'blob:test';
   globalThis.URL.revokeObjectURL = () => {};
   globalThis.Blob = class {constructor() {}};
 }
+// RESUME-22: 模块经命名空间隔离存储读写（前缀 r5.isolation.<ns>.），断言必须读同一命名空间。
+const nsk = (d, key) => 'r5.isolation.' + d.namespace + '.' + key;
+const raw = (d, key) => d.storage.getItem(nsk(d, key));
 const addTx = (d, id, kind, amount) => {
-  const tx = JSON.parse(d.storage.getItem('lrv2.garage.tx') || '[]');
+  const tx = JSON.parse(raw(d, 'lrv2.garage.tx') || '[]');
   tx.push({id, kind, amount, reason: 'harness', at: Date.now(), syncEventId: id});
-  d.storage.setItem('lrv2.garage.tx', JSON.stringify(tx));
+  d.storage.setItem(nsk(d, 'lrv2.garage.tx'), JSON.stringify(tx));
 };
-const coins = d => JSON.parse(d.storage.getItem('lrv2.garage.coins') || '{}').coins;
+const coins = d => JSON.parse(raw(d, 'lrv2.garage.coins') || '{}').coins;
 
 // === 1. Real entry + real controller: three devices join one shared cloud ===
 const A = await makeDevice('a'), B = await makeDevice('b'), C = await makeDevice('c');
@@ -157,7 +189,7 @@ useGlobals(C);
 cloud.rejectOnce.add('race:r3');
 addTx(C, 'race:r3', 'race', 25);
 C.mod.scheduleFamilySync(); await tick(60);
-assert.equal(JSON.parse(C.storage.getItem('lrv2.sync.state')).status, 'REVIEW_REQUIRED', 'conflict must block');
+assert.equal(JSON.parse(raw(C, 'lrv2.sync.state')).status, 'REVIEW_REQUIRED', 'conflict must block');
 const review = C.dom.nodes.get('r5-sync-review');
 assert.ok(review, 'review panel rendered from real entry');
 const replayBtn = C.dom.nodes.get('r5-review-replay');
@@ -174,12 +206,12 @@ const D = await makeDevice('d');
 useGlobals(D);
 cloud.offline = true;
 assert.equal(await D.mod.prepareFamilyPreview(), false);
-assert.equal(JSON.parse(D.storage.getItem('lrv2.sync.state')).status, 'ERROR', 'first offline join reports ERROR');
-assert.equal(D.storage.getItem('lrv2.garage.coins'), null, 'offline never writes local save');
+assert.equal(JSON.parse(raw(D, 'lrv2.sync.state')).status, 'ERROR', 'first offline join reports ERROR');
+assert.equal(raw(D, 'lrv2.garage.coins'), null, 'offline never writes local save');
 assert.ok(D.dom.nodes.get('r5-join-failed'), 'REWORK-04: failure overlay present while offline');
 cloud.offline = false;
 await tick(80);
-assert.equal(JSON.parse(D.storage.getItem('lrv2.sync.state')).status, 'RESTORED', 'pre-registered watcher recovered first offline failure');
+assert.equal(JSON.parse(raw(D, 'lrv2.sync.state')).status, 'RESTORED', 'pre-registered watcher recovered first offline failure');
 assert.equal(coins(D), 265, 'restored from cloud after recovery');
 assert.equal(D.dom.nodes.get('r5-join-failed'), undefined, 'REWORK-04: stale failure overlay removed after recovery so game can start');
 ok('first-offline join recovers via pre-registered bounded retry; DENIED/SYNCING never retried; overlay cleared');
@@ -194,10 +226,10 @@ useGlobals(E);
 assert.equal(await E.mod.prepareFamilyPreview(), false);
 assert.ok(E.dom.nodes.get('r5-old-save-review'), 'old-save review entry rendered');
 assert.ok(E.dom.nodes.get('r5-review-replace') && E.dom.nodes.get('r5-review-keep'));
-assert.equal(E.storage.getItem('r5.family-sync.migration-confirmed.v1'), null);
+assert.equal(raw(E, 'r5.family-sync.migration-confirmed.v1'), null);
 E.dom.nodes.get('r5-review-replace').click(); await tick(80);
-assert.equal(E.storage.getItem('r5.family-sync.migration-confirmed.v1'), 'true');
-assert.equal(JSON.parse(E.storage.getItem('lrv2.sync.state')).status, 'RESTORED', 'parent-approved replace starts real controller');
+assert.equal(raw(E, 'r5.family-sync.migration-confirmed.v1'), 'true');
+assert.equal(JSON.parse(raw(E, 'lrv2.sync.state')).status, 'RESTORED', 'parent-approved replace starts real controller');
 ok('old save cannot auto-start; parent authorization entry wires confirmWithReview');
 
 // === 6. Production boundary + Safari/PWA style storage partition ===
@@ -210,10 +242,10 @@ assert.equal(cloud.calls, callsBefore, 'no gateway call from production context'
 assert.ok(F.statuses.includes('SYNC_DISABLED_PROD'));
 ok('production entry without isolation marker is fail-closed (no production-family write)');
 useGlobals(A);
-const ns1 = A.iso.createIsolatedStorage('pwa-a', A.session), ns2 = A.iso.createIsolatedStorage('pwa-b', A.session);
+const ns1 = A.iso.createIsolatedStorage('pwa-a-ns', A.session), ns2 = A.iso.createIsolatedStorage('pwa-b-ns', A.session);
 ns1.setItem('lrv2.garage.coins', '{"coins":1}');
 assert.equal(ns2.getItem('lrv2.garage.coins'), null);
-assert.equal(A.session.getItem('r5.isolation.pwa-a.lrv2.garage.coins'), '{"coins":1}');
+assert.equal(A.session.getItem('r5.isolation.pwa-a-ns.lrv2.garage.coins'), '{"coins":1}');
 ok('isolated storage namespaces do not leak across PWA/browser contexts');
 
 // === 7. REWORK-04: real entry uses namespace-resolved isolated storage =====
@@ -253,15 +285,28 @@ ok('isolated storage namespaces do not leak across PWA/browser contexts');
 // === 9. REWORK-04: bare-string parent approval is rejected =================
 {
   const pa = await import(pathToFileURL(path.join(TMP, 'a', 'r5', 'parent-approval.mjs')).href);
-  const v = pa.verifyApproval('parent-approved', {device:'dev-a-token0123', familyId:TEST_FAMILY});
-  assert.equal(v.ok, false, 'button string is not a valid approval');
-  const r = pa.verifyApproval({v:1, account:'growth_mom', device:'dev-a-token0123', familyId:TEST_FAMILY, exp:Date.now()+60000},
-    {device:'dev-a-token0123', familyId:TEST_FAMILY});
-  assert.equal(r.ok, true);
-  const wrong = pa.verifyApproval({v:1, account:'growth_mom', device:'OTHER', familyId:TEST_FAMILY, exp:Date.now()+60000},
-    {device:'dev-a-token0123', familyId:TEST_FAMILY});
-  assert.equal(wrong.ok, false, 'cross-device approval rejected');
-  ok('REWORK-04: parent approval requires verified token, bare string/cross-device rejected');
+  // RESUME-22 契约强化（REWORK-05/07，主管已批准）：审批必须是 v:2 且绑定真实网关 live verify。
+  // 旧断言把「v:1 字段令牌 + 无 verifySession」当作合法并期望 true —— 那正是可伪造授权，
+  // 现改为全部 fail-closed，并保留一条持有真实 live 回执才通过的强断言（加强非削弱）。
+  const base = {account: 'growth_mom', device: 'dev-a-token0123', familyId: TEST_FAMILY,
+    operation: 'replay-events', at: Date.now(), exp: Date.now() + 60000, used: false};
+  const ctx = {device: 'dev-a-token0123', familyId: TEST_FAMILY, operation: 'replay-events'};
+  assert.equal(pa.verifyApproval('parent-approved', ctx).ok, false, 'button 字符串不是合法审批');
+  assert.equal(pa.verifyApproval({...base, v: 1}, ctx).ok, false, 'v:1 旧版字段令牌被拒（APPROVAL_REQUIRED）');
+  assert.equal(pa.verifyApproval({...base, v: 2, sessionId: 'sess-r4-00000001'}, ctx).ok, false,
+    'v:2 但无 live verify 会话校验被拒（APPROVAL_SESSION_UNVERIFIED）');
+  const live = {ok: true, device: 'dev-a-token0123', familyId: TEST_FAMILY,
+    account: 'growth_mom', operation: 'replay-events', remaining_seconds: 300};
+  const goodToken = {...base, v: 2, sessionId: 'sess-r4-00000001'};
+  assert.equal(pa.verifyApproval(goodToken, {...ctx, verifySession: () => live}).ok, true,
+    '真实 live 回执 + 上下文一致才通过');
+  assert.equal(pa.verifyApproval(goodToken, {...ctx, verifySession: () => ({...live, device: 'OTHER'})}).ok, false,
+    '跨设备 live 回执被拒');
+  assert.equal(pa.verifyApproval({...goodToken, device: 'OTHER'}, {...ctx, verifySession: () => live}).ok, false,
+    '跨设备令牌被拒');
+  assert.equal(pa.verifyApproval({...goodToken, used: true}, {...ctx, verifySession: () => live}).ok, false,
+    '已使用令牌重放被拒');
+  ok('REWORK-04: 审批 v:2 + 真实 live verify 才通过，字符串/v:1/无会话/跨设备/重放全部 fail-closed');
 }
 
 // === 10. REWORK-04: old-save backup verified before replace ================
@@ -270,9 +315,10 @@ ok('isolated storage namespaces do not leak across PWA/browser contexts');
   useGlobals(H);
   assert.equal(await H.mod.prepareFamilyPreview(), false);
   H.dom.nodes.get('r5-review-replace').click(); await tick(80);
-  const backupKeys = [...H.storage._m.keys()].filter(k => k.startsWith('r5.backup.'));
+  // 备份同样经命名空间存储写入，键为 r5.isolation.<ns>.r5.backup.<ts>（裸键前缀过滤会漏判）。
+  const backupKeys = [...H.storage._m.keys()].filter(k => k.includes('r5.backup.'));
   assert.ok(backupKeys.length > 0, 'backup written before replace');
-  assert.equal(JSON.parse(H.storage.getItem('lrv2.sync.state')).status, 'RESTORED');
+  assert.equal(JSON.parse(raw(H, 'lrv2.sync.state')).status, 'RESTORED');
   ok('REWORK-04: old local save backed up and verified before cloud replace');
 }
 
