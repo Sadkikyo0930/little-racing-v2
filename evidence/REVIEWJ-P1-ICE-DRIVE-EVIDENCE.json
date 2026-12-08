@@ -1,0 +1,62 @@
+{
+  "tool": "playwright + chromium-1148 (本机既有)",
+  "startedAt": "2026-12-08T03:21:57.915Z",
+  "checks": [
+    {
+      "name": "D1-FIXED-CAMERA-DRIVE-MODE",
+      "pass": true,
+      "detail": "{\"drive\":true,\"hud\":\"驾驶：正常 · 第1圈 · 奖励0 · 碰撞0\",\"tip\":\"block\"}"
+    },
+    {
+      "name": "D2-DRIVE-PATH-ADVANCES-AND-STEERS",
+      "pass": true,
+      "detail": "{\"z0\":129.2320000000003,\"z1\":86.80000000000064,\"x0\":0,\"x1\":-40.149999999999984,\"advanced\":42.431999999999675,\"steered\":40.149999999999984}"
+    },
+    {
+      "name": "D3-COLLISION-SHORT-SLOWDOWN",
+      "pass": true,
+      "detail": "{\"hits\":1,\"warned\":[],\"z\":-18.094399999999006,\"hud\":\"驾驶：正常 · 第1圈 · 奖励0 · 碰撞1 · 减速中\"}"
+    },
+    {
+      "name": "D4-REWARD-ONCE-PER-LAP-NO-DUP",
+      "pass": true,
+      "detail": "{\"rBefore\":0,\"rHit\":1,\"rAfter\":1,\"note\":\"一次性计入，同圈重复不增长\"}"
+    },
+    {
+      "name": "D6-PERF-EVIDENCE-HONEST",
+      "pass": true,
+      "detail": "{\"fps\":\"144 FPS\",\"draw\":\"10\",\"tri\":\"62768\"}（headless SwiftShader 软件渲染，非真机）"
+    },
+    {
+      "name": "NO-PAGE-ERRORS",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "D5-VIDEO-EVIDENCE",
+      "pass": true,
+      "detail": "{\"path\":\"E:\\\\塔防\\\\.workbuddy\\\\tmp\\\\r20_racing\\\\evidence\\\\ice-drive-fixed-camera.webm\",\"bytes\":385522}"
+    }
+  ],
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r20_racing\\evidence\\ice-drive-01-fixed-camera.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r20_racing\\evidence\\ice-drive-02-collision-warning.png"
+  ],
+  "video": {
+    "path": "E:\\塔防\\.workbuddy\\tmp\\r20_racing\\evidence\\ice-drive-fixed-camera.webm",
+    "bytes": 385522
+  },
+  "errors": [],
+  "performance": {
+    "fps": "144 FPS",
+    "draw": "10",
+    "tri": "62768"
+  },
+  "summary": {
+    "total": 7,
+    "pass": 7,
+    "fail": 0,
+    "allPass": true
+  },
+  "finishedAt": "2026-12-08T03:22:03.425Z"
+}
