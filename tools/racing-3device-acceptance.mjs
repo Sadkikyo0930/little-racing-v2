@@ -40,6 +40,8 @@ const MODE = has('run') ? 'run' : (has('serve') ? 'serve' : 'run');
 const ROOT = path.resolve(arg('root', process.env.RACING_REPO_ROOT || ''));
 const OUT = path.resolve(arg('out', path.join(HERE, '..', 'evidence')));
 const PORT = Number(arg('port', 0));
+/* REVIEW-R 收尾（7546370734）：可显式指定监听地址。默认只回环；--lan 由使用者自开，不代部署。 */
+const HOST = arg('host', '127.0.0.1');
 const INITIAL_COINS = Number(arg('coins', 5000));
 const CHROME = process.env.RACING_CHROME ||
   'C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe';
@@ -261,7 +263,7 @@ function proxyToGateway(gwPort, pathname, body, headers) {
 
 /* ------------------------------------------------------------------ 网关子进程 */
 
-function startGateway({port = 0, stateFile, coins}) {
+export function startGateway({port = 0, stateFile, coins}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(HERE, 'iso-gateway-child.mjs'),
       '--port', String(port), '--state', stateFile, '--coins', String(coins)],
@@ -278,7 +280,7 @@ function startGateway({port = 0, stateFile, coins}) {
   });
 }
 
-function stopGateway(child) {
+export function stopGateway(child) {
   return new Promise(resolve => {
     if (!child || child.killed) return resolve();
     child.once('exit', () => resolve());
@@ -289,7 +291,7 @@ function stopGateway(child) {
 
 /* ------------------------------------------------------------------ 站点服务 */
 
-async function startSite() {
+export async function startSite() {
   const acceptanceHtml = buildAcceptanceHtml();
   let gwPort = 0;
   const server = http.createServer(async (req, res) => {
@@ -333,8 +335,8 @@ async function startSite() {
     }
     return serveStatic(res, f);
   });
-  const port = await new Promise(r => server.listen(PORT, '127.0.0.1', () => r(server.address().port)));
-  return {server, port, setGatewayPort: p => { gwPort = p; }};
+  const port = await new Promise(r => server.listen(PORT, HOST, () => r(server.address().port)));
+  return {server, port, host: HOST, setGatewayPort: p => { gwPort = p; }};
 }
 
 /* ------------------------------------------------------------------ 证据工具 */
@@ -593,8 +595,15 @@ async function runScenarios(site) {
 
 /* ------------------------------------------------------------------ 入口 */
 
+/* 作为模块被 tools/racing-owner-acceptance.mjs 复用时不得自动起服务。 */
+function isDirectRun() {
+  const entry = process.argv[1] ? path.resolve(process.argv[1]) : '';
+  return !entry || entry === fileURLToPath(import.meta.url);
+}
+
+if (isDirectRun()) {
 const site = await startSite();
-const origin = 'http://127.0.0.1:' + site.port;
+const origin = 'http://' + site.host + ':' + site.port;
 
 if (MODE === 'serve') {
   const gw = await startGateway({port: 0, stateFile: path.join(OUT, 'gateway-state-serve.json'), coins: INITIAL_COINS});
@@ -614,4 +623,5 @@ if (MODE === 'serve') {
   console.log(`\n${ev.passed}/${ev.total} checks passed -> ${outFile}`);
   site.server.close();
   process.exit(ev.passed === ev.total ? 0 : 1);
+}
 }

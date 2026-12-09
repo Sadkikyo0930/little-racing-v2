@@ -1,0 +1,96 @@
+{
+  "tool": "本机既有 Playwright + Chromium-1148（headless，软渲染）",
+  "results": [
+    {
+      "device": "iso-device-mom",
+      "label": "妈妈手机",
+      "url": "http://127.0.0.1:18555/acceptance-3device.html?device=iso-device-mom",
+      "startupOk": true,
+      "snap": {
+        "device": "iso-device-mom",
+        "namespace": "mom-phone-01",
+        "label": "妈妈手机",
+        "coins": 5000,
+        "owned": [],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      },
+      "png": "REVIEWRC-OWNER-ENTRY-iso-device-mom.png",
+      "errors": []
+    },
+    {
+      "device": "iso-device-grandma",
+      "label": "外婆手机",
+      "url": "http://127.0.0.1:18555/acceptance-3device.html?device=iso-device-grandma",
+      "startupOk": true,
+      "snap": {
+        "device": "iso-device-grandma",
+        "namespace": "grandma-phone-01",
+        "label": "外婆手机",
+        "coins": 5000,
+        "owned": [],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      },
+      "png": "REVIEWRC-OWNER-ENTRY-iso-device-grandma.png",
+      "errors": []
+    },
+    {
+      "device": "iso-device-ipad",
+      "label": "iPad",
+      "url": "http://127.0.0.1:18555/acceptance-3device.html?device=iso-device-ipad",
+      "startupOk": true,
+      "snap": {
+        "device": "iso-device-ipad",
+        "namespace": "ipad-tablet-01",
+        "label": "iPad",
+        "coins": 5000,
+        "owned": [],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      },
+      "png": "REVIEWRC-OWNER-ENTRY-iso-device-ipad.png",
+      "errors": []
+    }
+  ],
+  "at": "2026-12-09T10:05:43.203Z"
+}
