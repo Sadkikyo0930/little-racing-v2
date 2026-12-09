@@ -1,0 +1,80 @@
+{
+  "tool": "playwright + chromium（本机既有，未安装新软件）",
+  "mode": "iPhone 13 视口 + CDP Input.dispatchTouchEvent 真实触摸（非 page.evaluate 伪造）",
+  "pkg": "dist-ice-standalone",
+  "url": "http://127.0.0.1:51749/docs/ice-canyon-lab/index.html?drive=1&tier=low",
+  "startedAt": "2026-12-09T00:24:58.419Z",
+  "finishedAt": "2026-12-09T00:25:09.016Z",
+  "checks": [
+    {
+      "name": "N1-STANDALONE-PKG-REAL-KART-LOADED",
+      "pass": true,
+      "detail": "{\"pkg\":\"dist-ice-standalone\",\"hud\":\"驾驶：正常 · 第1圈 · 奖励0 · 碰撞0 · 模型：真实赛车\"}"
+    },
+    {
+      "name": "N1b-PKG-DEPENDENCY-CLOSURE-NO-404",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "N2-TOUCH-INSTRUCTIONS-VISIBLE",
+      "pass": true,
+      "detail": "{\"tip\":\"键盘 ← → / A D 转向 · 手机触屏：按住屏幕左半=左转、右半=右转（松开复位） · 自动前进 · 撞击仅短暂减速 · 雪人奖励每圈一次\"}"
+    },
+    {
+      "name": "N3-TOUCH-LEFT-HALF-STEERS-LEFT",
+      "pass": true,
+      "detail": "{\"x0\":0,\"xLeft\":-35.2,\"delta\":-35.2,\"releasedLeft\":true}"
+    },
+    {
+      "name": "N4-TOUCH-RIGHT-HALF-STEERS-RIGHT",
+      "pass": true,
+      "detail": "{\"xBeforeRight\":-40.7,\"xRight\":-6.05,\"delta\":34.65}"
+    },
+    {
+      "name": "N5-HUD-TOUCH-NOT-STEER",
+      "pass": true,
+      "detail": "{\"xBeforeHud\":-1.1,\"xAfterHud\":-1.1,\"keysReleased\":true}"
+    },
+    {
+      "name": "N6-TRACK-PASSABLE-ADVANCE",
+      "pass": true,
+      "detail": "{\"zA\":67.7,\"zB\":-25.9,\"advanced\":93.6}"
+    },
+    {
+      "name": "N7-COLLISION-SHORT-SLOWDOWN-NOT-STUCK",
+      "pass": true,
+      "detail": "{\"xWall\":-42,\"hits\":4,\"zAtWall\":-87.1,\"zAfter300ms\":-94,\"stillMoving\":true}"
+    },
+    {
+      "name": "N8-PERF-HUD-COLLECTED",
+      "pass": true,
+      "detail": "{\"fps\":\"90 FPS\",\"draw\":\"28\",\"tri\":\"177632\",\"tier\":\"low (dpr≤1, shadow=false)\"}（headless SwiftShader 软件渲染，非真机 GPU）"
+    },
+    {
+      "name": "N9-NO-PAGE-ERRORS",
+      "pass": true,
+      "detail": "[]"
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r29_ice\\evidence\\REVIEWN-ICE-mobile-01-touch-left.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r29_ice\\evidence\\REVIEWN-ICE-mobile-02-touch-right.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r29_ice\\evidence\\REVIEWN-ICE-mobile-03-collision-slowed.png"
+  ],
+  "video": {
+    "path": "evidence/REVIEWN-ICE-mobile-drive.webm",
+    "bytes": 668868
+  },
+  "summary": {
+    "total": 10,
+    "pass": 10,
+    "fail": 0
+  },
+  "limits": {
+    "realDeviceSafari": null,
+    "realDevicePwa": null,
+    "note": "headless Chromium + SwiftShader 软件渲染；真机 Safari/PWA 视觉与性能未验，不冒称"
+  }
+}

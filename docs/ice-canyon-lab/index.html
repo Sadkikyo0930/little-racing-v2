@@ -16,7 +16,7 @@ canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
 <canvas id="scene"></canvas>
 <div id="hud">冰川峡谷小段 · 隔离渲染实验<br><b id="fps">-- FPS</b> · <span id="draw">--</span> draw · <span id="tri">--</span> tri<br>画质分档：<span id="tier">--</span><br><span id="driveHud"></span></div>
 <div id="tip">拖动平移视角 · 双指/滚轮缩放（隔离试玩，未部署公网）</div>
-<div id="driveTip" style="display:none">← → / A D 转向 · 自动前进 · 撞击仅短暂减速 · 雪人奖励每圈一次</div>
+<div id="driveTip" style="display:none">键盘 ← → / A D 转向 · <b>手机触屏：按住屏幕左半=左转、右半=右转（松开复位）</b> · 自动前进 · 撞击仅短暂减速 · 雪人奖励每圈一次</div>
 <div id="err"></div>
 <script type="module">
 import * as T from 'three';
@@ -246,11 +246,22 @@ if (DRIVE) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyState.left = false;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyState.right = false;
   });
-  // 触摸转向（手机）：左半屏左转、右半屏右转
-  canvas.addEventListener('pointerdown', e => {
+  // 触摸转向（手机）：左半屏左转、右半屏右转。
+  // REVIEW-N：真机手指常落在 HUD/提示条上导致按不到画布 → 改窗口级监听并排除遮罩元素；补 pointercancel 复位。
+  const touchTargetGuard = e => {
+    const t = e.target;
+    if (t && t.closest && t.closest('#hud,#driveTip,#tip')) return true; // 遮罩上的手指不当作转向
+    return false;
+  };
+  addEventListener('pointerdown', e => {
+    if (touchTargetGuard(e)) return;
     if (e.clientX < innerWidth / 2) keyState.left = true; else keyState.right = true;
-  });
-  addEventListener('pointerup', () => { keyState.left = false; keyState.right = false; });
+    driveState.lastPointer = { x: e.clientX, side: e.clientX < innerWidth / 2 ? 'left' : 'right', type: e.pointerType };
+  }, { passive: true });
+  const releaseTouch = () => { keyState.left = false; keyState.right = false; };
+  addEventListener('pointerup', releaseTouch);
+  addEventListener('pointercancel', releaseTouch);
+  addEventListener('blur', releaseTouch);
   driveState.keyState = keyState;
 }
 function driveStep(now) {
@@ -326,6 +337,10 @@ globalThis.__ICE_CANYON_LAB__ = {
     rewardCount: () => driveState.rewardCount, hits: () => driveState.hits,
     realModel: () => driveState.realModel,
     warned: () => [...driveState.warned], press: (dir, on) => { keyState[dir] = !!on; },
+    // REVIEW-N：手机触屏验收只读取状态（转向键是否按下 / 最近一次真实指针落点），不写入、不代驾驶。
+    state: () => ({ x: driveState.x, z: driveState.z, lap: driveState.lap,
+      rewardCount: driveState.rewardCount, hits: driveState.hits, realModel: driveState.realModel,
+      keyLeft: !!keyState.left, keyRight: !!keyState.right, lastPointer: driveState.lastPointer || null }),
     // 仅隔离证据用的定位钩子：把驾驶体放到指定坐标，验证奖励/预警碰撞判定与防重复。
     testSetPos: (x, z) => { driveState.x = x; driveState.z = z; } } : null,
   evidence: {screenshot: null, video: null, realDevice: null, note: '本隔离页自身不附带证据；真实浏览器 WebGL 证据见 evidence/ice-browser-evidence.json 与同目录 PNG/WebM；真机与主管视觉验收仍待'},
