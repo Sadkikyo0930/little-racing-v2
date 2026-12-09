@@ -1,0 +1,204 @@
+{
+ "startedAt": "2026-12-09T07:17:16.519Z",
+ "checks": [
+  {
+   "name": "A1 画布铺满视口（CSS = 视口）",
+   "pass": true,
+   "detail": {
+    "css": [
+     390,
+     844
+    ],
+    "vp": [
+     390,
+     844
+    ],
+    "back": [
+     390,
+     844
+    ],
+    "scroll": [
+     390,
+     844
+    ]
+   }
+  },
+  {
+   "name": "A2 无页面滚动溢出",
+   "pass": true,
+   "detail": [
+    390,
+    844
+   ]
+  },
+  {
+   "name": "A2b 画布后备缓冲非默认 300x150",
+   "pass": true,
+   "detail": [
+    390,
+    844
+   ]
+  },
+  {
+   "name": "A3 逐帧数 = 30fps × 10s",
+   "pass": true,
+   "detail": {
+    "frames": 300
+   }
+  },
+  {
+   "name": "A4 无页面错误",
+   "pass": true,
+   "detail": []
+  },
+  {
+   "name": "A5 真实赛车模型已加载",
+   "pass": true,
+   "detail": "tiger-kart-final.glb"
+  },
+  {
+   "name": "A6 真实键盘事件驱动转向（横向位移）",
+   "pass": true,
+   "detail": {
+    "x0": 0,
+    "x1": 8.8
+   }
+  },
+  {
+   "name": "A7 MP4 = H.264 / 390x844 / yuv420p / 30fps / 10s",
+   "pass": true,
+   "detail": {
+    "codec_name": "h264",
+    "profile": "High",
+    "width": 390,
+    "height": 844,
+    "pix_fmt": "yuv420p",
+    "r_frame_rate": "30/1",
+    "duration": "10.000000",
+    "nb_frames": "300",
+    "side_data_list": [
+     {}
+    ]
+   }
+  },
+  {
+   "name": "A8 全片可完整解码零错误",
+   "pass": true,
+   "detail": null
+  },
+  {
+   "name": "A9 三帧边框无留白灰",
+   "pass": true,
+   "detail": {
+    "grayHits": 0,
+    "samples": 618
+   }
+  },
+  {
+   "name": "A10 三帧边框无页面底色黑边",
+   "pass": true,
+   "detail": {
+    "pageBgHits": 0,
+    "samples": 618
+   }
+  },
+  {
+   "name": "B1 固定机位截图 3 张（780x1688）",
+   "pass": true,
+   "detail": [
+    "780,1688",
+    "780,1688",
+    "780,1688"
+   ]
+  }
+ ],
+ "layout": {
+  "css": [
+   390,
+   844
+  ],
+  "vp": [
+   390,
+   844
+  ],
+  "back": [
+   390,
+   844
+  ],
+  "scroll": [
+   390,
+   844
+  ]
+ },
+ "video": {
+  "file": "E:\\塔防\\.workbuddy\\tmp\\r29_ice\\evidence\\REVIEWR-ICE-mobile-drive.mp4",
+  "bytes": 1833145,
+  "codec_name": "h264",
+  "profile": "High",
+  "width": 390,
+  "height": 844,
+  "pix_fmt": "yuv420p",
+  "r_frame_rate": "30/1",
+  "duration": "10.000000",
+  "nb_frames": "300",
+  "side_data_list": [
+   {}
+  ]
+ },
+ "stills": [
+  {
+   "file": "REVIEWR-ICE-01-road-curve.png",
+   "note": "弯道 / 路面与路肩边界 / 冰壁层次（固定跟随机位）",
+   "bytes": 600743,
+   "dim": "780,1688"
+  },
+  {
+   "file": "REVIEWR-ICE-02-snowman-closeup.png",
+   "note": "雪人细节：眼睛 / 胡萝卜鼻 / 帽子 / 围巾",
+   "bytes": 557906,
+   "dim": "780,1688"
+  },
+  {
+   "file": "REVIEWR-ICE-03-ice-wall-detail.png",
+   "note": "冰壁层理 / 竖向冰柱 / 顶部雪檐 / 冰锥",
+   "bytes": 429587,
+   "dim": "780,1688"
+  }
+ ],
+ "capture": {
+  "frames": 300,
+  "wallMs": 56820,
+  "msPerFrame": 189,
+  "startState": {
+   "x": 0,
+   "z": 151.24100000000016,
+   "lap": 1,
+   "rewardCount": 0,
+   "hits": 0,
+   "realModel": "tiger-kart-final.glb",
+   "keyLeft": false,
+   "keyRight": false,
+   "lastPointer": null,
+   "mood": "normal"
+  },
+  "endState": {
+   "x": 8.8,
+   "z": 28.997666666667115,
+   "lap": 1,
+   "rewardCount": 0,
+   "hits": 19,
+   "realModel": "tiger-kart-final.glb",
+   "keyLeft": false,
+   "keyRight": true,
+   "lastPointer": null,
+   "mood": "normal"
+  },
+  "render": {
+   "calls": 34,
+   "triangles": 128854
+  },
+  "errs": []
+ },
+ "finishedAt": "2026-12-09T07:18:51.203Z",
+ "pass": true
+}
