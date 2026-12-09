@@ -72,7 +72,20 @@ export async function bootOfficialStartup(opts = {}) {
   const join = await entry.controller.join({confirmReplace: opts.confirmReplace === true});
   let sync = {ok: false, state: join};
   if (['SYNCED', 'RESTORED'].includes(join.status)) sync = await syncOfficialEntryIsolated(entry, false);
-  globalThis.__R5_OFFICIAL_STARTUP__ = {ok: sync.ok, reason: 'OFFICIAL_STARTUP', join, sync, entry};
+  // REVIEW-O 7536866713：游戏内真实事务（完赛奖励 / 购买成功）持久化之后立即触发既有同步控制器。
+  // 只观察存档写入这一个事务提交点，不靠刷新、不靠定时轮询；失败保留 pending，由在线/前台补偿。
+  let trigger = null;
+  try {
+    const {installSyncTransactionTrigger} = await import('./sync-transaction-trigger.mjs');
+    trigger = installSyncTransactionTrigger({
+      controller: entry.controller, storage, prefix: (storage && storage._prefix) || '',
+      debounceMs: Number(opts.triggerDebounceMs) || 120,
+    });
+  } catch (error) {
+    trigger = {ok: false, reason: 'TRIGGER_INSTALL_FAILED', error: String(error && error.message || error)};
+  }
+  globalThis.__R5_SYNC_TRIGGER__ = trigger;
+  globalThis.__R5_OFFICIAL_STARTUP__ = {ok: sync.ok, reason: 'OFFICIAL_STARTUP', join, sync, entry, trigger};
   // 生命周期钩子（浏览器启动时安装；Node 测试无 addEventListener 时跳过）。
   if (typeof globalThis.addEventListener === 'function') {
     globalThis.addEventListener('online', () => entry.controller.sync());

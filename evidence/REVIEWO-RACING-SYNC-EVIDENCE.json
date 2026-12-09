@@ -1,0 +1,194 @@
+{
+  "tool": "playwright + chromium-1148（本机既有）",
+  "mode": "真实 UI 操作（鼠标/键盘），不刷新、不手动 sync、不写存档",
+  "urls": {
+    "device1": "http://127.0.0.1:56079/acceptance-3device.html?device=iso-device-mom",
+    "device2": "http://127.0.0.1:56079/acceptance-3device.html?device=iso-device-ipad"
+  },
+  "stateFile": "E:\\塔防\\.workbuddy\\tmp\\r24_racing\\evidence\\gateway-state-serve.json",
+  "startedAt": "2026-12-09T02:18:21.242Z",
+  "finishedAt": "2026-12-09T02:24:26.138Z",
+  "checks": [
+    {
+      "name": "S1-TRIGGER-INSTALLED",
+      "pass": true,
+      "detail": {
+        "coinsText": "5,000",
+        "cloud": 5000,
+        "trigger": {
+          "writes": 6,
+          "watchedWrites": 4,
+          "flushes": 1,
+          "syncs": 0,
+          "suppressed": 1,
+          "errors": 0,
+          "lastError": null,
+          "lastFlushAt": 1796782708201,
+          "lastSyncAt": null,
+          "lastSyncStatus": null
+        }
+      }
+    },
+    {
+      "name": "S2-RACE-STARTED",
+      "pass": true,
+      "detail": {
+        "snippet": "♪ 第 1 名 第 1 圈 / 共 3 圈 0'00\"000 1 勇敢小绿 2 闪电小红 3 海风小蓝 4 阳光小黄 5 火焰小橙 6 冠军小紫 7 可可小棕 8 浪花小靛 0 公"
+      }
+    },
+    {
+      "name": "S2b-RACE-SETTLED",
+      "pass": true,
+      "detail": {
+        "seconds": 317,
+        "steers": 89,
+        "resets": 5,
+        "resultText": "♪ 比赛结束 完成比赛啦！ 你获得 第 8 名 +40 共 5,040 第1 火焰小橙 3'42\"083 第2 浪花小靛 3'42\"433 第3 闪电小红 3'54\"400 第4 可可小棕 4'08\"983 第5 冠军小紫 4'10\"433 第6 阳光小黄 4'15\"983 第7 海风小蓝 4'22\"533 第8 勇敢小绿 5'07\"550 最快单圈 1'0",
+        "coinsLocal": 5040,
+        "trigger": {
+          "writes": 57,
+          "watchedWrites": 37,
+          "flushes": 3,
+          "syncs": 1,
+          "suppressed": 2,
+          "errors": 0,
+          "lastError": null,
+          "lastFlushAt": 1796783032120,
+          "lastSyncAt": 1796783031982,
+          "lastSyncStatus": "SYNCED"
+        }
+      }
+    },
+    {
+      "name": "S3-AUTO-SYNC-AFTER-RACE-REWARD-NO-REFRESH",
+      "pass": true,
+      "detail": {
+        "cloudAfter": 5040,
+        "waitedMs": 1,
+        "syncCallsAfterRace": 0,
+        "local": 5040,
+        "trigger": {
+          "writes": 57,
+          "watchedWrites": 37,
+          "flushes": 3,
+          "syncs": 1,
+          "suppressed": 2,
+          "errors": 0,
+          "lastError": null,
+          "lastFlushAt": 1796783032120,
+          "lastSyncAt": 1796783031982,
+          "lastSyncStatus": "SYNCED"
+        },
+        "reloaded": false
+      }
+    },
+    {
+      "name": "S4-AUTO-SYNC-AFTER-PURCHASE-NO-REFRESH",
+      "pass": true,
+      "detail": {
+        "buy": {
+          "idx": 4,
+          "actionText": "1,500 金币购买",
+          "confirm": null
+        },
+        "localBefore": 5040,
+        "localAfter": 3540,
+        "cloudAfter": 3540,
+        "cloudOwned": [
+          "moto"
+        ],
+        "waitedMs": 0,
+        "syncCalls": 4,
+        "reloaded": false,
+        "trigger": {
+          "writes": 157,
+          "watchedWrites": 103,
+          "flushes": 6,
+          "syncs": 3,
+          "suppressed": 3,
+          "errors": 0,
+          "lastError": null,
+          "lastFlushAt": 1796783042057,
+          "lastSyncAt": 1796783041924,
+          "lastSyncStatus": "SYNCED"
+        }
+      }
+    },
+    {
+      "name": "S5-SECOND-DEVICE-READS-BACK-VEHICLE-AND-BALANCE",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "ipadCoins": 3540,
+        "ipadCoinsText": "3,540",
+        "ipadOwned": [
+          "moto"
+        ],
+        "cloud": 3540,
+        "cloudOwned": [
+          "moto"
+        ]
+      }
+    },
+    {
+      "name": "S6-OFFLINE-KEEPS-EVENT-PENDING",
+      "pass": true,
+      "detail": {
+        "buy": {
+          "idx": 0,
+          "actionText": "2,000 金币购买",
+          "confirm": "确认购买"
+        },
+        "aborted": 1,
+        "local": 1540,
+        "cloud": 3540,
+        "pending": 1
+      }
+    },
+    {
+      "name": "S7-RECOVERY-SYNC-CHARGE-ONCE",
+      "pass": false,
+      "detail": {
+        "cloud": 1540,
+        "waitedMs": 402,
+        "tigerKartApplied": 0,
+        "cloudOwned": [
+          "moto",
+          "tiger-kart"
+        ]
+      }
+    },
+    {
+      "name": "S7b-REPEAT-COMPENSATION-NO-DOUBLE-CHARGE",
+      "pass": true,
+      "detail": {
+        "cloud": 1540
+      }
+    },
+    {
+      "name": "S8-ZERO-PRODUCTION-BYTES-AND-NO-PAGE-ERRORS",
+      "pass": true,
+      "detail": {
+        "prodAttempts": [],
+        "pageErrors": [],
+        "acc": {
+          "prod": 39,
+          "ext": 0
+        },
+        "trigger": {
+          "writes": 343,
+          "watchedWrites": 217,
+          "flushes": 10,
+          "syncs": 5,
+          "suppressed": 5,
+          "errors": 0,
+          "lastError": null,
+          "lastFlushAt": 1796783063753,
+          "lastSyncAt": 1796783063349,
+          "lastSyncStatus": "SYNCED"
+        },
+        "syncCalls": 8
+      }
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "tool": "playwright + chromium-1148（本机既有）",
+  "mode": "真实UI点击 2 圈赛道 + 生产主机请求全阻断（零外网字节）",
+  "url": "http://127.0.0.1:55848/acceptance-3device.html?device=iso-device-mom",
+  "startedAt": "2026-12-09T02:16:53.490Z",
+  "checks": [
+    {
+      "name": "D0-ENTRY-LOADED",
+      "pass": true,
+      "detail": {
+        "url": "http://127.0.0.1:55848/acceptance-3device.html?device=iso-device-mom",
+        "body": "全屏 小小赛车 快乐卡丁车冒险 轻松模式 速度更慢，更容易转弯 普通模式 速度更快，更有挑战 开始游戏 剧情模式 故事冒险 我的车库 5,000 › 左手在左下角滑动，就能转向 按住绿色「油门」加速，转弯时点一下可以漂移 ♪ 30:00"
+      }
+    },
+    {
+      "name": "D1-COURSE-LIST",
+      "pass": true,
+      "detail": {
+        "courses": [
+          "🏛️ 老城海滨赛道 历史街区 石板路、海堤和古老炮台。 共 3 圈",
+          "🛣️ 海滨高速公路 古堡 → 新城 六车道高速，小心来往车辆。 共 2 圈 ·",
+          "🏖️ 贝壳湾海滨环线 阳光沙滩大冒险 金色沙滩、礁石岬角，还有一座 48 米的"
+        ]
+      }
+    },
+    {
+      "name": "D2-CLICKED-2LAP-COURSE",
+      "pass": true,
+      "detail": {
+        "clicked": " 🛣️ 海滨高速公路 古堡 → 新城 六车道高速，小心来往车辆。 共 2 圈 ",
+        "after": "http://127.0.0.1:55848/acceptance-3device.html?course=expreso"
+      }
+    },
+    {
+      "name": "D3-RESULT-CAPTURED",
+      "pass": true,
+      "detail": {
+        "urlAfter": "http://127.0.0.1:55848/acceptance-3device.html?course=expreso",
+        "navigated": true,
+        "bodySnippet": "全屏 小小赛车 快乐卡丁车冒险 轻松模式 速度更慢，更容易转弯 普通模式 速度更快，更有挑战 开始游戏 剧情模式 故事冒险 我的车库 5,000 › 左手在左下角滑动，就能转向 按住绿色「油门」加速，转弯时点一下可以漂移 ♪ 30:00",
+        "hasCharBtns": 8,
+        "bodyHasBind": false,
+        "isolationGlobals": {
+          "active": true,
+          "testBase": "http://127.0.0.1:55848/__iso_gate__",
+          "accReady": true,
+          "acc": {
+            "reason": null,
+            "prod": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "D4-ISOLATION-SURVIVES-NAVIGATION",
+      "pass": true,
+      "detail": {
+        "legacy": false,
+        "isolationGlobalsAfter": {
+          "active": true,
+          "testBase": "http://127.0.0.1:55848/__iso_gate__",
+          "accReady": true,
+          "acc": {
+            "reason": null,
+            "prod": 3
+          }
+        },
+        "navigations": [
+          "http://127.0.0.1:55848/acceptance-3device.html?device=iso-device-mom",
+          "http://127.0.0.1:55848/acceptance-3device.html?course=expreso"
+        ]
+      }
+    },
+    {
+      "name": "D5-PRODUCTION-REQUESTS",
+      "pass": true,
+      "detail": {
+        "legacy": false,
+        "count": 0,
+        "requests": []
+      }
+    },
+    {
+      "name": "D6-BIND-SCREEN-ABSENT-AND-CHILD-SELECT-REACHED",
+      "pass": true,
+      "detail": {
+        "stub": false,
+        "hasCharBtns": 8,
+        "bodyHasBind": false,
+        "snippet": "全屏 小小赛车 快乐卡丁车冒险 轻松模式 速度更慢，更容易转弯 普通模式 速度更快，更有挑战 开始游戏 剧情模式 故事冒险 我的车库 5,000 › 左手在左下角滑动，就能转向 按住绿色「油门」加速，转弯时点一下可以漂移 ♪ 30:00"
+      }
+    }
+  ],
+  "finishedAt": "2026-12-09T02:17:06.076Z",
+  "hosts": [
+    "127.0.0.1:55848",
+    "fonts.googleapis.com",
+    "fonts.gstatic.com"
+  ],
+  "prodRequests": [],
+  "navigations": [
+    {
+      "url": "http://127.0.0.1:55848/acceptance-3device.html?device=iso-device-mom",
+      "at": 1796782613879
+    },
+    {
+      "url": "http://127.0.0.1:55848/acceptance-3device.html?course=expreso",
+      "at": 1796782622261
+    }
+  ],
+  "consoleErrors": []
+}

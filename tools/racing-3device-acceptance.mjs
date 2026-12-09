@@ -97,6 +97,13 @@ function injectedConfig() {
   var PROD = ${JSON.stringify(PROD_HOST)};
   var q = new URLSearchParams(location.search);
   var dev = q.get('device') || '';
+  /* REVIEW-O 7536866713 根因修复（仅验收侧，不碰生产）：
+     真实游戏在点选「2 圈·有车流」赛道时会做一次真实导航到 '?course=<id>'，
+     query 里的 device 参数随之丢失 → 注入脚本此前直接 DEVICE_NOT_ALLOWLISTED 早退 →
+     隔离 globals 消失 → race-guard 用正式 base 打生产 /v1/child/entry → 绑定/拒绝页。
+     最小修复：设备令牌落一个测试侧键，导航后无 device 参数时回读；仍仅允许回环 origin。 */
+  try { if (dev && Object.prototype.hasOwnProperty.call(DEVICES, dev)) localStorage.setItem('r5.iso.acceptance.device', dev); } catch (e) {}
+  if (!dev) { try { dev = localStorage.getItem('r5.iso.acceptance.device') || ''; } catch (e) {} }
   var log = {device: dev, namespace: DEVICES[dev] || null, ok: false, reason: null,
              externalBlocked: [], prodRerouted: 0, localRequests: 0};
   window.__R5_ACCEPTANCE__ = log;
