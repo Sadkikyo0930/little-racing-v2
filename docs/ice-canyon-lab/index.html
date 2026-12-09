@@ -473,7 +473,7 @@ const driveState = {x: 0, z: 170, lap: 1, speed: 26, slowUntil: 0, warned: new S
 const BOUND_X = ROAD_HALF - 1.2;
 const REWARDS = [{id: 'snowman-1', x: -6, z: 120}, {id: 'snowman-2', x: 6.2, z: 10}, {id: 'snowman-3', x: -5.4, z: -110}];
 const ICICLES = [{id: 'ice-1', x: 5.6, z: 70}, {id: 'ice-2', x: -6.4, z: -40}, {id: 'ice-3', x: 3.2, z: -150}];
-let ball = null, driveMesh = null;
+let ball = null, driveMesh = null, kartLocalCenter = null;
 const keyState = {left: false, right: false};
 
 /* 雪人：身体/头/眼/鼻/帽/帽檐/围巾，按部件实例化（3 个雪人 → 7 draw） */
@@ -524,6 +524,11 @@ if (DRIVE) {
       kart.scale.setScalar(3.07); kart.position.y = 0.35;
       kart.traverse(n => { if (n.isMesh) n.castShadow = C.shadow; });
       ball.visible = false; driveMesh = kart; scene.add(kart);
+      kart.updateMatrixWorld(true);
+      /* 模型枢轴不在车体中心：缓存「车体包围盒中心」的模型局部坐标，
+         每帧换算到世界坐标作为镜头锚点，保证画面里居中的是车本身而不是枢轴。 */
+      const lb = new T.Box3().setFromObject(kart);
+      kartLocalCenter = kart.worldToLocal(lb.getCenter(new T.Vector3()));
       driveState.realModel = 'tiger-kart-final.glb';
     })
     .catch(() => { driveState.realModel = 'FALLBACK_SNOWBALL'; });
@@ -554,7 +559,41 @@ if (DRIVE) {
   driveState.keyState = keyState;
 }
 
+/* ---------- 第三人称追尾镜头参数（REVIEW-R-B 镜头专项）----------
+   思路与正式赛车已验收的第三人称追尾一致：车后定距 + 定点高 + 前视锚点 + 阻尼跟随。
+   关键约束：锚点取自「车位置」、朝向取自「道路切线」——位置不平滑、只平滑朝向，
+   因此车永远落在视线中心的竖直平面上，不存在被推出画面的可能。 */
+const CAM = {back: 11.5, height: 4.90, lookAhead: 17.0, lookY: 0.20, yawTau: 0.18};
+const CAR_Y = 0.35;                 // 赛车模型落地位（与 driveMesh.position.y 一致）
+let camFwd = null;                  // 平滑后的道路切线单位向量
 const camPos = new T.Vector3(0, 5, 180), camLook = new T.Vector3(0, 2, 160);
+const _anchorV = new T.Vector3();
+/* 镜头锚点 = 车体包围盒中心（世界坐标）。模型枢轴偏离车体中心，直接用枢轴会让车在画面里偏心。 */
+function carAnchor(out) {
+  if (driveMesh && kartLocalCenter) { out.copy(kartLocalCenter); driveMesh.localToWorld(out); return out; }
+  out.set(roadCenter(driveState.z) + driveState.x, CAR_Y + 1.7, driveState.z);
+  return out;
+}
+/* 赛车屏幕投影包围盒：世界 AABB 八角点 → camera 投影 → CSS 像素。
+   以轴对齐包围盒为基准是保守上界（真实车体轮廓更窄），保证「完整在画面内」判定不虚高。 */
+const _boxV = new T.Vector3();
+function carScreenBox() {
+  if (!driveMesh) return null;
+  const box = new T.Box3().setFromObject(driveMesh);
+  const w = canvas.clientWidth || visualWidth(), h = canvas.clientHeight || visualHeight();
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  for (let i = 0; i < 8; i++) {
+    const v = _boxV.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y,
+      i & 4 ? box.max.z : box.min.z).project(camera);
+    const px = (v.x * 0.5 + 0.5) * w, py = (-v.y * 0.5 + 0.5) * h;
+    if (px < minX) minX = px; if (px > maxX) maxX = px;
+    if (py < minY) minY = py; if (py > maxY) maxY = py;
+  }
+  return {w, h, minX, maxX, minY, maxY,
+    leftPx: minX, rightPx: w - maxX, topPx: minY, bottomPx: h - maxY,
+    cxPct: (minX + maxX) / 2 / w * 100, cyPct: (minY + maxY) / 2 / h * 100,
+    widthPct: (maxX - minX) / w * 100, heightPct: (maxY - minY) / h * 100};
+}
 let lastT = performance.now();
 function driveStep(now, dtOverride) {
   const dt = dtOverride != null ? dtOverride
@@ -588,11 +627,25 @@ function driveStep(now, dtOverride) {
     if (isKart) {
       const tangentYaw = Math.atan2(roadCenter(d.z - 6) - cx, -6);
       driveMesh.rotation.y = tangentYaw + ((keyState.left ? 0.16 : 0) - (keyState.right ? 0.16 : 0));
+      driveMesh.updateMatrixWorld(true);   // 镜头锚点依赖最新世界矩阵
     } else ball.rotation.x -= 0.08;
   }
-  /* 拉近的跟随镜头：车占画面下三分之一，前方道路与冰壁占据主体 */
-  camPos.lerp(new T.Vector3(wx * 0.86 + cx * 0.14, 4.6, d.z + 9.0), 0.25);
-  camLook.lerp(new T.Vector3(wx * 0.5 + roadCenter(d.z - 14) * 0.5, 1.6, d.z - 14), 0.25);
+  /* 第三人称追尾镜头：位置由「车实际位置（车体包围盒中心）+ 道路切线」唯一决定，
+     朝向只做阻尼平滑 —— 车永远落在视线中心的竖直平面上，转弯再急也不会被推出画面。
+     与正式赛车已验收的第三人称追尾同一套思路：车后定距、定点机位高度、前视锚点、指数阻尼。 */
+  const anchor = carAnchor(_anchorV);
+  const tanDz = 8;
+  const tfx = roadCenter(d.z - tanDz) - cx, tfz = -tanDz;
+  const tlen = Math.hypot(tfx, tfz) || 1;
+  if (!camFwd) camFwd = new T.Vector3(tfx / tlen, 0, tfz / tlen);
+  else {
+    const k = 1 - Math.exp(-Math.max(0.0001, dt) / CAM.yawTau);
+    camFwd.x += (tfx / tlen - camFwd.x) * k;
+    camFwd.z += (tfz / tlen - camFwd.z) * k;
+    camFwd.normalize();
+  }
+  camPos.set(anchor.x - camFwd.x * CAM.back, anchor.y + CAM.height, anchor.z - camFwd.z * CAM.back);
+  camLook.set(anchor.x + camFwd.x * CAM.lookAhead, anchor.y + CAM.lookY, anchor.z + camFwd.z * CAM.lookAhead);
   camera.position.copy(camPos); camera.lookAt(camLook);
   const modeName = ['正常', '暴风雪', '冰川道路'][(d.lap - 1) % 3];
   const warn = d.warned.size ? ' · 冰锥预警' : '';
@@ -658,7 +711,7 @@ globalThis.__ICE_CANYON_LAB__ = {
     'snow-cornice', 'ice-crevasse', 'glossy-ice-road-ribbon', 'road-edge-lines', 'curved-road-centerline',
     'road-edge-posts', 'snowbanks', 'pines', 'ice-shards', 'refined-snowman', 'sky-gradient',
     'pbr-environment', 'warm-cold-lighting', 'mobile-tiering', 'perf-hud', 'snowfall', 'instancing',
-    ...(DRIVE ? ['drivable-kart', 'close-chase-camera', 'collision-slowdown', 'snowman-reward-once-per-lap',
+    ...(DRIVE ? ['drivable-kart', 'close-chase-camera', 'car-anchored-chase-camera', 'collision-slowdown', 'snowman-reward-once-per-lap',
       'icicle-warning', 'lap-variation'] : [])],
   roadCenter: z => roadCenter(z),
   drive: DRIVE ? {x: () => driveState.x, z: () => driveState.z, lap: () => driveState.lap,
@@ -671,25 +724,37 @@ globalThis.__ICE_CANYON_LAB__ = {
       mood: ['normal','blizzard','glacier'][(driveState.lap - 1) % 3]}),
     /* x = 相对道路中线的横向偏移；世界 x = roadCenter(z) + x */
     testSetPos: (x, z) => { driveState.x = x; driveState.z = z; },
-    camera: () => ({pos: camera.position.toArray(), look: camLook.toArray()}),
+    camera: () => ({pos: camera.position.toArray(), look: camLook.toArray(), fwd: camFwd ? camFwd.toArray() : null}),
+    /* 赛车在屏幕上的投影包围盒（世界 AABB 八角点经 camera 投影到 CSS 像素）。
+       用于「镜头不能把车推出画面」的客观验收：左右余量 + 中心横/纵向百分比。 */
+    screenBox: () => carScreenBox(),
+    worldBox: () => {
+      if (!driveMesh) return null;
+      const b = new T.Box3().setFromObject(driveMesh);
+      return {min: b.min.toArray(), max: b.max.toArray()};
+    },
+    camParams: CAM,
+    anchor: () => carAnchor(new T.Vector3()).toArray(),
     /* 离线逐帧渲染：以固定步长推进仿真并立即读回画布像素（jpeg dataURL）。
        用于在软件渲染环境里产出平滑、速度正确的验收视频；不改变任何游戏逻辑，
        转向通过派发真实 KeyboardEvent 走与手按键盘完全相同的监听路径。 */
     captureStart: () => { paused = true; virtualNow = performance.now(); return true; },
     captureEnd: () => { paused = false; lastT = performance.now(); lastFrame = performance.now(); return true; },
-    captureFrames: (n, dtMs, keys) => {
+    /* withBox=true 时逐帧回传赛车投影包围盒，用于「记录前逐帧抽查构图」而不是只检查无灰边。 */
+    captureFrames: (n, dtMs, keys, withBox) => {
       if (keys) for (const [k, on] of keys) {
         dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', {key: k, bubbles: true}));
       }
-      const out = [];
+      const out = [], boxes = [];
       for (let i = 0; i < n; i++) {
         virtualNow += dtMs;
         driveStep(virtualNow, dtMs / 1000);
         updateSnow(dtMs / 1000, driveState.wind || 7);
         renderer.render(scene, camera);
+        if (withBox) boxes.push(carScreenBox());
         out.push(canvas.toDataURL('image/jpeg', 0.93));
       }
-      return out;
+      return withBox ? {urls: out, boxes} : out;
     },
     render: () => ({calls: renderer.info.render.calls, triangles: renderer.info.render.triangles})} : null,
   evidence: {screenshot: null, video: null, realDevice: null,
