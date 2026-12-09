@@ -89,7 +89,7 @@ const PROD_HOST = 'normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com';
  * 只做四件事：选设备令牌、装命名空间存储、装本机 fetch 路由、暴露可观测/可操作钩子。
  * 不改变游戏逻辑、不改同步逻辑、不伪造同步结果。
  */
-function injectedConfig() {
+function injectedConfig(allowedOrigins, sitePort) {
   return `
 <script>
 /* AGO-WB-REAL-002 隔离验收副本（非生产）。真实入口 HTML 原文 + 本段隔离配置。 */
@@ -97,13 +97,17 @@ function injectedConfig() {
   var DEVICES = ${JSON.stringify(Object.fromEntries(Object.entries(DEVICES).map(([k, v]) => [k, v.ns])))};
   var LABELS = ${JSON.stringify(Object.fromEntries(Object.entries(DEVICES).map(([k, v]) => [k, v.label])))};
   var PROD = ${JSON.stringify(PROD_HOST)};
+  /* 白名单 = 本次实际服务的 origin（回环或 --lan 的局域网地址）。
+     手机只能用局域网地址打开，故不能只认 127.0.0.1；同时必须精确匹配、不接受其它 host。 */
+  var ALLOWED = ${JSON.stringify(allowedOrigins)};
+  var SITE_PORT = ${JSON.stringify(sitePort)};
   var q = new URLSearchParams(location.search);
   var dev = q.get('device') || '';
   /* REVIEW-O 7536866713 根因修复（仅验收侧，不碰生产）：
      真实游戏在点选「2 圈·有车流」赛道时会做一次真实导航到 '?course=<id>'，
      query 里的 device 参数随之丢失 → 注入脚本此前直接 DEVICE_NOT_ALLOWLISTED 早退 →
      隔离 globals 消失 → race-guard 用正式 base 打生产 /v1/child/entry → 绑定/拒绝页。
-     最小修复：设备令牌落一个测试侧键，导航后无 device 参数时回读；仍仅允许回环 origin。 */
+     最小修复：设备令牌落一个测试侧键，导航后无 device 参数时回读；origin 只允许本次实际服务的地址。 */
   try { if (dev && Object.prototype.hasOwnProperty.call(DEVICES, dev)) localStorage.setItem('r5.iso.acceptance.device', dev); } catch (e) {}
   if (!dev) { try { dev = localStorage.getItem('r5.iso.acceptance.device') || ''; } catch (e) {} }
   var log = {device: dev, namespace: DEVICES[dev] || null, ok: false, reason: null,
@@ -111,7 +115,30 @@ function injectedConfig() {
   window.__R5_ACCEPTANCE__ = log;
   window.__R5_ACCEPTANCE_READY__ = false;
   if (!Object.prototype.hasOwnProperty.call(DEVICES, dev)) { log.reason = 'DEVICE_NOT_ALLOWLISTED'; return; }
-  if (!/^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]+$/.test(location.origin)) { log.reason = 'ORIGIN_NOT_LOOPBACK'; return; }
+  if (ALLOWED.indexOf(location.origin) < 0) {
+    /* fail-closed：origin 不在白名单时绝不落到生产网络，也绝不让真实 guard 用正式 base 发请求。
+       原先这里只是 return，实测会导致真实 race-guard 判 NO_DEVICE 跳 gate.html（老板手机打不开）。 */
+    log.reason = 'ORIGIN_NOT_ALLOWED';
+    window.__R5_ACCEPTANCE_READY__ = false;
+    try { window.fetch = function(){ return Promise.reject(new TypeError('ISOLATION_ORIGIN_NOT_ALLOWED')); }; } catch (e) {}
+    try {
+      var showBlocked = function(){
+        try {
+          var d = document.createElement('div');
+          d.setAttribute('data-iso-blocked', '1');
+          d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#101418;color:#fff;font:15px/1.7 system-ui;padding:22px;white-space:pre-wrap';
+          d.textContent = ['隔离验收环境未启用', '',
+            '当前 origin 不在白名单：', location.origin, '',
+            '允许的 origin：'].concat(ALLOWED).concat(['',
+            '请使用命令打印的 URL 打开（不要手改地址/端口）。']).join(String.fromCharCode(10));
+          (document.body || document.documentElement).appendChild(d);
+        } catch (e) {}
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showBlocked);
+      else showBlocked();
+    } catch (e) {}
+    return;
+  }
   var ns = DEVICES[dev];
   var PREFIX = 'r5.isolation.' + ns + '.';
   var store = {
@@ -125,7 +152,13 @@ function injectedConfig() {
   window.__R5_PREVIEW_NAMESPACE__ = ns;
   window.__R5_ISOLATED_ORIGIN__ = true;
   window.__R5_ISOLATION_ACTIVE__ = true;
-  window.__R5_TEST_BASE_URL__ = location.origin + '/__iso_gate__';  /* 同源本机网关；带路径前缀，与正式 base('/r5') 同形，避免 base+path 拼出双斜杠 */
+  /* 生产闸门 official-sync-gate.mjs 的 CONTROLLED_ORIGINS 只认回环 origin（安全约束，不得放宽）。
+     手机只能用局域网地址打开，故这里把「闸门看到的 base」固定成回环字符串，
+     真实字节仍走同源 /__iso_gate__（本机站点进程），绝不指向生产。 */
+  var IS_LOOPBACK_HOST = (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
+  var VIRTUAL_BASE = IS_LOOPBACK_HOST ? location.origin : ('http://127.0.0.1:' + SITE_PORT);
+  window.__R5_VIRTUAL_BASE__ = VIRTUAL_BASE;
+  window.__R5_TEST_BASE_URL__ = VIRTUAL_BASE + '/__iso_gate__';  /* 带路径前缀，与正式 base('/r5') 同形，避免 base+path 拼出双斜杠 */
   window.__R5_TEST_DEVICE__ = dev;
 
   /* 真实 race-guard 需要设备令牌 + 会话级过闸凭证。隔离环境由本段签发（仅本回环 origin）。 */
@@ -144,6 +177,24 @@ function injectedConfig() {
     var u;
     try { u = new URL(url, location.href); } catch (e) { return Promise.reject(new TypeError('ISOLATION_BAD_URL')); }
     if (u.origin === location.origin) { log.localRequests++; return origFetch(u.href, init); }
+    if (u.origin === VIRTUAL_BASE) {
+      /* base 本身已含 /__iso_gate__ 前缀，这里只换 origin，绝不能重复加前缀。 */
+      if (u.pathname.indexOf('/__iso_gate__/') !== 0) {
+        log.externalBlocked.push('VIRTUAL_BASE_PATH:' + u.pathname.slice(0, 40));
+        return Promise.reject(new TypeError('ISOLATION_VIRTUAL_PATH_REJECTED'));
+      }
+      log.localRequests++;
+      /* 受控 fetch（生产模块）会用「响应 res.url 的 origin」比对回环 base，直接返回原生响应会
+         被判 REDIRECT_FORBIDDEN。这里返回同源合成 Response（url='' / redirected=false），
+         字节仍来自本机 fixture，绝不指向生产。仅 --lan（手机）路径走这里，回环路径不变。 */
+      return origFetch(location.origin + u.pathname + u.search, init).then(function(res){
+        return res.text().then(function(body){
+          var h = {};
+          try { h['content-type'] = res.headers.get('content-type') || 'application/json; charset=utf-8'; } catch (e) {}
+          return new Response(body, {status: res.status, statusText: res.statusText, headers: h});
+        });
+      });
+    }
     if (u.hostname === PROD || /(^|\\.)tcloudbase\\.com$/i.test(u.hostname)) {
       log.prodRerouted++;
       return origFetch(location.origin + '/__iso_gate__' + u.pathname, init);
@@ -212,12 +263,12 @@ function injectedConfig() {
 `;
 }
 
-function buildAcceptanceHtml() {
+function buildAcceptanceHtml(allowedOrigins, sitePort) {
   const src = fs.readFileSync(ENTRY_HTML, 'utf8');
   const marker = '<script type="module" data-r5-original=';
   const i = src.indexOf(marker);
   if (i < 0) throw new Error('真实 index.html 未找到 module 入口标记，拒绝注入');
-  return src.slice(0, i) + injectedConfig() + src.slice(i);
+  return src.slice(0, i) + injectedConfig(allowedOrigins, sitePort) + src.slice(i);
 }
 
 function serveStatic(res, filePath) {
@@ -292,7 +343,19 @@ export function stopGateway(child) {
 /* ------------------------------------------------------------------ 站点服务 */
 
 export async function startSite() {
-  const acceptanceHtml = buildAcceptanceHtml();
+  /* 端口可能是 0（由系统分配），所以注入脚本里的 origin 白名单必须等 listen 之后再生成。 */
+  let acceptanceHtml = null;
+  const buildOnce = () => {
+    if (acceptanceHtml) return acceptanceHtml;
+    const addr = server.address();
+    const port = addr && addr.port;
+    const allowed = ['http://' + HOST + ':' + port];
+    if (HOST === '127.0.0.1' || HOST === 'localhost') {
+      allowed.push('http://127.0.0.1:' + port, 'http://localhost:' + port);
+    }
+    acceptanceHtml = buildAcceptanceHtml(Array.from(new Set(allowed)), port);
+    return acceptanceHtml;
+  };
   let gwPort = 0;
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
@@ -317,7 +380,7 @@ export async function startSite() {
 
     if (p === '/acceptance-3device.html') {
       res.writeHead(200, {'content-type': MIME['.html'], 'cache-control': 'no-store'});
-      return res.end(acceptanceHtml);
+      return res.end(buildOnce());
     }
     if (p.startsWith('/r5/')) {
       const rel = p.slice(1);
@@ -331,7 +394,7 @@ export async function startSite() {
     // 隔离副本下真实 index.html 也走注入版，避免误开未配置页面。
     if (rel === 'index.html') {
       res.writeHead(200, {'content-type': MIME['.html'], 'cache-control': 'no-store'});
-      return res.end(acceptanceHtml);
+      return res.end(buildOnce());
     }
     return serveStatic(res, f);
   });

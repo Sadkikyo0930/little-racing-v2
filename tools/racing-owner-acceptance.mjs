@@ -243,7 +243,10 @@ async function serve() {
     console.log('已显式开启局域网监听（' + host + '）。手机上需满足：');
     console.log('  1) 手机与这台电脑在同一个 Wi-Fi；2) Windows 防火墙放行 Node 的该端口；');
     console.log('  3) 手机浏览器打开上面三条 URL 中的对应设备地址。');
-    console.log('  仍属本机自开，不是部署；是否真的可达未验证，请以实际打开结果为准。');
+    console.log('  仍属本机自开，不是部署。');
+    console.log('  局域网地址下「隔离配置生效 + 三设备 join/sync 成功 + 零生产后端请求」');
+    console.log('  已用同机 Chromium 以该局域网 origin 实测通过（tools/racing-lan-reachability-probe.mjs，13/13）；');
+    console.log('  真机 Safari/PWA 上的表现仍未验证，以手机实际打开结果为准。');
   }
   console.log('');
   console.log('验收清单（约 3 分钟，全部在浏览器里点，不需要开发者工具）：');
@@ -254,6 +257,7 @@ async function serve() {
   console.log('  5. 刷新任意一个页面 → 数字不回退、不翻倍（无重复入账、无本地取最大）。');
   console.log('');
   console.log('旧档保护 / 断线重试属自动化证据（见 --check 与 evidence/ 下 JSON），本台不模拟断网。');
+  console.log('想复跑「手机可达性」自动化检查：node tools/racing-lan-reachability-probe.mjs（需先停掉本台）。');
   console.log('退出：Ctrl+C（进程退出即全部结束，不残留后台服务）。');
   console.log('==============================================================');
 
