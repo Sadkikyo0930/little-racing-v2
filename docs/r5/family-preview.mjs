@@ -148,6 +148,8 @@ async function installProductTransactionTrigger() {
       prefix: (storage && storage._prefix) || '',
       debounceMs: 120,
       installSite: 'family-preview.prepareFamilyPreview',
+      // 产品自带 scheduleFamilySync 已排程（captureQueued / 300ms 定时器）→ 触发器让位，不重复同步
+      productSyncScheduled: () => captureQueued === true || timer !== null,
     });
   } catch (error) {
     productTrigger = {ok: false, reason: 'TRIGGER_INSTALL_FAILED', stats: () => ({}),
@@ -243,7 +245,7 @@ export function scheduleFamilySync() {
     captureQueued = true;
     queueMicrotask(() => { captureQueued = false; try { controller.capture(); } catch { render({status:'ERROR'}); } });
   }
-  clearTimeout(timer); timer = setTimeout(() => controller.sync(), 300);
+  clearTimeout(timer); timer = setTimeout(() => { timer = null; controller.sync(); }, 300);
 }
 
 export async function prepareFamilyPreview() {

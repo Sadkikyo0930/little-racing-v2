@@ -53,9 +53,15 @@ export function installSyncTransactionTrigger(opts = {}) {
   const setT = opts.setTimer || setTimeout;
   const clearT = opts.clearTimer || clearTimeout;
   const installSite = String(opts.installSite || 'unknown');
+  /* REVIEW-R：产品 main 的 family-preview.mjs 自带 scheduleFamilySync()（写入后
+     queueMicrotask(capture) + 300ms sync），真实游戏包每次 lo() 写入都会调它。
+     本触发器只在该机制**没有**接管本次写入时才行动，避免同一事务被两条机制各同步一次。
+     判定函数由安装方注入，缺省视为「产品未接管」——即保留兜底能力。 */
+  const productSyncScheduled = typeof opts.productSyncScheduled === 'function'
+    ? opts.productSyncScheduled : () => false;
 
   const stats = {writes: 0, viewWrites: 0, globalWrites: 0, watchedWrites: 0, flushes: 0, syncs: 0,
-    suppressed: 0, errors: 0, guardSkips: 0,
+    suppressed: 0, handedOff: 0, errors: 0, guardSkips: 0,
     lastError: null, lastFlushAt: null, lastSyncAt: null, lastSyncStatus: null};
   let timer = null, dirty = false, disarmed = false, flushing = false;
   let lastCurrent = null;
@@ -80,6 +86,10 @@ export function installSyncTransactionTrigger(opts = {}) {
     if (flushing) { dirty = true; return; }
     flushing = true;
     stats.flushes += 1; stats.lastFlushAt = Date.now();
+    /* 让位：产品路径（scheduleFamilySync）已为本次写入排好 capture/sync → 本触发器不重复动作。 */
+    let productBusy = false;
+    try { productBusy = productSyncScheduled() === true; } catch { productBusy = false; }
+    if (productBusy) { stats.handedOff += 1; flushing = false; return; }
     let before = 0, after = 0;
     try { before = controller.pending().length; } catch { /* ignore */ }
     try { controller.capture(); } catch (e) { stats.errors += 1; stats.lastError = String(e && e.message || e); }

@@ -158,3 +158,69 @@ test('O3 去抖窗口内页面隐藏（pagehide）时触发器立即结算，不
     globalThis.document = origDoc;
   }
 });
+
+/* ------------------------------------------------------------------
+ * REVIEW-R（收尾）：让位判定 —— 产品 scheduleFamilySync 已排程时，
+ * 触发器不得再做任何 capture/sync；未排程时必须仍能兜底。
+ * ------------------------------------------------------------------ */
+test('O4 产品已排程（handoff）时：触发器 flush 直接让位，不 capture 也不 sync', () => {
+  const c = clock();
+  const storage = memStore();
+  const ctrl = stubController(storage);
+  const state = {busy: true};                  // 模拟 captureQueued / 300ms 定时器在位
+  const trig = installSyncTransactionTrigger({
+    controller: ctrl, storage, globalStorage: storage, prefix: '',
+    debounceMs: 120, setTimer: c.setTimeout, clearTimer: c.clearTimeout,
+    productSyncScheduled: () => state.busy,
+  });
+  assert.equal(trig.ok, true);
+
+  storage.setItem('lrv2.garage.tx', JSON.stringify([{id: 'race:d1', amount: 40, kind: 'race'}]));
+  c.advance(130);
+  const s = trig.stats();
+  assert.equal(s.flushes, 1, '去抖到期仍记一次 flush');
+  assert.equal(s.handedOff, 1, '记为让位');
+  assert.equal(s.suppressed, 0);
+  assert.equal(s.syncs, 0, '让位时不得自己 sync');
+  assert.equal(ctrl.calls.capture, 0, '让位时连 capture 都不做（零额外开销）');
+  assert.equal(ctrl.calls.sync, 0);
+});
+
+test('O5 产品未排程时：同一触发器仍能兜底 capture + sync（未削弱原有能力）', () => {
+  const c = clock();
+  const storage = memStore();
+  const ctrl = stubController(storage);
+  const state = {busy: false};
+  const trig = installSyncTransactionTrigger({
+    controller: ctrl, storage, globalStorage: storage, prefix: '',
+    debounceMs: 120, setTimer: c.setTimeout, clearTimer: c.clearTimeout,
+    productSyncScheduled: () => state.busy,
+  });
+  storage.setItem('lrv2.garage.tx', JSON.stringify([{id: 'race:e1', amount: 40, kind: 'race'}]));
+  c.advance(130);
+  assert.equal(ctrl.calls.capture, 1);
+  assert.equal(trig.stats().syncs, 1, '产品没接管时触发器兜底同步');
+  assert.equal(trig.stats().handedOff, 0);
+});
+
+test('O6 同一进程内两种情形交替：让位只发生在产品排程窗口内', () => {
+  const c = clock();
+  const storage = memStore();
+  const ctrl = stubController(storage);
+  const state = {busy: true};
+  const trig = installSyncTransactionTrigger({
+    controller: ctrl, storage, globalStorage: storage, prefix: '',
+    debounceMs: 120, setTimer: c.setTimeout, clearTimer: c.clearTimeout,
+    productSyncScheduled: () => state.busy,
+  });
+  storage.setItem('lrv2.garage.tx', JSON.stringify([{id: 'race:f1', amount: 40, kind: 'race'}]));
+  c.advance(130);
+  assert.equal(trig.stats().handedOff, 1);
+  state.busy = false;                           // 产品本次未排程（例如 controller 未就绪）
+  storage.setItem('lrv2.garage.tx', JSON.stringify([
+    {id: 'race:f1', amount: 40, kind: 'race'}, {id: 'race:f2', amount: 20, kind: 'race'}]));
+  c.advance(130);
+  const s = trig.stats();
+  assert.equal(s.handedOff, 1);
+  assert.equal(s.syncs, 1, '第二笔在产品未排程时由触发器兜底');
+});

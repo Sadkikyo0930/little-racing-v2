@@ -77,3 +77,45 @@ O2 的输出与 REVIEW-Q Q7 观测到的计数形态完全一致。
   模块本体依赖 DOM 与网关，需真实浏览器整页（本轮条件不足）。
 - 真机 Safari/PWA、真机性能仍为 `null`。
 - 生产 main 之外的分支/候选状态未变；`b248284f`（月测）、`6f7f267d`（碎片）、`a53ce956`（三设备）保持冻结未动。
+
+---
+
+## REVIEW-R 收尾（2026-12-09）：触发器「让位」，同一事务只由一条机制同步
+
+**结论（对上一节归因的处置）**：不改产品 main 的行为语义，而是把第二份实现降级为**兜底**——产品自带的 `scheduleFamilySync()` 已为本次写入排好 `queueMicrotask(capture)` / 300ms `sync` 时，事务触发器**直接让位**：不 capture、不 sync、也不挂额外的同步请求，只记 `handedOff`。
+
+### 代码增量（2 个生产文件，均为最小改动）
+
+1. `docs/r5/sync-transaction-trigger.mjs`
+   - 新增可选注入 `productSyncScheduled: () => boolean`；
+   - `flush()` 在 capture 之前先判定，`true` → `stats.handedOff += 1` 并直接返回（**零额外开销**，连 `capture()` 都不调用）；
+   - `stats` 新增 `handedOff` 计数，便于验收断言。
+2. `docs/r5/family-preview.mjs`
+   - `installProductTransactionTrigger()` 注入 `productSyncScheduled: () => captureQueued === true || timer !== null`；
+   - 附带修一个真实小缺陷：300ms 同步定时器回调里原先不回置 `timer`，句柄永远非空 → 让位判定会一直接管、兜底能力失效。现改为 `timer = setTimeout(() => { timer = null; controller.sync(); }, 300)`。
+
+### 为什么不是「删掉接线」
+
+删掉会让"产品未排程"的窗口（例如 controller 尚未 `joined()`、或在 `prepareFamilyPreview` 之外的启动分支）失去兜底；保留 + 让位同时满足两件事：产品路径不重复同步、异常路径仍有人接。
+
+### 测试（本机实跑，非主管独立复跑）
+
+`node --test tests/racing-sync-trigger-overlap.test.mjs` → **6/6 PASS**（新增 3 项）：
+
+| 用例 | 断言 |
+|---|---|
+| O4 | 产品已排程 → `flushes=1 / handedOff=1 / syncs=0`，且 `controller.calls.capture===0`（证明零额外开销，不只是"压制"） |
+| O5 | 产品未排程 → `capture=1 / syncs=1 / handedOff=0`（兜底未被削弱） |
+| O6 | 同一进程内先让位后兜底：`handedOff=1`、第二笔 `syncs=1` |
+
+`node --test isolation/*.mjs` → **84/84 PASS**（未为迁就测试改动任何生产逻辑）。
+
+### 口径修正（避免再次误报）
+
+- 之前 REVIEW-O/P 的"真实事务后不自动上云、只能等 15s 轮询"是**隔离入口分支**的产物（该分支不初始化 `family-preview`，`scheduleFamilySync` 因 controller 未就绪提前 return），**不是产品缺陷**；产品主路径本来就由写入驱动同步。
+- 因此不再宣称"修复了不自动上云"；本轮交付的是**去重 + 兜底**，并明确产品 15s 只是兜底轮询、300ms 同步才是主路径。
+
+### 限制
+
+- 本轮未再跑真实浏览器整页 A/B（上一轮 REVIEW-Q `c6201e68` 已有 18/18 真实鼠标键盘证据），因此"让位在真实游戏包内生效"目前只有**单测级**证据（用最小桩复刻 `scheduleFamilySync` 时序），真实整页复核仍开放。
+- 真机 Safari/PWA、真机性能 = `null`。
