@@ -9,8 +9,9 @@
  *  S3 真实完赛奖励持久化后，**不刷新页面**云端自动到 5040（记录延迟与 /save/sync 次数）
  *  S4 真实 UI 购买成功后，**不刷新页面**云端自动到 3540 且云端有 moto 权益
  *  S5 第二隔离设备（iPad）读回同余额与车辆
+ *  S5b 第三隔离设备（外婆手机）读回同余额与车辆 —— 工单 P0 要求妈妈手机/外婆手机/iPad 三设备
  *  S6 断线（请求被阻断一次）时购买：云端保持不变、事件保留待发
- *  S7 恢复在线补偿：只入账一次（不重复扣款）、余额正确
+ *  S7 恢复在线补偿：只入账一次（不重复扣款）、余额正确；按 gateway applied/ledger 原文计数，不靠顶层字段猜测
  *  S8 全程零生产外网字节、无页面错误
  * 所有操作都是真实鼠标/键盘；不刷新、不手动调 sync、不写存档注入。
  */
@@ -24,7 +25,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const arg = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
 const OUT = path.resolve(arg('--out', path.join(HERE, '..', 'evidence')));
-const URL1 = arg('--url', ''); const URL2 = arg('--url2', '');
+const URL1 = arg('--url', ''); const URL2 = arg('--url2', ''); const URL3 = arg('--url3', '');
 const STATE = path.resolve(arg('--state', path.join(OUT, 'gateway-state-r31.json')));
 const MAXSEC = Number(arg('--maxSec', 480));
 const PW = process.env.RACING_PW_MODULE || 'C:/Users/Administrator/AppData/Local/npm-cache/_npx/bbb8a2c4738e2b0c/node_modules/playwright';
@@ -172,23 +173,27 @@ try {
       waitedMs: cloudBuy1.waitedMs, syncCalls: syncCalls.length, reloaded: false,
       trigger: afterBuy1.trigger });
 
-  // S5：第二设备读回
-  let s5 = { ok: false };
-  if (URL2) {
-    const ctx2 = await browser.newContext({ viewport: { width: 1024, height: 768 } });
-    const p2 = await ctx2.newPage();
-    p2.on('pageerror', e => errors.push('ipad:' + String(e).slice(0, 120)));
-    await p2.route('**://*.tcloudbase.com/**', r => { prodAttempts.push('ipad:' + r.request().url()); return r.abort('blockedbyclient'); });
-    await p2.goto(URL2, { waitUntil: 'load' });
-    await p2.waitForTimeout(9000);
-    const s2 = await snapLocal(p2);
-    await p2.screenshot({ path: path.join(OUT, 'REVIEWO-RACING-ipad-readback.png') });
-    s5 = { ok: !!(s2.coins && s2.coins.coins === 3540 && s2.owned && s2.owned.moto === true),
-      ipadCoins: s2.coins && s2.coins.coins, ipadCoinsText: s2.coinsText, ipadOwned: Object.keys(s2.owned || {}),
+  // S5：第二设备读回；S5b：第三设备读回（三设备口径：妈妈手机 / 外婆手机 / iPad）
+  const readOtherDevice = async (url, label, shot) => {
+    if (!url) return { ok: false, skipped: true, label };
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errors.push(label + ':' + String(e).slice(0, 120)));
+    await p.route('**://*.tcloudbase.com/**', r => { prodAttempts.push(label + ':' + r.request().url()); return r.abort('blockedbyclient'); });
+    await p.goto(url, { waitUntil: 'load' });
+    await p.waitForTimeout(9000);
+    const s = await snapLocal(p);
+    await p.screenshot({ path: path.join(OUT, shot) });
+    const out = { ok: !!(s.coins && s.coins.coins === 3540 && s.owned && s.owned.moto === true), label,
+      coins: s.coins && s.coins.coins, coinsText: s.coinsText, owned: Object.keys(s.owned || {}),
       cloud: (readState() || {}).balance, cloudOwned: Object.keys((readState() || {}).owned || {}) };
-    await ctx2.close();
-  }
+    await ctx.close();
+    return out;
+  };
+  const s5 = await readOtherDevice(URL2, 'ipad', 'REVIEWO-RACING-ipad-readback.png');
   rec('S5-SECOND-DEVICE-READS-BACK-VEHICLE-AND-BALANCE', s5.ok, s5);
+  const s5b = await readOtherDevice(URL3, 'grandma', 'REVIEWO-RACING-grandma-readback.png');
+  rec('S5b-THIRD-DEVICE-READS-BACK-VEHICLE-AND-BALANCE', s5b.ok, s5b);
 
   // S6：断线购买（拦一次 sync 请求）→ 云端不变、事件保留待发
   const beforeOffline = await snapLocal(page);
@@ -210,11 +215,20 @@ try {
   await page.unroute('**/__iso_gate__/v1/racing/save/sync', abortHandler);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   const cloudRecovered = await waitCloud(s => s.balance === 1540 && s.owned && s.owned['tiger-kart'], 25000);
-  const app = (cloudRecovered.state && cloudRecovered.state.applied) || [];
-  const tkApplied = app.filter(a => a && JSON.stringify(a).includes('tiger-kart'));   /* 注：网关 applied 记录把车辆放在 payload，不在顶层 vehicle */
-  rec('S7-RECOVERY-SYNC-CHARGE-ONCE', cloudRecovered.ok && tkApplied.length === 1,
-    { cloud: cloudRecovered.state && cloudRecovered.state.balance, waitedMs: cloudRecovered.waitedMs,
-      tigerKartApplied: tkApplied.length, cloudOwned: Object.keys((cloudRecovered.state || {}).owned || {}) });
+  const st = cloudRecovered.state || {};
+  const app = Array.isArray(st.applied) ? st.applied : [];
+  /* 口径修正：网关 applied 记录的车辆信息来自事件顶层 `vehicle`，而真实事件把车型放在
+     payload/syncEventId，故顶层 vehicle 常为 undefined。改为按「kind=purchase 且 delta=-2000」
+     计数，并把 applied 总量与账本事件总数一起断言，杜绝对字段名的主观猜测。 */
+  const tkApplied = app.filter(a => a && a.kind === 'purchase' && Number(a.delta) === -2000);
+  const expectedApplied = 3;   // 完赛 +40 / 买 moto -1500 / 买 tiger-kart -2000，各恰好一次
+  rec('S7-RECOVERY-SYNC-CHARGE-ONCE',
+    cloudRecovered.ok && tkApplied.length === 1 && app.length === expectedApplied,
+    { cloud: st.balance, waitedMs: cloudRecovered.waitedMs,
+      tigerKartApplied: tkApplied.length, totalApplied: app.length, expectedApplied,
+      appliedDetail: app.map(a => ({ kind: a.kind, delta: a.delta, device: a.device })),
+      ledgerEntries: Array.isArray(st.ledger) ? st.ledger.length : null,
+      cloudOwned: Object.keys(st.owned || {}) });
   // 再触发一次补偿：不得重复扣款
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.waitForTimeout(2500);
