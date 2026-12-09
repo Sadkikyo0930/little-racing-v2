@@ -182,7 +182,7 @@ export function installSyncTransactionTrigger(opts = {}) {
   return {
     ok: true, api: SYNC_TRIGGER_API, prefix, debounceMs, installSite,
     stats: () => ({...stats}),
-    flushNow: () => { if (timer !== null) { clearT(timer); timer = null; } dirty = true; flush(); return stats(); },
+    flushNow: () => { if (timer !== null) { clearT(timer); timer = null; } dirty = true; flush(); return {...stats}; },
     disarm() {
       disarmed = true;
       if (timer !== null) { clearT(timer); timer = null; }

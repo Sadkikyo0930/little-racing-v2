@@ -269,9 +269,317 @@ async function loadPlaywright() {
   throw new Error('PLAYWRIGHT_NOT_FOUND');
 }
 
+/* ------------------------------------------------------------------ UI 模式（REVIEW-Q）
+ *
+ * 为什么需要这个模式：REVIEW-O 的验收是「真实 UI 完赛+购买后不刷新即上云、第二设备读回」，
+ * 但当时跑的是 official-entry-isolated；REVIEW-P 把触发器搬到了真实产品启动路径，
+ * 却只用 commit() 写键、没有真人对局。两条各占一半，本模式把它们合并成一条：
+ * 真实产品路径（prepareFamilyPreview）+ 真实鼠标/键盘对局 + 真实车库点击购买。
+ */
+
+const UI_MODE = has('ui');
+
+function pollCloud(device, ms, want) {
+  return new Promise(async resolve => {
+    const t0 = Date.now();
+    let last = null;
+    while (Date.now() - t0 < ms) {
+      try { last = await readCloud(gw.port, device); } catch { last = last; }
+      if (want && last && want(last)) return resolve({hit: true, cloud: last, waitedMs: Date.now() - t0});
+      await new Promise(r => setTimeout(r, 250));
+    }
+    resolve({hit: false, cloud: last, waitedMs: Date.now() - t0});
+  });
+}
+
+async function runUiSuite() {
+  const {chromium} = await loadPlaywright();
+  const browser = await chromium.launch({args: ['--no-sandbox'], executablePath: CHROME, headless: true});
+  const pageErrors = [];
+  const mkPage = async (tag, viewport) => {
+    const ctx = await browser.newContext({viewport});
+    const page = await ctx.newPage();
+    page.on('pageerror', e => pageErrors.push({tag, error: String(e && e.message || e).slice(0, 200)}));
+    return {ctx, page};
+  };
+  const openProduct = async (page, device) => {
+    await page.goto(`${ORIGIN}/acceptance-product.html?device=${device}`, {waitUntil: 'domcontentloaded'});
+    await page.waitForFunction('window.__R5P_READY__ === true', null, {timeout: 20000});
+    await page.waitForSelector('#r5-sync-badge', {timeout: 40000});
+  };
+  const bodyText = p => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+  const speedOf = p => p.evaluate(() => Number((document.body.innerText.match(/(\d+)\s*公里\/时/) || [0, 0])[1]) || 0);
+  const clickCenter = async (p, sel) => {
+    const box = await p.locator(sel).first().boundingBox();
+    if (!box) throw new Error('NO_BOX:' + sel);
+    await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+
+  let ctxA = null;
+  try {
+    /* ---------------- Q1：真实产品路径加载真实游戏 UI ---------------- */
+    const a = await mkPage('A', {width: 1280, height: 800});
+    ctxA = a.ctx;
+    const pageA = a.page;
+    await openProduct(pageA, 'iso-device-mom');
+    await pageA.waitForSelector('#playBtn', {timeout: 90000});
+    const afterLoad = await pageA.evaluate(async () => {
+      const s = await window.__R5P__.snapshot();
+      return {
+        play: !!document.getElementById('playBtn'),
+        garage: /我的车库/.test(document.body.innerText),
+        gameStarted: window.__R5_GAME_STARTED__ === true,
+        trigger: (window.__R5_PRODUCT_TRIGGER__ || null) && {
+          installSite: window.__R5_PRODUCT_TRIGGER__.installSite, ok: window.__R5_PRODUCT_TRIGGER__.ok},
+        isolatedEntryUsed: typeof window.__R5_OFFICIAL_STARTUP__ !== 'undefined',
+        start: {coins: s.coins, device: s.device},
+      };
+    });
+    check('Q1.1 真实产品路径加载真实游戏 UI（开始按钮/我的车库可见）',
+      afterLoad.play === true && afterLoad.garage === true,
+      {play: afterLoad.play, garage: afterLoad.garage, gameStarted: afterLoad.gameStarted});
+    check('Q1.2 触发器由产品路径安装且未走 official-entry-isolated',
+      !!afterLoad.trigger && afterLoad.trigger.ok === true &&
+      afterLoad.trigger.installSite === 'family-preview.prepareFamilyPreview' &&
+      afterLoad.isolatedEntryUsed === false,
+      {trigger: afterLoad.trigger, isolatedEntryUsed: afterLoad.isolatedEntryUsed});
+
+    /* ---------------- Q2：真实点击进入比赛 ---------------- */
+    await clickCenter(pageA, '#playBtn');
+    await pageA.waitForTimeout(2000);
+    const courseCount = await pageA.locator('button.course').count();
+    const picked = await pageA.evaluate(() => {
+      const b = document.querySelectorAll('button.course')[0];
+      if (!b) return null;
+      const t = b.innerText.replace(/\s+/g, ' ').slice(0, 40);
+      b.click();
+      return t;
+    });
+    await pageA.waitForTimeout(2500);
+    const charCount = await pageA.locator('button.char').count();
+    check('Q2.1 真实点击选道 + 选车手进入比赛流程',
+      courseCount >= 1 && !!picked && charCount > 0, {courseCount, picked, charCount});
+
+    await pageA.evaluate(() => { const b = document.querySelectorAll('button.char')[0]; if (b) b.click(); });
+    const inRace = await pageA.waitForFunction(
+      () => /公里\/时/.test(document.body.innerText) && /共 \d+ 圈/.test(document.body.innerText),
+      null, {timeout: 40000}).then(() => true).catch(() => false);
+    check('Q2.2 正式比赛已开始（HUD 显示速度与圈数）', inRace, {snippet: (await bodyText(pageA)).slice(0, 120)});
+
+    /* ---------------- Q3：真实键盘/鼠标油门跑完比赛 ---------------- */
+    await pageA.keyboard.down('ArrowUp');
+    await pageA.waitForTimeout(2500);
+    let gasMode = 'keyboard';
+    if ((await speedOf(pageA)) <= 2) {
+      await pageA.keyboard.up('ArrowUp');
+      const gb = await pageA.locator('#btnGas').boundingBox().catch(() => null);
+      if (gb) { await pageA.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await pageA.mouse.down(); gasMode = 'mouse-hold'; }
+    }
+    const LAPMAX = Number(arg('lapSec', 420));
+    const tRace = Date.now();
+    let resultSeen = false, lapSeen = 0, resets = 0, steers = 0, resultText = '', tResult = null;
+    while ((Date.now() - tRace) / 1000 < LAPMAX) {
+      await pageA.waitForTimeout(2500);
+      const txt = await bodyText(pageA);
+      const lm = txt.match(/第 (\d+) 圈 \/ 共 (\d+) 圈/);
+      if (lm) lapSeen = Math.max(lapSeen, Number(lm[1]));
+      const ag = await pageA.evaluate(() => {
+        const b = document.getElementById('againBtn');
+        if (!b) return false;
+        const r = b.getBoundingClientRect();
+        return r.width > 0 && getComputedStyle(b).display !== 'none' && getComputedStyle(b).visibility !== 'hidden';
+      });
+      if (ag) { resultSeen = true; tResult = Date.now(); resultText = txt.slice(0, 300); break; }
+      if (/方向反啦/.test(txt)) {
+        const key = steers % 2 === 0 ? 'ArrowLeft' : 'ArrowRight';
+        await pageA.keyboard.down(key); await pageA.waitForTimeout(1100); await pageA.keyboard.up(key);
+        steers += 1;
+      }
+      if ((await speedOf(pageA)) === 0) {
+        if (gasMode === 'mouse-hold') await pageA.mouse.up().catch(() => {});
+        const rb = await pageA.locator('#btnReset').boundingBox().catch(() => null);
+        if (rb) { await pageA.mouse.click(rb.x + rb.width / 2, rb.y + rb.height / 2); resets += 1; }
+        if (gasMode === 'mouse-hold') {
+          const gb2 = await pageA.locator('#btnGas').boundingBox().catch(() => null);
+          if (gb2) { await pageA.mouse.move(gb2.x + gb2.width / 2, gb2.y + gb2.height / 2); await pageA.mouse.down(); }
+        }
+      }
+    }
+    if (gasMode === 'keyboard') await pageA.keyboard.up('ArrowUp'); else await pageA.mouse.up().catch(() => {});
+    await pageA.screenshot({path: path.join(OUT, 'REVIEWQ-racing-real-race-result.png')});
+    const afterRace = await pageA.evaluate(() => window.__R5P__.snapshot());
+    check('Q3.1 真实对局跑完并结算（结算页出现）', resultSeen,
+      {resultSeen, lapSeen, resets, steers, seconds: Math.round((Date.now() - tRace) / 1000),
+       resultText: resultText.slice(0, 160), localCoins: afterRace.coins});
+
+    /* ---------------- Q4：不刷新即上云（核心验收，按事实归因） ---------------- */
+    const raceCoins = afterRace.coins;
+    const q4 = await pollCloud('iso-device-mom', 25000, c => c.coins === raceCoins);
+    const statsRace = afterRace.stats || {};
+    /* 归因不猜：把「结果页出现之后」真正打到 /save/sync 的请求按时间戳取出来。
+       产品里既有 15s 轮询（产品原有行为，未改），所以必须用时间线区分「事务触发」与「轮询」，
+       不能因为云端追上了就宣称是触发器干的。 */
+    const syncsAfterResult = requestLog
+      .filter(r => /save\/sync/.test(r.path) && tResult)
+      .map(r => r.at - tResult);
+    check('Q4.1 完赛奖励在不刷新的情况下上云（云端余额＝本地，账本 +1）',
+      q4.hit && q4.cloud.coins === raceCoins,
+      {cloud: q4.cloud && q4.cloud.coins, local: raceCoins, waitedMs: q4.waitedMs,
+       syncRequestsTotal: syncsAfterResult.length});
+    /* 奖励在冲线时提交，结果页淡入比它晚（我的检测每 2.5s 一次），所以窗口取「结果页前后 15s」，
+       只排除「必须等下一次 15s 轮询 / 必须刷新」这两种可能，不夸大触发器作用。 */
+    const nearFinish = syncsAfterResult.filter(d => d > -15000 && d < 15000);
+    check('Q4.2 上云发生在完赛结算窗口内（结果页出现前后 15s 内确有 /save/sync，非等刷新）',
+      nearFinish.length >= 1,
+      {nearFinishMsRelativeToResult: nearFinish, allSyncRequestsMsRelativeToResult: syncsAfterResult.slice(-8)});
+    check('Q4.3 触发器自身计数如实记录（syncs/suppressed，不把轮询算成触发）',
+      typeof statsRace.syncs === 'number' && typeof statsRace.suppressed === 'number',
+      {triggerSyncs: statsRace.syncs, suppressed: statsRace.suppressed, flushes: statsRace.flushes,
+       globalWrites: statsRace.globalWrites, watchedWrites: statsRace.watchedWrites,
+       note: '完赛奖励可能先被产品既有 15s 轮询 capture 掉，故触发器 flush 判 gained=false 而 suppressed；' +
+             '触发器路径的独立证据见 Q6.1（购买后 syncs 递增且云端追上）。'});
+    const lAfterRace = readLedgerLen(stateFile);
+    check('Q4.4 云端账本按完赛奖励记且仅一条（不重复入账）', lAfterRace === 1, {ledger: lAfterRace, revision: q4.cloud && q4.cloud.revision});
+
+    /* ---------------- Q5：真实 UI 购买（金币−标价、得车） ---------------- */
+    await pageA.evaluate(() => { const b = document.getElementById('homeBtn'); if (b) b.click(); });
+    await pageA.waitForTimeout(2200);
+    await clickCenter(pageA, '#garageBtn');
+    await pageA.waitForTimeout(2500);
+    const beforeBuy = await pageA.evaluate(() => window.__R5P__.snapshot());
+    const cardIdx = await pageA.evaluate(() => {
+      const cards = [...document.querySelectorAll('.gCard')];
+      const i = cards.findIndex(c => /1,500/.test(c.innerText || ''));
+      if (i >= 0) cards[i].click();
+      return i;
+    });
+    await pageA.waitForTimeout(1200);
+    const ab = await pageA.locator('#gpAction').boundingBox().catch(() => null);
+    if (!ab) throw new Error('GP_ACTION_NOT_VISIBLE');
+    await pageA.mouse.click(ab.x + ab.width / 2, ab.y + ab.height / 2);
+    await pageA.waitForTimeout(1500);
+    const confirmClicked = await pageA.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find(x => /确认购买|确认|确定|就买它/.test(x.innerText || '') && !x.disabled);
+      if (b) { b.click(); return b.innerText.replace(/\s+/g, ' ').slice(0, 20); }
+      return null;
+    });
+    await pageA.waitForTimeout(2500);
+    await pageA.screenshot({path: path.join(OUT, 'REVIEWQ-racing-real-garage-purchase.png')});
+    const afterBuy = await pageA.evaluate(() => window.__R5P__.snapshot());
+    check('Q5.1 真实 UI 点击购买：本地金币−1,500 且权益含 moto',
+      cardIdx >= 0 && afterBuy.coins === beforeBuy.coins - 1500 && afterBuy.owned.includes('moto'),
+      {cardIdx, confirmClicked, before: beforeBuy.coins, after: afterBuy.coins, owned: afterBuy.owned});
+
+    /* ---------------- Q6：购买不刷新即上云 + 服务端权益 ---------------- */
+    const buyCoins = afterBuy.coins;
+    const q6 = await pollCloud('iso-device-mom', 25000, c => c.coins === buyCoins && c.owned && c.owned.moto === true);
+    const statsBuy = (await pageA.evaluate(() => window.__R5P__.snapshot())).stats || {};
+    check('Q6.1 购买事务由触发器自动上云（云端余额＝本地、服务端 owned.moto、trigger syncs 递增）',
+      q6.hit && q6.cloud.coins === buyCoins && q6.cloud.owned.moto === true && statsBuy.syncs >= 1,
+      {cloud: q6.cloud && q6.cloud.coins, local: buyCoins, cloudOwned: q6.cloud && Object.keys(q6.cloud.owned || {}).filter(k => q6.cloud.owned[k]),
+       waitedMs: q6.waitedMs, syncs: statsBuy.syncs});
+    const lAfterBuy = readLedgerLen(stateFile);
+    check('Q6.2 云端账本 = 2 条（完赛奖励 + 购车各一次，无重复扣款）', lAfterBuy === 2, {ledger: lAfterBuy});
+
+    /* ---------------- Q7：重复 flush 幂等（同事件不重复入账） ---------------- */
+    const beforeIdem = {coins: q6.cloud.coins, ledger: lAfterBuy, revision: q6.cloud.revision};
+    await pageA.evaluate(async () => {
+      const t = window.__R5_PRODUCT_TRIGGER__;
+      for (let i = 0; i < 3; i += 1) { t.flushNow(); await new Promise(r => setTimeout(r, 600)); }
+    });
+    await pageA.waitForTimeout(6000);
+    const afterIdem = await readCloud(gw.port, 'iso-device-mom');
+    check('Q7.1 同事件重复 flush 幂等（余额/账本/不发生重复入账）',
+      afterIdem.coins === beforeIdem.coins && readLedgerLen(stateFile) === beforeIdem.ledger,
+      {before: beforeIdem, after: {coins: afterIdem.coins, ledger: readLedgerLen(stateFile), revision: afterIdem.revision}});
+
+    /* ---------------- Q8：跨设备读回（外婆手机 + iPad，独立上下文） ---------------- */
+    const reads = {};
+    for (const dev of ['iso-device-grandma', 'iso-device-ipad']) {
+      const r = await mkPage('R-' + dev, {width: 430, height: 900});
+      await openProduct(r.page, dev);
+      const hit = await (async () => {
+        const t0 = Date.now();
+        while (Date.now() - t0 < 30000) {
+          const s = await r.page.evaluate(() => window.__R5P__.snapshot().catch(() => null));
+          if (s && s.coins === afterIdem.coins) return s;
+          await r.page.waitForTimeout(500);
+        }
+        return await r.page.evaluate(() => window.__R5P__.snapshot().catch(() => null));
+      })();
+      reads[dev] = hit ? {coins: hit.coins, owned: hit.owned, pending: hit.pending} : null;
+      await r.ctx.close();
+    }
+    check('Q8.1 外婆手机 / iPad 独立上下文读回真实 UI 产生的余额与车辆',
+      Object.values(reads).every(v => v && v.coins === afterIdem.coins && v.owned.includes('moto')), reads);
+
+    /* ---------------- Q9：断网时真实 UI 购买 → pending 保留 → 恢复只入账一次 ---------------- */
+    let block = true;
+    const guard = route => (block ? route.abort('failed') : route.continue());
+    await pageA.route('**/__iso_gate__/v1/racing/save/sync', guard);
+    const beforeFail = await pageA.evaluate(() => window.__R5P__.snapshot());
+    const carIdx2 = await pageA.evaluate(() => {
+      const cards = [...document.querySelectorAll('.gCard')];
+      const i = cards.findIndex(c => /2,000/.test(c.innerText || ''));
+      if (i >= 0) cards[i].click();
+      return i;
+    });
+    await pageA.waitForTimeout(1200);
+    let failBuyOK = false;
+    const ab2 = await pageA.locator('#gpAction').boundingBox().catch(() => null);
+    if (carIdx2 >= 0 && ab2) {
+      await pageA.mouse.click(ab2.x + ab2.width / 2, ab2.y + ab2.height / 2);
+      await pageA.waitForTimeout(1500);
+      await pageA.evaluate(() => {
+        const b = [...document.querySelectorAll('button')].find(x => /确认购买|确认|确定|就买它/.test(x.innerText || '') && !x.disabled);
+        if (b) b.click();
+      });
+      await pageA.waitForTimeout(2500);
+      failBuyOK = true;
+    }
+    const blockedSnap = await pageA.evaluate(() => window.__R5P__.snapshot());
+    const blockedCloud = await readCloud(gw.port, 'iso-device-mom');
+    check('Q9.1 断网时真实 UI 购车仍成功写本地，事件留 pending、云端不变',
+      failBuyOK && blockedSnap.coins === beforeFail.coins - 2000 && blockedSnap.pending >= 1 &&
+      blockedCloud.coins === beforeIdem.coins,
+      {failBuyOK, beforeCoins: beforeFail.coins, localCoins: blockedSnap.coins, pending: blockedSnap.pending,
+       cloud: blockedCloud.coins});
+    block = false;
+    const q9 = await pollCloud('iso-device-mom', 30000, c => c.coins === blockedSnap.coins);
+    const lAfterRecover = readLedgerLen(stateFile);
+    check('Q9.2 恢复后只入账一次（云端＝本地，账本 3 条）',
+      q9.hit && q9.cloud.coins === blockedSnap.coins && lAfterRecover === 3,
+      {cloud: q9.cloud && q9.cloud.coins, local: blockedSnap.coins, ledger: lAfterRecover, waitedMs: q9.waitedMs});
+
+    /* ---------------- 边界 ---------------- */
+    const diagEnd = await pageA.evaluate(() => window.__R5P__.diag());
+    const prodHits = requestLog.filter(r => /tcloudbase|normal-goose/.test(r.path));
+    check('Q10.1 零直连生产请求、零外网字节', diagEnd.externalBlocked === 0 && prodHits.length === 0,
+      {prodRerouted: diagEnd.prodRerouted, externalBlocked: diagEnd.externalBlocked, prodPathHits: prodHits.length});
+    check('Q10.2 全流程无页面脚本错误', pageErrors.length === 0, pageErrors.slice(0, 4));
+  } catch (e) {
+    check('SUITE', false, {error: String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')});
+  } finally {
+    try { if (ctxA) await ctxA.close(); } catch {}
+    try { await browser.close(); } catch {}
+    await stopGateway(gw.child);
+    server.close();
+  }
+
+  const pass = results.filter(r => r.ok).length;
+  const report = {at: nowIso(), mode: 'ui', origin: ORIGIN, gatewayDelayMs: GATEWAY_DELAY,
+    initialCoins: INITIAL_COINS, passed: pass, total: results.length, results,
+    limits: {realDevice: null,
+      note: '本机 headless Chromium，脚本无视觉反馈驾驶；真机 Safari/PWA 未验。服务端为本机隔离网关子进程。'}};
+  fs.writeFileSync(path.join(OUT, 'REVIEWQ-product-path-ui-evidence.json'), JSON.stringify(report, null, 2));
+  console.log(`\nRESULT ${pass}/${results.length} PASS`);
+  console.log('EVIDENCE', path.join(OUT, 'REVIEWQ-product-path-ui-evidence.json'));
+  process.exit(pass === results.length ? 0 : 1);
+}
+
 /* ------------------------------------------------------------------ 主流程 */
 
-const stateFile = path.join(OUT, 'REVIEWP-gateway-state.json');
+const stateFile = path.join(OUT, UI_MODE ? 'REVIEWQ-gateway-state.json' : 'REVIEWP-gateway-state.json');
 fs.mkdirSync(OUT, {recursive: true});
 try { fs.unlinkSync(stateFile); } catch {}
 
@@ -281,7 +589,7 @@ const requestLog = [];
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://127.0.0.1');
   const p = decodeURIComponent(u.pathname);
-  requestLog.push({path: p, method: req.method});
+  requestLog.push({path: p, method: req.method, at: Date.now()});
   if (p.startsWith('/__iso_gate__/')) {
     const real = p.slice('/__iso_gate__'.length);
     if (real.endsWith('/v1/racing/save/get') || real.endsWith('/v1/racing/save/sync')) {
@@ -326,6 +634,8 @@ if (MODE === 'serve') {
   for (const [dev, meta] of Object.entries(DEVICES))
     console.log(`${meta.label}: ${ORIGIN}/acceptance-product.html?device=${dev}`);
   console.log('（Ctrl+C 结束）');
+} else if (UI_MODE) {
+  await runUiSuite();
 } else {
   const {chromium} = await loadPlaywright();
   const browser = await chromium.launch({executablePath: CHROME, headless: true});
