@@ -15,7 +15,14 @@
  *  - 不 await、不抛错到游戏代码（不阻塞游戏）；失败时事件仍留在 journal.pending（保留待发），
  *    由恢复在线 / 回到前台作为补偿重试；不新增任何重试计时器。
  *
- * 安全：不写生产键、不改概率/闸门/权威余额逻辑；仅在隔离标志下由 official-entry-isolated 安装。
+ * 安全：不写生产键、不改概率/闸门/权威余额逻辑。
+ *
+ * REVIEW-P 7539068303（本轮）：主管裁定「触发器仅接入 official-entry-isolated，不能据此宣称
+ * 正式入口已接线」。因此本模块改为**由真实产品启动路径 family-preview.mjs 的
+ * prepareFamilyPreview() 安装**，并在安装时记录 installSite，供验收断言「装的人是谁」。
+ * 同时把观察点收敛到**普通 Storage 方法**（真实 localStorage.setItem/removeItem）一层，
+ * 不再依赖测试注入的 store 对象代劳；为此新增按来源分计的计数 viewWrites / globalWrites，
+ * 使验收能直接证明「裸 Storage 拦截在真实浏览器里确实收到了游戏写入」。
  */
 import {SYNC_KEYS} from './r5-family-sync.mjs';
 
@@ -45,13 +52,23 @@ export function installSyncTransactionTrigger(opts = {}) {
   const onSync = opts.onSync || (() => {});
   const setT = opts.setTimer || setTimeout;
   const clearT = opts.clearTimer || clearTimeout;
+  const installSite = String(opts.installSite || 'unknown');
 
-  const stats = {writes: 0, watchedWrites: 0, flushes: 0, syncs: 0, suppressed: 0, errors: 0,
+  const stats = {writes: 0, viewWrites: 0, globalWrites: 0, watchedWrites: 0, flushes: 0, syncs: 0,
+    suppressed: 0, errors: 0, guardSkips: 0,
     lastError: null, lastFlushAt: null, lastSyncAt: null, lastSyncStatus: null};
   let timer = null, dirty = false, disarmed = false, flushing = false;
   let lastCurrent = null;
+  /* 读也走命名空间：只有 storage 视图存在时优先用它，否则用「裸 Storage + prefix」，
+     保证不因缺少注入包装就读到生产裸键。 */
+  const readKey = k => {
+    try {
+      if (storage && typeof storage.getItem === 'function') return storage.getItem(k);
+      return globalStorage ? globalStorage.getItem(prefix ? prefix + k : k) : null;
+    } catch { return null; }
+  };
   const currentOf = () => {
-    try { const raw = (storage || globalStorage).getItem('lrv2.garage.current'); return raw ? (JSON.parse(raw).vehicle || 'red') : 'red'; }
+    try { const raw = readKey('lrv2.garage.current'); return raw ? (JSON.parse(raw).vehicle || 'red') : 'red'; }
     catch { return null; }
   };
   lastCurrent = currentOf();
@@ -86,30 +103,33 @@ export function installSyncTransactionTrigger(opts = {}) {
     } finally { flushing = false; }
   };
 
-  const noteWrite = key => {
+  const noteWrite = (key, source = 'view') => {
     if (disarmed) return;
     stats.writes += 1;
+    if (source === 'global') stats.globalWrites += 1; else stats.viewWrites += 1;
     if (!WATCH.has(String(key))) return;
     stats.watchedWrites += 1;
     dirty = true;
     if (timer === null) timer = setT(flush, debounceMs);
   };
 
-  const wrap = (target, method) => {
+  const wrap = (target, method, source) => {
     if (!target) return null;
     const original = target[method];
     if (typeof original !== 'function') return null;
+    if (original.__r5TriggerWrapped === true) { stats.guardSkips += 1; return null; }
     const wrapped = function (key, value) {
       const out = original.call(this, key, value);
-      try { noteWrite(key); } catch { /* 绝不因观察失败影响游戏写入 */ }
+      try { noteWrite(key, source); } catch { /* 绝不因观察失败影响游戏写入 */ }
       return out;
     };
+    wrapped.__r5TriggerWrapped = true;
     target[method] = wrapped;
     return original;
   };
 
   // 1) 控制器自己的存储视图（隔离 store）——直接键写
-  const restoreStorage = storage ? [wrap(storage, 'setItem'), wrap(storage, 'removeItem')] : [null, null];
+  const restoreStorage = storage ? [wrap(storage, 'setItem', 'view'), wrap(storage, 'removeItem', 'view')] : [null, null];
   // 2) 游戏真实写入目标（localStorage）——按命名空间前缀过滤，避免把其它设备/裸键计进来
   let restoreGlobal = [null, null];
   if (globalStorage) {
@@ -119,12 +139,14 @@ export function installSyncTransactionTrigger(opts = {}) {
       const out = original.call(this, key, value);
       try {
         const k = String(key);
-        if (!prefix || k.startsWith(prefix)) noteWrite(prefix ? k.slice(prefix.length) : k);
+        if (!prefix || k.startsWith(prefix)) noteWrite(prefix ? k.slice(prefix.length) : k, 'global');
       } catch { /* ignore */ }
       return out;
     };
-    if (typeof origSet === 'function') globalStorage.setItem = filtered(origSet);
-    if (typeof origRemove === 'function') globalStorage.removeItem = filtered(origRemove);
+    if (typeof origSet === 'function' && origSet.__r5TriggerWrapped !== true) globalStorage.setItem = filtered(origSet);
+    else if (typeof origSet === 'function') stats.guardSkips += 1;
+    if (typeof origRemove === 'function' && origRemove.__r5TriggerWrapped !== true) globalStorage.removeItem = filtered(origRemove);
+    else if (typeof origRemove === 'function') stats.guardSkips += 1;
     restoreGlobal = [origSet, origRemove];
   }
 
@@ -142,13 +164,23 @@ export function installSyncTransactionTrigger(opts = {}) {
   const lifecycle = [];
   if (typeof globalThis.addEventListener === 'function') {
     const onVis = () => { if (globalThis.document && globalThis.document.visibilityState === 'visible') compensate(); };
+    /* REVIEW-P P2b：页面在去抖窗口（120ms）内被关闭/切走时，定时器会随文档销毁而丢失。
+       pagehide 时立刻把未 flush 的写入结算掉（flush 内仍走同一 capture/sync 路径），
+       失败照旧留 pending，由下次打开/在线补偿收敛——只是把「最长等一次轮询」缩短为立即尝试。 */
+    const onHide = () => {
+      if (disarmed) return;
+      if (timer !== null) { clearT(timer); timer = null; dirty = true; }
+      if (dirty) flush();
+      compensate();
+    };
     globalThis.addEventListener('online', compensate);
     globalThis.addEventListener('visibilitychange', onVis);
-    lifecycle.push(['online', compensate], ['visibilitychange', onVis]);
+    globalThis.addEventListener('pagehide', onHide);
+    lifecycle.push(['online', compensate], ['visibilitychange', onVis], ['pagehide', onHide]);
   }
 
   return {
-    ok: true, api: SYNC_TRIGGER_API, prefix, debounceMs,
+    ok: true, api: SYNC_TRIGGER_API, prefix, debounceMs, installSite,
     stats: () => ({...stats}),
     flushNow: () => { if (timer !== null) { clearT(timer); timer = null; } dirty = true; flush(); return stats(); },
     disarm() {

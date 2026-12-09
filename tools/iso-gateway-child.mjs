@@ -7,7 +7,9 @@
  * + stateFile 原子落盘，父进程 kill 后再拉起 = 真实重启。
  *
  * 安全边界：只绑 127.0.0.1，只接 TEST_FAMILY 绑定设备，不写生产。
- * 参数：--port / --state / --coins
+ * 参数：--port / --state / --coins / --delay
+ *   --delay：REVIEW-P 7539068303 用，给网关应答加固定延迟，用于制造「同步仍在进行中」的窗口，
+ *            以验证第二笔交易在 in-flight 期间不会被丢弃/重复入账。仅测试侧参数。
  */
 import { createSharedGateway } from '../docs/r5/isolated-shared-gateway.mjs';
 
@@ -20,10 +22,12 @@ const arg = (name, dflt) => {
 const port = Number(arg('port', 0));
 const stateFile = arg('state', '');
 const coins = Number(arg('coins', 5000));
+const delayMs = Number(arg('delay', 0));
 
 const gw = createSharedGateway({
   port, host: '127.0.0.1', initialCoins: coins,
   stateFile: stateFile || null,
+  delayMs: Number.isFinite(delayMs) && delayMs > 0 ? delayMs : 0,
 });
 
 const actual = await gw.listen();

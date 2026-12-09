@@ -15,6 +15,8 @@ const FAMILY_ID = TEST_FAMILY;
 
 let controller, timer, captureQueued = false, retryAttempt = 0, retryTimer = null;
 let retryWatcherInstalled = false, startupDone = false, parentReplaceApproved = false;
+/* REVIEW-P 7539068303：产品启动路径安装的事务触发句柄（幂等，重入不重复安装）。 */
+let productTrigger = null;
 const MAX_RETRY_ATTEMPTS = 6;
 const statusSubscribers = new Set();
 const labels = {SYNCING:'正在同步', SYNCED:'已同步', RESTORED:'已从云端恢复',
@@ -122,6 +124,38 @@ export async function startGame() {
   const loader = globalThis.__R5_GAME_ENTRY__;
   if (typeof loader === 'function') await loader();
   else await import('../assets/index-Cam3Integrated.js');
+}
+
+/**
+ * REVIEW-P 7539068303 — 把事务触发同步装到**真实产品启动路径**（本函数就是 docs/index.html
+ * 非隔离直连时调用的产品入口 prepareFamilyPreview），而不是只装在 official-entry-isolated。
+ *
+ * 观察点只有一层：真实 `localStorage.setItem/removeItem`（普通 Storage 方法）。游戏侧用的是
+ * `previewStorage`（isolation-storage.mjs 导出的命名空间视图），它最终调用 backing.setItem，
+ * 因此这一层拦截即是产品链路本身，不需要测试注入的 store 对象代劳；prefix 过滤保证不把裸键
+ * 或其它设备键计进来。同步/记账逻辑、闸门、旧档保护、权威余额全部原样不动。
+ *
+ * 隔离边界不变：仍只接 TEST_FAMILY、只走宿主注入的白名单隔离网关（生产域名由宿主路由硬阻断）。
+ */
+async function installProductTransactionTrigger() {
+  if (productTrigger && productTrigger.ok === true) { globalThis.__R5_PRODUCT_TRIGGER__ = productTrigger; return productTrigger; }
+  try {
+    const {installSyncTransactionTrigger} = await import('./sync-transaction-trigger.mjs');
+    productTrigger = installSyncTransactionTrigger({
+      controller,
+      storage: null,                       // 不靠注入视图代劳：只观察普通 Storage 方法
+      globalStorage: globalThis.localStorage,
+      prefix: (storage && storage._prefix) || '',
+      debounceMs: 120,
+      installSite: 'family-preview.prepareFamilyPreview',
+    });
+  } catch (error) {
+    productTrigger = {ok: false, reason: 'TRIGGER_INSTALL_FAILED', stats: () => ({}),
+      error: String(error && error.message || error)};
+  }
+  globalThis.__R5_PRODUCT_TRIGGER__ = productTrigger;
+  globalThis.__R5_PRODUCT_STORAGE__ = storage;
+  return productTrigger;
 }
 
 /** Game/online hooks installed once; recovery ALSO starts the game. */
@@ -251,5 +285,6 @@ export async function prepareFamilyPreview() {
     box.append(text); document.body.appendChild(box); return false;
   }
   completeStartup();
+  await installProductTransactionTrigger();
   return true;
 }
