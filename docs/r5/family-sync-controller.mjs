@@ -1,5 +1,5 @@
 import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTx, buildPatch,
-  missingAuthoritativeFields, SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
+  missingAuthoritativeFields, inspectSave, SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
 import {retainRejected, replayRejected, bridgeCloudCoins} from './sync-retry.mjs';
 
 // The production family's ID is not a test fixture. Tests must inject the isolated family.
@@ -100,8 +100,11 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       const cloud = await getCloud();
       if (cloud.status !== 'OK' || !cloud.save) return state(cloud.status || 'ERROR');
       // F6b：云端存档缺关键权威字段时拒绝恢复（不写本地、不报 RESTORED），避免「缺字段=空」抹掉旧档。
-      const joinMissing = missingAuthoritativeFields(cloud.save);
-      if (joinMissing.length) return state('SAVE_INCOMPLETE_AUTHORITATIVE', {missing_authoritative: joinMissing, phase: 'join'});
+      const joinCheck = inspectSave(cloud.save);
+      if (joinCheck.missing.length || joinCheck.invalid.length) {
+        return state(joinCheck.invalid.length ? 'SAVE_INVALID_AUTHORITATIVE' : 'SAVE_INCOMPLETE_AUTHORITATIVE',
+          {missing_authoritative: joinCheck.missing, invalid_authoritative: joinCheck.invalid, phase: 'join'});
+      }
       // Local immutable safety copy precedes any restore. It never goes to cloud.
       storage.setItem('lrv2.garage.backup.cloud-restore.' + Date.now(), JSON.stringify({at:Date.now(),tag:'before-cloud-restore',keys:Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]))}));
       const before = Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]));
@@ -173,6 +176,21 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
         .map(x => (typeof x === 'string' ? x : (x && typeof x === 'object' ? x.event_id : '')))
         .filter(x => typeof x === 'string' && x.length > 0);
       const confirmed = new Set([...confirmedIds(response.applied_events), ...confirmedIds(response.duplicate_events)]);
+      /* CLOSEOUT-20261210：事件出队与存档写入的先后关系
+       *   1) 先判 response.save 是否「完整 + 类型合法」。不可用 → 立即返回，**不出队**，
+       *      队列保留原事件（event_id 幂等，下轮重发不会被重复入账），本地存档不动；
+       *   2) 通过校验后才出队 → 再写本地。因此任何「部分响应 / 脏值响应」都不会
+       *      出现「事件已被清掉但存档没落地」；
+       *   3) 本地写入失败时回滚全部 SYNC_KEYS 并报 ERROR（此时事件已出队，但服务端已确认入账，
+       *      权威余额会随下一次 GET 回读，不会丢钱）。 */
+      const saveCheck = inspectSave(response.save);
+      if (!saveCheck.ok) {
+        journal.blocked = saveCheck.invalid.length ? 'SAVE_INVALID_AUTHORITATIVE' : 'SAVE_INCOMPLETE_AUTHORITATIVE';
+        persist();
+        return state(journal.blocked, {missing_authoritative: saveCheck.missing,
+          invalid_authoritative: saveCheck.invalid, queued: journal.pending.length,
+          reason: 'PARTIAL_OR_INVALID_AUTHORITATIVE_SAVE'});
+      }
       capture();
       journal.pending = journal.pending.filter(e => !confirmed.has(e.event_id)); persist();
       if (rejected.length || (response.warnings || []).length) {
@@ -196,7 +214,8 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       onRestore();
       // F6b：写回后若仍缺关键权威字段，沿用客户端判定，不把本次结果报成 SYNCED。
       if (result.status !== 'SYNCED') return state('SAVE_INCOMPLETE_AUTHORITATIVE', {
-        missing_authoritative: result.missing_authoritative || [], revision: result.revision, queued: 0});
+        missing_authoritative: result.missing_authoritative || [],
+        invalid_authoritative: result.invalid_authoritative || [], revision: result.revision, queued: 0});
       return state('SYNCED', {revision: result.revision, queued: 0});
     }
     return state('PENDING', {queued: journal.pending.length});

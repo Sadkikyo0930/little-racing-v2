@@ -28,7 +28,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createFamilySync, buildPatch, readLocalSave } from '../docs/r5/r5-family-sync.mjs';
+import { createFamilySync, buildPatch, readLocalSave, writeLocalSave, inspectSave, eventsFromTx } from '../docs/r5/r5-family-sync.mjs';
 import { createSharedGateway } from '../docs/r5/isolated-shared-gateway.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -102,7 +102,7 @@ function mergeClaims(prev, incoming) {
   return out;
 }
 
-function makeProbeGateway({ policy }) {
+function makeProbeGateway({ policy, dirty }) {
   const st = {
     revision: 0, coins: 5000, owned: {},
     story: {}, study: {}, achievements: {}, reward_ledger: {}, claims: [], coin_rewards: [],
@@ -112,7 +112,7 @@ function makeProbeGateway({ policy }) {
     requests: [],           // {route, device, body}
     applied: [],
   };
-  const save = () => ({
+  const saveRaw = () => ({
     family_id: 'r5-selftest-family', revision: st.revision, coins_balance: st.coins,
     current_vehicle: st.current_vehicle, owned: { ...st.owned },
     story: { ...st.story }, study: { ...st.study }, achievements: { ...st.achievements },
@@ -120,6 +120,8 @@ function makeProbeGateway({ policy }) {
     chapter1_state: st.chapter1, chapter2_state: st.chapter2,
     items: { ...st.items }, fragments: { ...st.fragments }, tx: [],
   });
+  // CLOSEOUT-20261210：可选「脏响应」注入，用于验证部分响应/非法值不会被当成可写入存档。
+  const save = () => { const s = saveRaw(); return typeof dirty === 'function' ? dirty(s) : s; };
 
   function applyPatch(patch) {
     const p = isObj(patch) ? patch : {};
@@ -294,6 +296,103 @@ async function main() {
     `余额=${g3.st.coins}（应 3500，只扣一次）；applied=${g3.st.applied.length} 笔；裁定条目=${dupCount}；mom=${rM.status} grandma=${rG.status}`);
   await g3.close();
 
+  /* F8 类型 / 非法值（CLOSEOUT-20261210 第 2 项：非仅键存在） */
+  {
+    const local = makeStorage(seedLocal({ coins: 4000, study: { math: 20 }, fragments: { flame: 7 } }));
+    const before = readLocalSave(local);
+    const dirty = { coins_balance: '5000', owned: [], claims: {}, current_vehicle: '',
+      story: { ch1: true }, study: { math: 20 }, fragments: { flame: 7 } };
+    const ins = inspectSave(dirty);
+    const w = writeLocalSave(local, dirty);
+    const after = readLocalSave(local);
+    check('F8a', '关键字段类型/非法值被识别（字符串余额、数组 owned、对象 claims、空 current_vehicle）',
+      ['coins_balance', 'owned', 'claims', 'current_vehicle'].every(k => ins.invalid.includes(k)) && ins.ok === false,
+      `invalid=${JSON.stringify(ins.invalid)} ok=${ins.ok}`);
+    check('F8b', '脏余额不写入本地（不产生 NaN/字符串余额），保留原 4000',
+      after.coins.coins === 4000 && typeof after.coins.coins === 'number',
+      `本地 coins=${JSON.stringify(after.coins.coins)}；修复前为 Number('5000')=5000 或 NaN，会把存档写成脏值却仍报 SYNCED`);
+    check('F8c', '非法 owned/claims 不覆盖本地（本地原值保留）',
+      JSON.stringify(after.owned) === JSON.stringify(before.owned) && JSON.stringify(after.claims) === JSON.stringify(before.claims),
+      `owned=${JSON.stringify(after.owned)} claims=${JSON.stringify(after.claims)}`);
+    check('F8d', 'writeLocalSave 如实回报 authoritative_invalid',
+      Array.isArray(w.authoritative_invalid) && w.authoritative_invalid.length >= 4,
+      `authoritative_invalid=${JSON.stringify(w.authoritative_invalid || [])}`);
+    const okSave = { coins_balance: 5100, owned: { moto: true }, claims: [], coin_rewards: [],
+      current_vehicle: 'moto', story: {}, study: {}, fragments: {} };
+    const local2 = makeStorage(seedLocal({ coins: 4000 }));
+    const w2 = writeLocalSave(local2, okSave);
+    const a2 = readLocalSave(local2);
+    check('F8e', '合法值照常写入（余额 5100、车辆 moto），不被类型校验误拦',
+      a2.coins.coins === 5100 && a2.current.vehicle === 'moto' && (w2.authoritative_invalid || []).length === 0,
+      `coins=${a2.coins.coins} vehicle=${a2.current.vehicle} invalid=${JSON.stringify(w2.authoritative_invalid || [])}`);
+  }
+
+  /* F9 生日车：不上送、不被云端写回、当前车回落 red */
+  {
+    const st9 = makeStorage(seedLocal({ coins: 5000, owned: { 'birthday-star-6': true, moto: true } }));
+    const patch9 = buildPatch(readLocalSave(st9));
+    const ev9 = eventsFromTx([{ id: 'tx-bd-1', kind: 'grant', amount: 0, vehicle_id: 'birthday-star-6' }]);
+    const w9 = writeLocalSave(st9, { coins_balance: 5000, owned: { 'birthday-star-6': true, moto: true },
+      current_vehicle: 'red', claims: [], coin_rewards: [] });
+    const after9 = readLocalSave(st9);
+    check('F9', '生日车不进 patch / 不进事件 / 不被云端写回本地 owned',
+      !Object.keys(patch9.owned || {}).some(k => /birthday/.test(k)) && ev9.length === 0
+        && !Object.keys(after9.owned || {}).some(k => /birthday/.test(k)) && after9.owned.moto === true,
+      `patch.owned=${JSON.stringify(patch9.owned)} events=${ev9.length} local.owned=${JSON.stringify(after9.owned)}`);
+  }
+
+  /* F10 部分/脏响应：本地不落地、不报 SYNCED；恢复后重发不重复入账
+   * 说明：事件队列会随服务端 applied 确认出队，但事件本身由本地 tx 派生（event_id 幂等），
+   * 所以「不出队」不是安全前提；真正的安全前提是「本轮不把不可用存档写进本地 + 事件可重发」。 */
+  {
+    let dirtyOn = true;
+    const g10 = makeProbeGateway({ policy: 'union',
+      dirty: s => { if (!dirtyOn) return s; delete s.coins_balance; return s; } });
+    const p10 = await g10.listen();
+    const base10 = g10.base(p10);
+    const dev10 = makeStorage(seedLocal({
+      coins: 5000, tx: [{ id: 'tx-p10', kind: 'purchase', amount: -1500, vehicle_id: 'moto', reason: 'buy' }],
+    }));
+    const c10 = createFamilySync({ baseUrl: base10, storage: dev10, deviceToken: 'iso-device-mom' });
+    const r10 = await c10.sync();
+    const local10 = readLocalSave(dev10);
+    check('F10a', '缺权威字段的响应 → SAVE_INCOMPLETE_AUTHORITATIVE，本地不写入（余额仍 5000）',
+      r10.status === 'SAVE_INCOMPLETE_AUTHORITATIVE' && local10.coins.coins === 5000
+        && r10.local_write === 'SKIPPED_UNUSABLE_SAVE',
+      `status=${r10.status} local_write=${r10.local_write} 本地 coins=${local10.coins.coins} 服务端 coins=${g10.st.coins} applied=${g10.st.applied.length}`);
+    dirtyOn = false;
+    const r10b = await c10.sync();
+    const local10b = readLocalSave(dev10);
+    check('F10b', '网关恢复后重发即落地：SYNCED、余额 3500、moto 到手、只入账一次（不重复扣款）',
+      r10b.status === 'SYNCED' && local10b.coins.coins === 3500 && local10b.owned.moto === true
+        && g10.st.applied.length === 1,
+      `status=${r10b.status} 本地 coins=${local10b.coins.coins} owned=${JSON.stringify(local10b.owned)} applied=${g10.st.applied.length}`);
+    await g10.close();
+
+    let dirty2 = true;
+    const g11 = makeProbeGateway({ policy: 'union',
+      dirty: s => { if (!dirty2) return s; return { ...s, coins_balance: '3500' }; } });
+    const p11 = await g11.listen();
+    const base11 = g11.base(p11);
+    const dev11 = makeStorage(seedLocal({
+      coins: 5000, tx: [{ id: 'tx-p11', kind: 'purchase', amount: -1500, vehicle_id: 'moto', reason: 'buy' }],
+    }));
+    const c11 = createFamilySync({ baseUrl: base11, storage: dev11, deviceToken: 'iso-device-ipad' });
+    const r11 = await c11.sync();
+    const local11 = readLocalSave(dev11);
+    check('F10c', '字符串余额响应 → SAVE_INVALID_AUTHORITATIVE，本地余额保持 5000 且非 NaN',
+      r11.status === 'SAVE_INVALID_AUTHORITATIVE' && local11.coins.coins === 5000
+        && Number.isFinite(local11.coins.coins),
+      `status=${r11.status} 本地 coins=${JSON.stringify(local11.coins.coins)} 服务端 coins=${g11.st.coins}`);
+    dirty2 = false;
+    const r11b = await c11.sync();
+    const local11b = readLocalSave(dev11);
+    check('F10d', '脏值恢复后重发：SYNCED + 余额 3500（不出现 NaN/字符串余额）',
+      r11b.status === 'SYNCED' && local11b.coins.coins === 3500 && typeof local11b.coins.coins === 'number',
+      `status=${r11b.status} 本地 coins=${JSON.stringify(local11b.coins.coins)}`);
+    await g11.close();
+  }
+
   /* F4 对照：wholesale 整块覆盖 → 两个更锋利的失效点（量化风险） */
   const g2 = makeProbeGateway({ policy: 'wholesale' });
   const p2 = await g2.listen();
@@ -325,6 +424,8 @@ async function main() {
   const pass = results.filter(r => r.ok).length;
   console.log('='.repeat(78));
   console.log(`合计 ${pass}/${results.length} PASS`);
+  const failedIds = results.filter(r => !r.ok).map(r => r.id);
+  if (failedIds.length) console.log('未通过: ' + failedIds.join(', '));
   if (JSON_OUT) console.log(JSON.stringify({
     total: results.length, pass, results,
     patchKeys, untouchedByHarnessGateway: untouched,

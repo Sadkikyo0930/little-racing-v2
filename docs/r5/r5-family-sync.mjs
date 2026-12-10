@@ -108,6 +108,47 @@ export function missingAuthoritativeFields(save) {
   return AUTHORITATIVE_SAVE_FIELDS.filter(k => !hasSaveField(save, k));
 }
 
+/* ---------- 类型 / 非法值校验（CLOSEOUT-20261210 第 2 项） ----------
+ * 「键存在」不等于「值可用」：coins_balance 若是 "5000"/-1/NaN，owned 若是数组，
+ * claims 若是对象，直接写回本地会把存档写坏，却仍然报 SYNCED。
+ * 这里只做**不改语义**的校验，判定不了的字段一律保留本地现值，绝不猜。 */
+const COIN_MAX = 1000000000;
+
+function isPlainObject(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function validCoins(v) {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= COIN_MAX;
+}
+
+function validVehicleId(v) {
+  // 生日车 id 是合法车辆 id（写回时按规则回落 red，见 writeLocalSave），不算非法值。
+  return typeof v === 'string' && v.length > 0 && v.length <= 40;
+}
+
+/** 逐字段返回非法原因；空数组=全部可用。仅覆盖会被写回本地的字段。 */
+export function invalidAuthoritativeFields(save) {
+  const s = asObj(save);
+  const bad = [];
+  if (hasSaveField(s, 'coins_balance') && !validCoins(s.coins_balance)) bad.push('coins_balance');
+  if (hasSaveField(s, 'owned') && !isPlainObject(s.owned)) bad.push('owned');
+  if (hasSaveField(s, 'current_vehicle') && !validVehicleId(s.current_vehicle)) bad.push('current_vehicle');
+  for (const k of ['story', 'study', 'achievements', 'reward_ledger', 'items', 'fragments']) {
+    if (hasSaveField(s, k) && !isPlainObject(s[k])) bad.push(k);
+  }
+  if (hasSaveField(s, 'claims') && !Array.isArray(s.claims)) bad.push('claims');
+  if (hasSaveField(s, 'coin_rewards') && !Array.isArray(s.coin_rewards)) bad.push('coin_rewards');
+  return bad;
+}
+
+/** 单次判定：缺失 + 非法。ok=true 才允许当作「可写入的权威存档」。 */
+export function inspectSave(save) {
+  const missing = missingAuthoritativeFields(save);
+  const invalid = invalidAuthoritativeFields(save);
+  return {ok: missing.length === 0 && invalid.length === 0, missing, invalid};
+}
+
 /**
  * 把云端存档写回本地；**只写服务端实际返回的字段**，缺失字段保留本地现值。
  * 绝不触碰设备私有键，绝不写生日车，不改 meta / tx / driverSkin（仍由本地维护）。
@@ -126,18 +167,20 @@ export function writeLocalSave(storage, save) {
   const preserved = [];
   let written = 0;
 
-  if (hasSaveField(s, 'coins_balance')) {
+  // 非法值不写入：宁可保留本地余额并如实回报，也不把 NaN/负数写进存档。
+  if (hasSaveField(s, 'coins_balance') && validCoins(s.coins_balance)) {
     const prevCoins = asObj(local.coins);
     // appliedRewards 单独判断：服务端不给就保留本地，不能顺带清空（同请求内刚授予的奖励也在里面）
     written += put('lrv2.garage.coins', {
-      coins: Number(s.coins_balance || 0), updatedAt: at,
-      appliedRewards: hasSaveField(s, 'coin_rewards') ? asArr(s.coin_rewards) : asArr(prevCoins.appliedRewards),
+      coins: s.coins_balance, updatedAt: at,
+      appliedRewards: hasSaveField(s, 'coin_rewards') && Array.isArray(s.coin_rewards)
+        ? s.coin_rewards : asArr(prevCoins.appliedRewards),
     });
     if (!hasSaveField(s, 'coin_rewards')) preserved.push('coin_rewards');
   } else { preserved.push('coins_balance'); }
 
-  if (hasSaveField(s, 'owned')) {
-    const owned = Object.assign({}, asObj(s.owned));
+  if (hasSaveField(s, 'owned') && isPlainObject(s.owned)) {
+    const owned = Object.assign({}, s.owned);
     for (const id of BIRTHDAY_IDS) delete owned[id];
     written += put('lrv2.garage.owned', owned);
   } else { preserved.push('owned'); }
@@ -159,7 +202,9 @@ export function writeLocalSave(storage, save) {
     ['fragments', 'lrv2.garage.fragments', asObj],
   ];
   for (const [field, key, norm] of map) {
-    if (hasSaveField(s, field) && typeof s[field] === 'object') { written += put(key, norm(s[field])); }
+    if (hasSaveField(s, field) && (field === 'claims' ? Array.isArray(s[field]) : isPlainObject(s[field]))) {
+      written += put(key, norm(s[field]));
+    }
     else preserved.push(field);
   }
   for (const [field, key] of [['chapter1_state', 'littleRacingV2.story.chapter1'], ['chapter2_state', 'littleRacingV2.story.chapter2']]) {
@@ -169,7 +214,7 @@ export function writeLocalSave(storage, save) {
   }
   // lrv2.garage.meta / .tx / .driverSkin 保留本地：tx 仅作展示，meta 版本由本地 persist 维护
   return { written, skipped: false, birthday_excluded: true, preserved, missing: preserved.slice(),
-    authoritative_missing: authoritativeMissing };
+    authoritative_missing: authoritativeMissing, authoritative_invalid: invalidAuthoritativeFields(s) };
 }
 
 /** 空 save（无任何字段）时本就一律保留的本地字段清单，仅用于回报可读性 */
@@ -332,13 +377,33 @@ export function createFamilySync(opts = {}) {
     let save = asObj(out.save);
     let reread = null;
     let missingAuthoritative = missingAuthoritativeFields(save);
-    if (missingAuthoritative.length) {
+    let invalidAuthoritative = invalidAuthoritativeFields(save);
+    // 缺失或类型非法都算「这份响应不能当权威存档用」：先做一次安全重读，再决定状态。
+    if (missingAuthoritative.length || invalidAuthoritative.length) {
       try {
         const refreshed = await post('/v1/racing/save/get', {});
-        if (refreshed.status === 'OK' && refreshed.save && !missingAuthoritativeFields(refreshed.save).length) {
-          save = asObj(refreshed.save); reread = 'OK'; missingAuthoritative = [];
+        const rs = refreshed.status === 'OK' ? asObj(refreshed.save) : null;
+        if (rs && !missingAuthoritativeFields(rs).length && !invalidAuthoritativeFields(rs).length) {
+          save = rs; reread = 'OK'; missingAuthoritative = []; invalidAuthoritative = [];
         } else { reread = refreshed.status || 'INCOMPLETE'; }
       } catch (e) { reread = 'OFFLINE'; }
+    }
+    /* CLOSEOUT-20261210：写入 / 出队 / revision 的先后关系（不可用响应整轮不落地）
+     *   1) 响应存档「缺关键权威字段」或「类型非法」→ 先安全重读一次 GET；
+     *   2) 重读仍不可用 → **本轮既不写本地也不出队**，直接返回明确状态：
+     *      队列保留原事件（event_id 幂等，重发不会重复入账），本地存档保持原值；
+     *   3) 只有可用存档才写本地 + 只清除服务端已确认（applied/duplicate）的事件；
+     *   4) revision 以重读成功时的服务端 revision 为准，否则回落到本次同步返回的 revision。 */
+    if (missingAuthoritative.length || invalidAuthoritative.length) {
+      return setState(invalidAuthoritative.length ? 'SAVE_INVALID_AUTHORITATIVE' : 'SAVE_INCOMPLETE_AUTHORITATIVE', {
+        revision: out.revision,
+        coins: hasSaveField(save, 'coins_balance') && typeof save.coins_balance === 'number' ? save.coins_balance : null,
+        birthday_owned: out.birthday_owned === true, warnings: asArr(out.warnings),
+        rejected_events: asArr(out.rejected_events), missing_authoritative: missingAuthoritative,
+        invalid_authoritative: invalidAuthoritative, queued: readQueue(storage).length,
+        preserved_fields: [], save_reread: reread || 'NOT_ATTEMPTED',
+        local_write: 'SKIPPED_UNUSABLE_SAVE', dequeue: 'SKIPPED_UNUSABLE_SAVE',
+      });
     }
     const writeRes = writeLocalSave(storage, save);
     // 只清除服务端明确确认（applied / duplicate）的队列事件；
@@ -350,15 +415,6 @@ export function createFamilySync(opts = {}) {
     const confirmed = new Set([...confirmedIds(out.applied_events), ...confirmedIds(out.duplicate_events)]);
     const unconfirmed = readQueue(storage).filter(e => !confirmed.has(e.event_id));
     writeQueue(storage, unconfirmed);
-    if (missingAuthoritative.length) {
-      // 事件已按 event_id 幂等确认（不重复入账），但存档不完整 → 明确失败，不伪报 SYNCED
-      return setState('SAVE_INCOMPLETE_AUTHORITATIVE', {
-        revision: out.revision, coins: hasSaveField(save, 'coins_balance') ? Number(save.coins_balance || 0) : null,
-        birthday_owned: out.birthday_owned === true, warnings: asArr(out.warnings),
-        rejected_events: asArr(out.rejected_events), missing_authoritative: missingAuthoritative,
-        preserved_fields: writeRes.preserved, save_reread: reread || 'NOT_ATTEMPTED',
-      });
-    }
     return setState(asArr(out.rejected_events).length ? 'REVIEW_REQUIRED' : 'SYNCED', {
       revision: reread === 'OK' ? Number(save.revision ?? out.revision) : out.revision,
       coins: Number(save.coins_balance || 0),
