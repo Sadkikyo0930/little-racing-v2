@@ -1,0 +1,284 @@
+{
+  "probe": "ice-v1-lan-boundary",
+  "generatedAt": "2026-12-10T10:07:19.360Z",
+  "base": "http://127.0.0.1:59155",
+  "boundary": "explicit mounts + path.relative + dotfile/deny-name + ext whitelist",
+  "served": 28,
+  "denied": 13,
+  "bytes": 20849758,
+  "total": 34,
+  "passed": 34,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "A1 合法文件在根内可解析",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A2 上跳段被拒（../docs_secret/secret.txt）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A3 兄弟前缀目录不会被误放行",
+      "pass": true,
+      "detail": {
+        "note": "旧 startsWith 判定=通过（真缺陷），新判定=拒绝"
+      }
+    },
+    {
+      "name": "A4 点文件被拒（.git/config）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A5 配置文件名被拒（package.json）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A6 目录本身不返回（空相对路径）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "A7 NUL 字节被拒",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "name": "B 允许 /docs/ice-v1/index.html",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/html",
+        "bytes": 2093
+      }
+    },
+    {
+      "name": "B 允许 /docs/ice-v1/",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/html",
+        "bytes": 2093
+      }
+    },
+    {
+      "name": "B 允许 /docs/ice-v1/js/main.mjs",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 29664
+      }
+    },
+    {
+      "name": "B 允许 /docs/ice-v1/FROZEN-A-ZONE.json",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "application/json",
+        "bytes": 1170
+      }
+    },
+    {
+      "name": "B 允许 /docs/assets/vendor/three.module.js",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 603113
+      }
+    },
+    {
+      "name": "B 允许 /docs/assets/vendor/three.core.js",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 1403455
+      }
+    },
+    {
+      "name": "B 允许 /docs/assets/GLTFLoader-BaXP2m-J.js",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 43281
+      }
+    },
+    {
+      "name": "B 允许 /docs/assets/BufferGeometryUtils-B1nfbDRm.js",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "text/javascript",
+        "bytes": 236999
+      }
+    },
+    {
+      "name": "B 允许 /docs/assets/karts/tiger-kart-final.glb",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "type": "model/gltf-binary",
+        "bytes": 7150452
+      }
+    },
+    {
+      "name": "B 拒绝 /docs/ice-v1/js/../../.git/config",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /docs/ice-v1/%2e%2e%2f%2e%2e%2f.git/config",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /docs/ice-v1/..%2f..%2fpackage.json",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /docs/ice-v1/../package.json",
+      "pass": true,
+      "detail": {
+        "status": 403,
+        "body": "PATH_OUTSIDE_ROOT"
+      }
+    },
+    {
+      "name": "B 拒绝 /.git/config",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_MOUNTED"
+      }
+    },
+    {
+      "name": "B 拒绝 /package.json",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_MOUNTED"
+      }
+    },
+    {
+      "name": "B 拒绝 /tools/ice-v1-owner-entry.mjs",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_MOUNTED"
+      }
+    },
+    {
+      "name": "B 拒绝 /tests/ice-v1-acceptance.mjs",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_MOUNTED"
+      }
+    },
+    {
+      "name": "B 拒绝 /docs/assets/karts/README.md",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_IN_WHITELIST"
+      }
+    },
+    {
+      "name": "B 拒绝 /media/../package.json",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_IN_WHITELIST"
+      }
+    },
+    {
+      "name": "B 拒绝 /media/not-exist.mp4",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_IN_WHITELIST"
+      }
+    },
+    {
+      "name": "B 拒绝 /docs/ice-v1/js",
+      "pass": true,
+      "detail": {
+        "status": 404,
+        "body": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "B 拒绝 POST（405）",
+      "pass": true,
+      "detail": {
+        "status": 405
+      }
+    },
+    {
+      "name": "B 媒体 mp4 可取",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "bytes": 1774674
+      }
+    },
+    {
+      "name": "B 媒体 Range 206",
+      "pass": true,
+      "detail": {
+        "status": 206,
+        "bytes": 1024
+      }
+    },
+    {
+      "name": "B 截图可取",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "bytes": 59257
+      }
+    },
+    {
+      "name": "B 媒体索引页可达且不列白名单外文件",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "C1 加固服务下页面可跑（零错误/零 4xx/零外网/画布非空）",
+      "pass": true,
+      "detail": {
+        "canvas": {
+          "w": 390,
+          "h": 844,
+          "css": [
+            390,
+            844
+          ]
+        },
+        "errors": [],
+        "badStatuses": [],
+        "externalAttempts": [],
+        "served": 15
+      }
+    }
+  ]
+}
