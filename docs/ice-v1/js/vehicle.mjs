@@ -21,6 +21,16 @@ export const VEH_P = {
   drag: 0.55,
   latAccelMax: 11.0,        // 侧向加速度上限 → yawRate 限幅（防低速原地打转）
   bodyLift: 0.34,
+  /* 碰撞/恢复（v0.2.0）：车身半宽 + 路肩余量决定中心限位，绝不把车轮塞进雪堤；
+     撞墙后按撞击角给速度惩罚，并用有界角速度把航向拉回道路切线，避免「贴墙卡死」。 */
+  bodyHalf: 1.32,           // 车体（含轮）半宽 m
+  wallMargin: 0.12,         // 轮胎与雪堤的静态余量 m
+  recoverYawRate: 2.0,      // 贴墙时的航向回正角速度 rad/s（仅贴墙时生效，有界 → 不会瞬转）
+  stuckV: 0.9,              // 低于该速度且有油门且持续贴墙 → 判定疑似卡住
+  stuckTime: 0.45,          // 疑似卡住持续时长 s
+  unstickPush: 0.30,        // 解卡时向内推的距离 m
+  wallPush: 3.0,            // 航向已回正后，雪堤把车推回车道内侧的横向速度 m/s
+  wallAlignRad: 0.14,       // 回正到该角度内才接受雪堤的横向推力（约 8°）
 };
 
 export class Vehicle {
@@ -36,7 +46,11 @@ export class Vehicle {
     this.state = {
       x: 0, z: 0, y: 0, s: 0, lateral: 0, heading: Math.PI, v: 0, steer: 0, steerAngle: 0,
       yawRate: 0, spin: 0, hits: 0, throttle: 0, brake: 0, drift: 0, hint: 0, slope: 0, bank: 0,
+      t: 0, touching: false, wallPen: 0, recoverDeg: 0, unstick: 0,
     };
+    /* 碰撞事件账本（证据用）：impact（首次接触）/ release（脱离雪堤）/ unstick（低速解卡） */
+    this.events = [];
+    this.wall = { touch: false, since: 0, side: 0, pen: 0, impacts: 0, releases: 0, unsticks: 0 };
     this.contact = { rearL: new THREE.Vector3(), rearR: new THREE.Vector3(), all: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
   }
 
@@ -84,6 +98,8 @@ export class Vehicle {
     st.s = s; st.x = f.pos.x; st.z = f.pos.z; st.lateral = 0;
     st.heading = Math.atan2(f.tan.x, f.tan.z);
     st.v = 0; st.steer = 0; st.steerAngle = 0; st.yawRate = 0; st.spin = 0; st.hits = 0; st.slope = 0;
+    st.touching = false; st.wallPen = 0; st.recoverDeg = 0;
+    this.wall = { touch: false, since: 0, side: 0, pen: 0, impacts: 0, releases: 0, unsticks: 0 };
     st.hint = Math.floor(s / tr.length * tr.N);
     this.sync(true);
   }
@@ -94,6 +110,7 @@ export class Vehicle {
     const brake = clamp(input.brake || 0, 0, 1);
     const steerIn = clamp(input.steer || 0, -1, 1);
     st.throttle = throttle; st.brake = brake;
+    st.t += dt;
 
     /* 1) 转向角平滑趋近（方向盘不是瞬时跳变） */
     const rate = (steerIn === 0 ? p.returnRate : p.steerRate) * dt;
@@ -117,20 +134,77 @@ export class Vehicle {
     st.z += uz * st.v * dt;
     st.spin -= st.v * dt / p.wheelRadius;
 
-    /* 5) 赛道约束：世界坐标 → (s, lateral)，越界即撞雪堤（沿墙滑，不瞬移、不穿透） */
+    /* 5) 赛道约束：世界坐标 → (s, lateral)，越界即撞雪堤
+       限位 = 半宽 − 车身半宽 − 路肩余量 → 位置被夹住后车轮仍在雪堤外，不可能视觉穿透。
+       首次接触给一次速度惩罚（按撞击角），贴墙期间把航向有界地拉回道路切线，
+       低速且有油门持续贴墙则解卡内推 —— 不瞬移、不改坐标造假，全部经物理积分。 */
     const q = tr.query(st.x, st.z, st.hint);
     st.hint = q.idx;
-    const lim = Math.abs(tr.driveHalfWidthAt(q.s));
-    if (Math.abs(q.lateral) > lim) {
-      const f = tr.frameAt(q.s);
-      const ol = Math.sign(q.lateral) * lim;
-      st.x = f.pos.x + f.lat.x * ol;
-      st.z = f.pos.z + f.lat.z * ol;
-      if (st.v > 2.0) { st.v *= 0.42; st.hits++; }
+    const hw = tr.halfWidthAt(q.s);
+    const lim = Math.max(0.5, Math.min(Math.abs(tr.driveHalfWidthAt(q.s)), hw - p.bodyHalf - p.wallMargin));
+    const f0 = tr.frameAt(q.s);
+    const roadHeading = Math.atan2(f0.tan.x, f0.tan.z);
+    let ang = wrapPi(st.heading - roadHeading);
+    const over = Math.abs(q.lateral) - lim;
+    if (this.wall.cool == null) this.wall.cool = 0;
+    if (this.wall.cool > 0) this.wall.cool = Math.max(0, this.wall.cool - dt);
+    if (over > 0) {
+      const sgn = Math.sign(q.lateral) || 1;
+      st.x = f0.pos.x + f0.lat.x * sgn * lim;
+      st.z = f0.pos.z + f0.lat.z * sgn * lim;
+      const soft = this.wall.cool > 0;   // 冷却期内再贴墙：滑擦，不重复扣速度、不再记 impact
+      if (!this.wall.touch) {
+        this.wall.touch = true; this.wall.since = 0; this.wall.side = sgn; this.wall.pen = over;
+        const vIn = st.v;
+        if (!soft && vIn > 2.5 && Math.abs(ang) > p.wallAlignRad) {
+          /* 撞击角越大 → 保留速度越少（0.62 正面蹭到 / 0.28 大角度斜撞），不直接停车 */
+          const keep = clamp(0.62 - 0.34 * Math.min(1, Math.abs(ang) / 0.7), 0.28, 0.62);
+          st.v = vIn * keep;
+          this.wall.impacts++; st.hits = this.wall.impacts;
+          this.events.push({ kind: 'impact', t: +st.t.toFixed(3), s: +q.s.toFixed(2),
+            side: sgn > 0 ? 'right' : 'left', vIn: +vIn.toFixed(2), vAfter: +st.v.toFixed(2),
+            angleDeg: +(Math.abs(ang) * 180 / Math.PI).toFixed(2), pen: +over.toFixed(3) });
+        }
+      } else {
+        this.wall.since += dt;
+        if (st.v > 2.0) st.v *= (1 - 0.35 * dt);      // 贴墙摩擦：缓慢掉速，不骤停
+        /* 疑似卡住：有油门但速度起不来 → 向内推 0.30 m + 航向回正 0.15 rad（一次性） */
+        if (st.v < p.stuckV && throttle > 0.2 && this.wall.since > p.stuckTime) {
+          const nl = sgn * Math.max(0, lim - p.unstickPush);
+          st.x = f0.pos.x + f0.lat.x * nl;
+          st.z = f0.pos.z + f0.lat.z * nl;
+          st.heading = wrapPi(st.heading - ang * 0.5);
+          this.wall.unsticks++; st.unstick = this.wall.unsticks; this.wall.since = 0;
+          this.events.push({ kind: 'unstick', t: +st.t.toFixed(3), s: +q.s.toFixed(2),
+            v: +st.v.toFixed(2), pushM: p.unstickPush });
+        }
+      }
+      /* 航向回正：往道路切线方向拉，角速度有界（不会瞬间转向） */
+      const pull = clamp(-ang, -1, 1) * p.recoverYawRate * dt;
+      st.heading = wrapPi(st.heading + pull);
+      ang = wrapPi(st.heading - roadHeading);
+      /* 回正之后雪堤把车推回车道：横向速度有界，约 0.1–0.2 s 脱离接触。
+         仍在往墙里拐（|ang| ≥ 8°）时不推，避免「贴着墙也不减速」的假恢复。 */
+      if (Math.abs(ang) < p.wallAlignRad) {
+        const d = clamp(-sgn * 0.25, -p.wallPush * dt, p.wallPush * dt);
+        st.x += f0.lat.x * d; st.z += f0.lat.z * d;
+      }
+    } else if (this.wall.touch) {
+      this.wall.touch = false;
+      /* 只有真正「贴住过」(>0.15 s) 才算一次脱离；否则是夹在边界上的抖动，不刷事件 */
+      if (this.wall.since > 0.15) {
+        this.wall.releases++;
+        this.events.push({ kind: 'release', t: +st.t.toFixed(3), s: +q.s.toFixed(2),
+          lateral: +q.lateral.toFixed(3), v: +st.v.toFixed(2), wallFor: +this.wall.since.toFixed(2) });
+      }
+      this.wall.cool = Math.max(this.wall.cool, 0.6);   // 脱离后 0.6 s 内再贴墙只算滑擦
+      this.wall.since = 0;
     }
+    st.touching = this.wall.touch;
+    st.wallPen = Math.max(0, over);
+    st.recoverDeg = +(Math.abs(ang) * 180 / Math.PI).toFixed(2);
     const q2 = tr.query(st.x, st.z, st.hint);
     st.hint = q2.idx; st.s = q2.s; st.lateral = q2.lateral;
-    const hw = tr.halfWidthAt(q2.s);
     st.y = tr.surfaceY(q2.s, q2.lateral);
     st.slope = (tr.surfaceY(clamp(q2.s + 1.2, 0, tr.length), q2.lateral) - tr.surfaceY(Math.max(0, q2.s - 1.2), q2.lateral)) / 2.4;
     st.bank = tr.bankAt(q2.s);

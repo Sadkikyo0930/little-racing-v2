@@ -342,6 +342,16 @@ window.__ICE_V1__ = {
     return { name, s: p.s, car: !!p.car, state: this.state() };
   },
   freeCamera(v) { chase.free = !!v; },
+  /* 定点复位（证据脚本用）：出生在弧长 s 处、清空碰撞账本、镜头收敛。
+     这是「重置到起点」，不是把车瞬移到赛道中间冒充驾驶。 */
+  respawn(s = 8) {
+    vehicle.reset(s);
+    vehicle.events.length = 0;
+    chase.free = false; chase.yaw = vehicle.state.heading; chase.back = chase.p.back; chase.height = chase.p.height;
+    for (let i = 0; i < 40; i++) simulate(1 / 60);
+    render();
+    return this.state();
+  },
   debugCam(o) { chase.free = true; camera.position.set(o.x, o.y, o.z); camera.lookAt(o.tx, o.ty, o.tz);
     camera.updateMatrixWorld(); render(); return camera.position.toArray(); },
   tweak(o) {
@@ -417,6 +427,23 @@ window.__ICE_V1__ = {
   },
   input(o) { external.active = true; external.throttle = o.throttle ?? null; external.brake = o.brake ?? null; external.steer = o.steer ?? null; },
   inputOff() { external.active = false; external.throttle = external.brake = external.steer = null; },
+  /* 碰撞/恢复事件账本（v0.2.0）：impact / release / unstick，全部由 vehicle.step 内真实接触产生 */
+  collisions() { return { events: vehicle.events.slice(), wall: { ...vehicle.wall } }; },
+  clearEvents() { vehicle.events.length = 0; return true; },
+  /* 中心限位口径（证据脚本用它算「距雪堤还剩多少米」，不靠猜） */
+  limits(s) {
+    const hw = track.halfWidthAt(s);
+    return { hw: +hw.toFixed(3), driveHalf: +track.driveHalfWidthAt(s).toFixed(3),
+      bodyLim: +Math.max(0.5, Math.min(track.driveHalfWidthAt(s), hw - vehicle.p.bodyHalf - vehicle.p.wallMargin)).toFixed(3),
+      bodyHalf: vehicle.p.bodyHalf, wallMargin: vehicle.p.wallMargin };
+  },
+  /* 车身朝向紧包围盒相对雪堤的横向余量（m）：>0 = 车轮未进雪堤 */
+  wallClearance() {
+    const st = vehicle.state;
+    const lim = Math.max(0.5, Math.min(track.driveHalfWidthAt(st.s), track.halfWidthAt(st.s) - vehicle.p.bodyHalf - vehicle.p.wallMargin));
+    return { s: +st.s.toFixed(2), lateral: +st.lateral.toFixed(3), lim: +lim.toFixed(3),
+      clearanceM: +(lim - Math.abs(st.lateral)).toFixed(3) };
+  },
   key(name, down) { if (name in keys) keys[name] = !!down; },
   state() {
     const st = vehicle.state;
@@ -425,6 +452,9 @@ window.__ICE_V1__ = {
       s: Math.round(st.s * 100) / 100, lateral: Math.round(st.lateral * 1000) / 1000,
       x: st.x, z: st.z, y: st.y, heading: st.heading, v: st.v, steer: st.steer, steerAngle: st.steerAngle,
       yawRate: st.yawRate, hits: st.hits, hw: st.hw,
+      t: +(st.t || 0).toFixed(3),
+      touching: !!st.touching, wallPen: +(st.wallPen || 0).toFixed(4),
+      recoverDeg: st.recoverDeg ?? null, unstick: st.unstick || 0,
       /* 位移方向 vs 车头航向的夹角（真实输入下应≈0；蟹行/横移时此值显著非零） */
       dispDir: st.dispDir ?? null,
       slipDeg: Math.round(Math.abs((st.slip || 0)) * 180 / Math.PI * 1000) / 1000,
