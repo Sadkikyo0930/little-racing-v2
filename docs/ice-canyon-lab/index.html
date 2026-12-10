@@ -232,14 +232,14 @@ const ROAD_SEG = 220;
   const verts = [], uvs = [], idx = [], eL = [], eR = [], eidx = [], sidx = [];
   for (let i = 0; i <= ROAD_SEG; i++) {
     const z = Z_START - (ROAD_LEN * i) / ROAD_SEG, cx = roadCenter(z);
-    verts.push(cx - ROAD_HALF, 0.05, z, cx + ROAD_HALF, 0.05, z);
+    verts.push(cx - ROAD_HALF, 0.13, z, cx + ROAD_HALF, 0.13, z);
     uvs.push(0, i / ROAD_SEG, 1, i / ROAD_SEG);
     if (i < ROAD_SEG) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    eL.push(cx - ROAD_HALF + 0.1, 0.075, z, cx - ROAD_HALF + 1.0, 0.075, z);
-    eR.push(cx + ROAD_HALF - 1.0, 0.075, z, cx + ROAD_HALF - 0.1, 0.075, z);
+    eL.push(cx - ROAD_HALF + 0.1, 0.155, z, cx - ROAD_HALF + 1.0, 0.155, z);
+    eR.push(cx + ROAD_HALF - 1.0, 0.155, z, cx + ROAD_HALF - 0.1, 0.155, z);
     // 路肩暗带（亮线外侧 1.8 宽），让弯道边界在白色雪地上明确可辨
-    eL.push(cx - ROAD_HALF - 1.9, 0.05, z, cx - ROAD_HALF - 0.1, 0.05, z);
-    eR.push(cx + ROAD_HALF + 0.1, 0.05, z, cx + ROAD_HALF + 1.9, 0.05, z);
+    eL.push(cx - ROAD_HALF - 1.9, 0.13, z, cx - ROAD_HALF - 0.1, 0.13, z);
+    eR.push(cx + ROAD_HALF + 0.1, 0.13, z, cx + ROAD_HALF + 1.9, 0.13, z);
     if (i < ROAD_SEG) {
       const a = i * 2; eidx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       const b = i * 4; sidx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
@@ -465,15 +465,35 @@ canvas.addEventListener('wheel', e => { dist = Math.max(40, Math.min(180, dist +
 addEventListener('resize', sizeToViewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', sizeToViewport);
 
-/* ---------- 驾驶 ---------- */
+/* ---------- 驾驶 ----------
+ * REVIEW-RD（主管 7550696472 返工）：原文的「驾驶」不是驾驶 —— 车身只做横向平移
+ * （d.x += 24*dt），车头朝向只是道路切线 + 一个 0.16rad 的装饰性偏转，
+ * 于是运动方向与车头最大可差 59.9°（见 diag 证据），视觉上就是螃蟹步；
+ * 旧演示视频又用 testSetPos 直接改横向坐标，等于把「平移」演成了「驾驶」。
+ * 本版改为真实控制驱动：转向输入 → 转向角 → 航向角积分 → 沿车头方向位移（无横移），
+ * 车身 yaw = 航向角，前轮 Steer_FL/Steer_FR 跟随转向角，车轮按行驶距离滚动。
+ */
 const DRIVE = Q.get('drive') === '1';
 const SHOT = Q.get('shot') || '';
-const driveState = {x: 0, z: 170, lap: 1, speed: 26, slowUntil: 0, warned: new Set(),
-  rewards: new Set(), rewardCount: 0, hits: 0, started: DRIVE, realModel: 'LOADING', wind: 7};
+const AUTO = Q.get('auto') === '1';   // 证据脚本用：控制器输出真实转向指令（不是改坐标）
+const SPAWN = {z: 170};
+const driveState = {lap: 1, speed: 26, slowUntil: 0, warned: new Set(),
+  rewards: new Set(), rewardCount: 0, hits: 0, started: DRIVE, realModel: 'LOADING', wind: 7,
+  wx: roadCenter(SPAWN.z), wz: SPAWN.z, x: 0, z: SPAWN.z,
+  heading: Math.PI, steer: 0, spin: 0, yawRate: 0, auto: AUTO};
+/* 车辆参数：轴距按模型实测（前轴 z=+0.297、后轴 z=-0.247，缩放 3.07 → 1.82 世界单位）。
+   yawRateMax/vRef 是「转向权限」而不是物理真值：本小段为原型，量级保证 R≈15~30 单位，
+   与路面曲率（最小曲率半径 ≈130 单位）匹配，可正常过弯而不会像陀螺一样自转。 */
+const VEH = {wheelbase: 1.82, steerMax: 0.52, steerRate: 3.4, returnRate: 5.2,
+  yawRateMax: 1.15, vRef: 10, lookahead: 26, laneGain: 3.0, yawDamp: 0.35, wheelRadius: 0.35};
+const wrapPi = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const BOUND_X = ROAD_HALF - 1.2;
 const REWARDS = [{id: 'snowman-1', x: -6, z: 120}, {id: 'snowman-2', x: 6.2, z: 10}, {id: 'snowman-3', x: -5.4, z: -110}];
 const ICICLES = [{id: 'ice-1', x: 5.6, z: 70}, {id: 'ice-2', x: -6.4, z: -40}, {id: 'ice-3', x: 3.2, z: -150}];
 let ball = null, driveMesh = null, kartLocalCenter = null;
+let kartLocalBox = null;            // 车体在模型局部坐标下的包围盒（用于「精确屏幕包围盒」，不是世界 AABB）
+let kartWheels = {front: [], all: []};
 const keyState = {left: false, right: false};
 
 /* 雪人：身体/头/眼/鼻/帽/帽檐/围巾，按部件实例化（3 个雪人 → 7 draw） */
@@ -529,7 +549,15 @@ if (DRIVE) {
          每帧换算到世界坐标作为镜头锚点，保证画面里居中的是车本身而不是枢轴。 */
       const lb = new T.Box3().setFromObject(kart);
       kartLocalCenter = kart.worldToLocal(lb.getCenter(new T.Vector3()));
+      kartLocalBox = new T.Box3(lb.min.clone().sub(kart.position), lb.max.clone().sub(kart.position));
+      /* 前轮转向节点实测存在：Steer_FL / Steer_FR（前轴 z=+0.297），Wheel_* 为滚动节点。
+         车体长轴实测沿 +Z（bbox z=1.01 > x=0.87），与正式赛车 placeAt 的 yaw=atan2(x,z) 约定一致。 */
+      kart.traverse(n => {
+        if (/^Steer_/.test(n.name)) kartWheels.front.push(n);
+        else if (/^Wheel_/.test(n.name)) kartWheels.all.push(n);
+      });
       driveState.realModel = 'tiger-kart-final.glb';
+      driveState.wheels = {front: kartWheels.front.map(n => n.name), all: kartWheels.all.map(n => n.name)};
     })
     .catch(() => { driveState.realModel = 'FALLBACK_SNOWBALL'; });
   buildSnowmen();
@@ -565,26 +593,36 @@ if (DRIVE) {
    因此车永远落在视线中心的竖直平面上，不存在被推出画面的可能。 */
 const CAM = {back: 11.5, height: 4.90, lookAhead: 17.0, lookY: 0.20, yawTau: 0.18};
 const CAR_Y = 0.35;                 // 赛车模型落地位（与 driveMesh.position.y 一致）
-let camFwd = null;                  // 平滑后的道路切线单位向量
+let camFwd = null;                  // 当前镜头前向单位向量（由 camHeading 派生，仅用于证据）
+let camHeading = null;              // 平滑后的车头航向
 const camPos = new T.Vector3(0, 5, 180), camLook = new T.Vector3(0, 2, 160);
 const _anchorV = new T.Vector3();
 /* 镜头锚点 = 车体包围盒中心（世界坐标）。模型枢轴偏离车体中心，直接用枢轴会让车在画面里偏心。 */
 function carAnchor(out) {
   if (driveMesh && kartLocalCenter) { out.copy(kartLocalCenter); driveMesh.localToWorld(out); return out; }
-  out.set(roadCenter(driveState.z) + driveState.x, CAR_Y + 1.7, driveState.z);
+  out.set(driveState.wx, CAR_Y + 1.7, driveState.wz);
   return out;
 }
-/* 赛车屏幕投影包围盒：世界 AABB 八角点 → camera 投影 → CSS 像素。
-   以轴对齐包围盒为基准是保守上界（真实车体轮廓更窄），保证「完整在画面内」判定不虚高。 */
+/* 赛车屏幕投影包围盒：**车体自身朝向**的包围盒八角点 → camera 投影 → CSS 像素。
+   旧实现用世界轴对齐 AABB（车体斜置时会被放大成保守上界，实测把 cx 从 50% 拉偏到 46%），
+   这里改为局部包围盒经世界矩阵变换，得到真实朝向下的紧包围盒；其中心即镜头锚点，
+   因而居中判定可以直接用 cxPct≈50 / cyPct 与左右余量。 */
 const _boxV = new T.Vector3();
 function carScreenBox() {
   if (!driveMesh) return null;
-  const box = new T.Box3().setFromObject(driveMesh);
   const w = canvas.clientWidth || visualWidth(), h = canvas.clientHeight || visualHeight();
+  const box = (driveMesh !== ball && kartLocalBox)
+    ? kartLocalBox
+    : new T.Box3().setFromObject(driveMesh);
   let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
   for (let i = 0; i < 8; i++) {
-    const v = _boxV.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y,
-      i & 4 ? box.max.z : box.min.z).project(camera);
+    _boxV.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y,
+      i & 4 ? box.max.z : box.min.z);
+    /* 局部盒已含模型缩放、且以车体原点为基准 → 只做「航向旋转 + 平移」，不能再乘一次 scale */
+    if (driveMesh !== ball && kartLocalBox) {
+      _boxV.applyQuaternion(driveMesh.quaternion).add(driveMesh.position);
+    }
+    const v = _boxV.project(camera);
     const px = (v.x * 0.5 + 0.5) * w, py = (-v.y * 0.5 + 0.5) * h;
     if (px < minX) minX = px; if (px > maxX) maxX = px;
     if (py < minY) minY = py; if (py > maxY) maxY = py;
@@ -594,65 +632,104 @@ function carScreenBox() {
     cxPct: (minX + maxX) / 2 / w * 100, cyPct: (minY + maxY) / 2 / h * 100,
     widthPct: (maxX - minX) / w * 100, heightPct: (maxY - minY) / h * 100};
 }
+/* 车道保持控制器（仅证据模式 ?auto=1 / drive.setAuto(true) 启用）：
+   输出的是**转向指令**，与键盘输入走同一条 steer 通道，不直接改坐标。
+   纯跟踪 + 横摆阻尼（PD）：只用前视点航向误差会在弯里来回摆，加了 yawRate 阻尼项才收敛。 */
+let autoSteerCmd = null;
+function computeAutoSteer() {
+  const d = driveState;
+  const tz = d.wz - VEH.lookahead;
+  const tx = roadCenter(tz);
+  const desired = Math.atan2(tx - d.wx, tz - d.wz);
+  const err = wrapPi(desired - d.heading);
+  return clamp(err * VEH.laneGain - (d.yawRate || 0) * VEH.yawDamp, -1, 1);
+}
 let lastT = performance.now();
 function driveStep(now, dtOverride) {
   const dt = dtOverride != null ? dtOverride
     : Math.min(0.04, Math.max(0.0015, (now - lastT) / 1000)); lastT = now;
   const d = driveState;
   if (SHOT !== 'fixed') {
-    if (keyState.left) d.x -= 24 * dt;
-    if (keyState.right) d.x += 24 * dt;
-    d.x = Math.max(-BOUND_X, Math.min(BOUND_X, d.x));
-    if (Math.abs(d.x) >= BOUND_X - 0.06 && now > d.slowUntil) { d.slowUntil = now + 500; d.hits++; }
+    /* 1) 转向输入（键盘/触摸 ±1，或自动驾驶控制器）→ 转向角平滑趋近 */
+    const cmd = d.auto ? computeAutoSteer() : ((keyState.left ? 1 : 0) - (keyState.right ? 1 : 0));
+    autoSteerCmd = d.auto ? cmd : null;
+    const rate = (cmd === 0 ? VEH.returnRate : VEH.steerRate) * dt;
+    d.steer = clamp(d.steer + clamp(cmd - d.steer, -rate, rate), -1, 1);
+    /* 2) 车速（分圈天气 + 碰撞减速，沿用原规则） */
     const slowed = now < d.slowUntil;
     const blizzard = ((d.lap - 1) % 3) === 1;
-    d.z -= d.speed * (blizzard ? 0.88 : 1) * (slowed ? 0.45 : 1) * dt;
-    if (d.z < Z_END + 12) { d.z = 170; d.lap++; d.rewards.clear(); }
+    d.v = d.speed * (blizzard ? 0.88 : 1) * (slowed ? 0.45 : 1);
+    /* 3) 航向角积分（转向权限随车速线性建立）→ 车头方向 */
+    const yawRate = VEH.yawRateMax * d.steer * Math.min(1, d.v / VEH.vRef);
+    d.yawRate = yawRate;
+    d.heading = wrapPi(d.heading + yawRate * dt);
+    /* 4) 沿车头方向前进 —— 位移方向与车头方向同源，几何上不存在蟹行 */
+    d.wx += Math.sin(d.heading) * d.v * dt;
+    d.wz += Math.cos(d.heading) * d.v * dt;
+    d.spin -= d.v * dt / VEH.wheelRadius;
+    /* 5) 车道边界（超界 = 撞雪堤，短暂减速，不瞬移） */
+    const cxb = roadCenter(d.wz);
+    const offb = d.wx - cxb;
+    if (Math.abs(offb) > BOUND_X) {
+      d.wx = cxb + Math.sign(offb) * BOUND_X;
+      if (now > d.slowUntil) { d.slowUntil = now + 500; d.hits++; }
+    }
+    if (d.wz < Z_END + 12) { respawn(); d.lap++; d.rewards.clear(); }
     for (const ic of ICICLES) {
-      if (Math.abs(d.z - ic.z) < 18 && Math.abs(d.x - ic.x) < 6) {
+      if (Math.abs(d.wz - ic.z) < 18 && Math.abs(d.x - ic.x) < 6) {
         if (!d.warned.has(ic.id)) { d.warned.add(ic.id); d.slowUntil = Math.max(d.slowUntil, now + 350); }
-      } else if (d.z < ic.z - 20) d.warned.delete(ic.id);
+      } else if (d.wz < ic.z - 20) d.warned.delete(ic.id);
     }
     for (const r of REWARDS) {
       const key = d.lap + ':' + r.id;
-      if (!d.rewards.has(key) && Math.abs(d.z - r.z) < 4.5 && Math.abs(d.x - r.x) < 5) {
+      if (!d.rewards.has(key) && Math.abs(d.wz - r.z) < 4.5 && Math.abs(d.x - r.x) < 5) {
         d.rewards.add(key); d.rewardCount++;
       }
     }
   }
-  const cx = roadCenter(d.z), wx = cx + d.x;
+  const cx = roadCenter(d.wz);
+  d.x = d.wx - cx; d.z = d.wz;       // 对外仍暴露「道路中线横向偏移 / 里程 z」，语义不变
   if (driveMesh) {
     const isKart = driveMesh !== ball;
-    driveMesh.position.set(wx, isKart ? 0.35 : 2.2, d.z);
+    driveMesh.position.set(d.wx, isKart ? 0.35 : 2.2, d.wz);
     if (isKart) {
-      const tangentYaw = Math.atan2(roadCenter(d.z - 6) - cx, -6);
-      driveMesh.rotation.y = tangentYaw + ((keyState.left ? 0.16 : 0) - (keyState.right ? 0.16 : 0));
-      driveMesh.updateMatrixWorld(true);   // 镜头锚点依赖最新世界矩阵
+      driveMesh.rotation.y = d.heading;          // 车头 = 航向角，不再叠加装饰性偏转
+      const wheelYaw = d.steer * VEH.steerMax;
+      for (const w of kartWheels.front) w.rotation.y = wheelYaw;   // 前轮转向与转向角一致
+      for (const w of kartWheels.all) w.rotation.x = d.spin;       // 四轮按行驶距离滚动
+      driveMesh.updateMatrixWorld(true);         // 镜头锚点依赖最新世界矩阵
     } else ball.rotation.x -= 0.08;
   }
-  /* 第三人称追尾镜头：位置由「车实际位置（车体包围盒中心）+ 道路切线」唯一决定，
-     朝向只做阻尼平滑 —— 车永远落在视线中心的竖直平面上，转弯再急也不会被推出画面。
-     与正式赛车已验收的第三人称追尾同一套思路：车后定距、定点机位高度、前视锚点、指数阻尼。 */
+  /* 第三人称追尾镜头：锚点 = 车体包围盒中心，朝向 = **车头航向**（阻尼平滑），
+     车后定距 + 定点高 + 前视锚点；位置不平滑、只平滑朝向，
+     因此车恒落在视线中心竖直面上（数学上不可能被推出画面），且镜头随车转而不是随路转。 */
   const anchor = carAnchor(_anchorV);
-  const tanDz = 8;
-  const tfx = roadCenter(d.z - tanDz) - cx, tfz = -tanDz;
-  const tlen = Math.hypot(tfx, tfz) || 1;
-  if (!camFwd) camFwd = new T.Vector3(tfx / tlen, 0, tfz / tlen);
+  if (camHeading == null) camHeading = d.heading;
   else {
     const k = 1 - Math.exp(-Math.max(0.0001, dt) / CAM.yawTau);
-    camFwd.x += (tfx / tlen - camFwd.x) * k;
-    camFwd.z += (tfz / tlen - camFwd.z) * k;
-    camFwd.normalize();
+    camHeading = wrapPi(camHeading + wrapPi(d.heading - camHeading) * k);
   }
-  camPos.set(anchor.x - camFwd.x * CAM.back, anchor.y + CAM.height, anchor.z - camFwd.z * CAM.back);
-  camLook.set(anchor.x + camFwd.x * CAM.lookAhead, anchor.y + CAM.lookY, anchor.z + camFwd.z * CAM.lookAhead);
+  const fx = Math.sin(camHeading), fz = Math.cos(camHeading);
+  camPos.set(anchor.x - fx * CAM.back, anchor.y + CAM.height, anchor.z - fz * CAM.back);
+  camLook.set(anchor.x + fx * CAM.lookAhead, anchor.y + CAM.lookY, anchor.z + fz * CAM.lookAhead);
   camera.position.copy(camPos); camera.lookAt(camLook);
+  camFwd = new T.Vector3(fx, 0, fz);
   const modeName = ['正常', '暴风雪', '冰川道路'][(d.lap - 1) % 3];
   const warn = d.warned.size ? ' · 冰锥预警' : '';
   document.getElementById('driveHud').textContent =
     '驾驶：' + modeName + ' · 第' + d.lap + '圈 · 奖励' + d.rewardCount + ' · 碰撞' + d.hits +
     (now < d.slowUntil ? ' · 减速中' : '') + warn +
     ' · 模型：' + (d.realModel === 'tiger-kart-final.glb' ? '真实赛车' : d.realModel);
+}
+
+/* 出生点重置（仅用于起步/换圈，不是「横移演示」）：回到中线、航向朝向 -Z、转向归零。 */
+function respawn(z = SPAWN.z) {
+  const d = driveState;
+  d.wz = z; d.wx = roadCenter(z); d.heading = Math.PI; d.steer = 0;
+  d.x = 0; d.z = z;
+  if (driveMesh) { driveMesh.position.set(d.wx, 0.35, d.wz); driveMesh.rotation.y = d.heading;
+    driveMesh.updateMatrixWorld(true); }
+  camHeading = d.heading;
 }
 
 /* ---------- 分圈视觉变化 ---------- */
@@ -714,6 +791,7 @@ globalThis.__ICE_CANYON_LAB__ = {
     ...(DRIVE ? ['drivable-kart', 'close-chase-camera', 'car-anchored-chase-camera', 'collision-slowdown', 'snowman-reward-once-per-lap',
       'icicle-warning', 'lap-variation'] : [])],
   roadCenter: z => roadCenter(z),
+  vehParams: VEH,
   drive: DRIVE ? {x: () => driveState.x, z: () => driveState.z, lap: () => driveState.lap,
     rewardCount: () => driveState.rewardCount, hits: () => driveState.hits,
     realModel: () => driveState.realModel, warned: () => [...driveState.warned],
@@ -722,8 +800,30 @@ globalThis.__ICE_CANYON_LAB__ = {
       rewardCount: driveState.rewardCount, hits: driveState.hits, realModel: driveState.realModel,
       keyLeft: !!keyState.left, keyRight: !!keyState.right, lastPointer: driveState.lastPointer || null,
       mood: ['normal','blizzard','glacier'][(driveState.lap - 1) % 3]}),
-    /* x = 相对道路中线的横向偏移；世界 x = roadCenter(z) + x */
-    testSetPos: (x, z) => { driveState.x = x; driveState.z = z; },
+    /* x = 相对道路中线的横向偏移；wz = 世界里程 z。二者由世界坐标派生，不再单独可写。
+       respawn 只用于出生/换圈（重置到中线），**不作为运动演示手段**；旧 testSetPos 已移除。 */
+    respawn: (z) => { respawn(z); return [driveState.wx, driveState.wz]; },
+    setAuto: (on) => { driveState.auto = !!on; if (!on) driveState.steer = 0; return driveState.auto; },
+    /* 运动学探针（REVIEW-RD 新增）：用世界坐标差分算「实际位移方向」，与车体世界前向对比，
+       得到螃蟹角；前轮世界朝向用于验证「前轮转向与转向角匹配」。全部取自渲染结果，不取自内部意图。 */
+    kinematics: () => {
+      if (!driveMesh) return null;
+      const m = driveMesh;
+      const f = new T.Vector3(0, 0, 1).applyQuaternion(m.quaternion);
+      const wheelFwd = kartWheels.front.map(w => {
+        const q = new T.Quaternion(); w.getWorldQuaternion(q);
+        const v = new T.Vector3(0, 0, 1).applyQuaternion(q);
+        return {name: w.name, angleDeg: +(Math.atan2(v.x, v.z) * 180 / Math.PI).toFixed(2),
+          localYaw: +w.rotation.y.toFixed(4)};
+      });
+      return {pos: [m.position.x, m.position.z], headingDeg: +(driveState.heading * 180 / Math.PI).toFixed(2),
+        bodyYawDeg: +(m.rotation.y * 180 / Math.PI).toFixed(2),
+        bodyFwd: [+f.x.toFixed(5), +f.z.toFixed(5)], bodyFwdDeg: +(Math.atan2(f.x, f.z) * 180 / Math.PI).toFixed(2),
+        steer: +driveState.steer.toFixed(4), steerDeg: +(driveState.steer * VEH.steerMax * 180 / Math.PI).toFixed(2),
+        wheels: wheelFwd, v: +driveState.v.toFixed(3), laneOff: +driveState.x.toFixed(3),
+        camFwd: camFwd ? [+camFwd.x.toFixed(5), +camFwd.z.toFixed(5)] : null,
+        camHeadingDeg: camHeading == null ? null : +(camHeading * 180 / Math.PI).toFixed(2)};
+    },
     camera: () => ({pos: camera.position.toArray(), look: camLook.toArray(), fwd: camFwd ? camFwd.toArray() : null}),
     /* 赛车在屏幕上的投影包围盒（世界 AABB 八角点经 camera 投影到 CSS 像素）。
        用于「镜头不能把车推出画面」的客观验收：左右余量 + 中心横/纵向百分比。 */
@@ -733,7 +833,6 @@ globalThis.__ICE_CANYON_LAB__ = {
       const b = new T.Box3().setFromObject(driveMesh);
       return {min: b.min.toArray(), max: b.max.toArray()};
     },
-    camParams: CAM,
     anchor: () => carAnchor(new T.Vector3()).toArray(),
     /* 离线逐帧渲染：以固定步长推进仿真并立即读回画布像素（jpeg dataURL）。
        用于在软件渲染环境里产出平滑、速度正确的验收视频；不改变任何游戏逻辑，
