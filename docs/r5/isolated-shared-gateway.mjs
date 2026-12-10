@@ -60,7 +60,12 @@ function fingerprint(ev) {
 }
 
 export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins = 100, delayMs = 0,
-  productionTargets = [], initialState = null, stateFile = null } = {}) {
+  productionTargets = [], initialState = null, stateFile = null,
+  /* REVIEW-RF（仅测试侧，默认 off = 现有行为逐字节不变）：
+     真实生产服务端是否对 expected_revision 做 CAS 未知（F4a/b 合同待主管裁决），
+     因此这里**不自定业务语义**，只提供一个可显式开启的 strict 模式，用来验证客户端
+     既有「REVISION_CONFLICT → 重新 GET → 用新 revision 重试」这条真实代码路径。 */
+  expectedRevisionMode = 'off' } = {}) {
   // REVIEW-I 重启恢复：从 initialState 重建权威状态；未提供则从空开始。initialState 只来自
   // 本隔离网关自己的 exportState()，不接受外部伪造的生产 ledger。
   // REVIEW-J: stateFile 注入时优先从磁盘自动恢复（真实进程重启），并迁移旧 ledger；
@@ -76,6 +81,7 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
   const stableAdjudications = Array.isArray(S.stableAdjudications) ? [...S.stableAdjudications] : [];
   const requestLog = [];
   const productionHits = [];         // 任何指向生产目标的请求都记录（应为零）
+  const conflictRejections = [];     // REVIEW-RF：strict CAS 下被拒的期望 revision（应为可控少量）
   let balance = Number.isInteger(S.balance) ? S.balance : initialCoins;
   let revision = Number.isInteger(S.revision) ? S.revision : 1;
   const owned = (S.owned && typeof S.owned === 'object') ? { ...S.owned } : {};  // 车辆权益（服务端权威）
@@ -113,6 +119,15 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
       const isSync = u.pathname.endsWith('/v1/racing/save/sync');
       if (!isGet && !isSync) return send({ status: 'DENIED', error: 'PATH_NOT_ALLOWLISTED' }, 403);
       const act = () => {
+        /* REVIEW-RF：strict CAS 在**任何入账/落盘之前**判定，冲突时零写入、零 revision 递增。
+           只在客户端显式给了整数 expected_revision 时生效；缺失则按原行为放行。 */
+        if (!isGet && expectedRevisionMode === 'strict' && Number.isInteger(body.expected_revision)) {
+          if (body.expected_revision !== revision) {
+            conflictRejections.push({ device, expected: body.expected_revision, actual: revision, at: Date.now() });
+            return send({ api: 'r5_racing_save', status: 'REVISION_CONFLICT', revision,
+              error: 'REVISION_CONFLICT', save: null });
+          }
+        }
         const save = () => ({ family_id: TEST_FAMILY, revision, coins_balance: balance,
           current_vehicle: 'red', owned: { ...owned }, tx: [] });
         if (isGet) return send({ api: 'r5_racing_save', status: 'OK', revision, save: save() });
@@ -210,6 +225,7 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
   });
   return {
     server, requestLog, ledger, adjudications, applied, conflicts, stableAdjudications, productionHits, owned,
+    conflictRejections, expectedRevisionMode,
     listen() { return new Promise(r => server.listen(port, host, () => r(server.address().port))); },
     close() { return new Promise(r => { if (server.closeAllConnections) server.closeAllConnections(); server.close(r); }); },
     base() { return 'http://' + host + ':' + (server.address() ? server.address().port : 0) + '/r5'; },

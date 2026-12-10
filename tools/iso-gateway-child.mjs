@@ -23,16 +23,20 @@ const port = Number(arg('port', 0));
 const stateFile = arg('state', '');
 const coins = Number(arg('coins', 5000));
 const delayMs = Number(arg('delay', 0));
+/* REVIEW-RF：--cas strict 只在三设备断线重放证据里显式开启，用来验证客户端
+   「REVISION_CONFLICT → 重新 GET → 重试」路径；默认 '' = off，其余用例行为不变。 */
+const cas = arg('cas', '');
 
 const gw = createSharedGateway({
   port, host: '127.0.0.1', initialCoins: coins,
   stateFile: stateFile || null,
   delayMs: Number.isFinite(delayMs) && delayMs > 0 ? delayMs : 0,
+  expectedRevisionMode: cas === 'strict' ? 'strict' : 'off',
 });
 
 const actual = await gw.listen();
 // 父进程只认这一行 JSON，避免解析日志噪声。
-process.stdout.write(JSON.stringify({ ready: true, port: actual, pid: process.pid }) + '\n');
+process.stdout.write(JSON.stringify({ ready: true, port: actual, pid: process.pid, cas: gw.expectedRevisionMode }) + '\n');
 
 async function shutdown() {
   try { await gw.close(); } catch { /* ignore */ }

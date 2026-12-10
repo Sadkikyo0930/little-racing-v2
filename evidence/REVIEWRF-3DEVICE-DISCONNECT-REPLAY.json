@@ -1,0 +1,2644 @@
+{
+  "tool": "playwright(本机既有) + chromium-1148(本机既有) + 真实 docs/index.html 注入隔离配置 + 隔离网关子进程 --cas strict",
+  "startedAt": "2026-12-10T09:16:10.570Z",
+  "origin": "http://127.0.0.1:56983",
+  "initialCoins": 5000,
+  "casMode": "strict(测试侧显式开启)",
+  "steps": [
+    {
+      "step": "S1 join x3",
+      "snap": {
+        "mom": {
+          "device": "iso-device-mom",
+          "namespace": "mom-phone-01",
+          "label": "妈妈手机",
+          "coins": 5000,
+          "owned": [],
+          "txCount": 0,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 2,
+          "externalBlocked": 0,
+          "localRequests": 3
+        },
+        "grandma": {
+          "device": "iso-device-grandma",
+          "namespace": "grandma-phone-01",
+          "label": "外婆手机",
+          "coins": 5000,
+          "owned": [],
+          "txCount": 0,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 2,
+          "externalBlocked": 0,
+          "localRequests": 3
+        },
+        "ipad": {
+          "device": "iso-device-ipad",
+          "namespace": "ipad-tablet-01",
+          "label": "iPad",
+          "coins": 5000,
+          "owned": [],
+          "txCount": 0,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 2,
+          "externalBlocked": 0,
+          "localRequests": 3
+        }
+      }
+    },
+    {
+      "step": "S2 mom offline earn +30",
+      "sync": {
+        "ok": false,
+        "status": "OFFLINE",
+        "queued": 1,
+        "rejected": [],
+        "conflicts": 0
+      },
+      "cloud": {
+        "ledger": [],
+        "adjudications": [],
+        "applied": [],
+        "conflicts": [],
+        "stableAdjudications": [],
+        "balance": 5000,
+        "revision": 4,
+        "owned": {}
+      },
+      "snap": {
+        "device": "iso-device-mom",
+        "namespace": "mom-phone-01",
+        "label": "妈妈手机",
+        "coins": 5030,
+        "owned": [],
+        "txCount": 1,
+        "queued": 1,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 4
+      }
+    },
+    {
+      "step": "S3 grandma +40",
+      "sync": {
+        "ok": true,
+        "status": "SYNCED",
+        "queued": 0,
+        "rejected": null
+      },
+      "cloud": {
+        "ledger": [
+          [
+            "tx-grandma-race",
+            "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}"
+          ]
+        ],
+        "adjudications": [
+          [
+            "tx-grandma-race",
+            {
+              "decision": "APPLIED",
+              "fingerprint": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+              "originalAppliedFp": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+              "at": 1796894177721
+            }
+          ]
+        ],
+        "applied": [
+          {
+            "event_id": "tx-grandma-race",
+            "delta": 40,
+            "device": "iso-device-grandma",
+            "kind": "race_reward",
+            "at": 1796894177721
+          }
+        ],
+        "conflicts": [],
+        "stableAdjudications": [],
+        "balance": 5040,
+        "revision": 5,
+        "owned": {}
+      }
+    },
+    {
+      "step": "S4 ipad +50 while mom POST held",
+      "sync": {
+        "ok": true,
+        "status": "SYNCED",
+        "queued": 0,
+        "rejected": null
+      },
+      "cloud": {
+        "ledger": [
+          [
+            "tx-grandma-race",
+            "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}"
+          ],
+          [
+            "tx-ipad-race",
+            "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}"
+          ]
+        ],
+        "adjudications": [
+          [
+            "tx-grandma-race",
+            {
+              "decision": "APPLIED",
+              "fingerprint": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+              "originalAppliedFp": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+              "at": 1796894177721
+            }
+          ],
+          [
+            "tx-ipad-race",
+            {
+              "decision": "APPLIED",
+              "fingerprint": "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}",
+              "originalAppliedFp": "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}",
+              "at": 1796894177858
+            }
+          ]
+        ],
+        "applied": [
+          {
+            "event_id": "tx-grandma-race",
+            "delta": 40,
+            "device": "iso-device-grandma",
+            "kind": "race_reward",
+            "at": 1796894177721
+          },
+          {
+            "event_id": "tx-ipad-race",
+            "delta": 50,
+            "device": "iso-device-ipad",
+            "kind": "race_reward",
+            "at": 1796894177858
+          }
+        ],
+        "conflicts": [],
+        "stableAdjudications": [],
+        "balance": 5090,
+        "revision": 6,
+        "owned": {}
+      }
+    },
+    {
+      "step": "S5 mom resume (CAS conflict -> reread -> retry)",
+      "sync": {
+        "ok": true,
+        "status": "SYNCED",
+        "queued": 0,
+        "rejected": null
+      },
+      "cloud": {
+        "ledger": [
+          [
+            "tx-grandma-race",
+            "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}"
+          ],
+          [
+            "tx-ipad-race",
+            "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}"
+          ],
+          [
+            "tx-mom-offline-race",
+            "{\"coin_delta\":30,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win:offline\",\"txId\":\"tx-mom-offline-race\"},\"vehicle\":null}"
+          ]
+        ],
+        "adjudications": [
+          [
+            "tx-grandma-race",
+            {
+              "decision": "APPLIED",
+              "fingerprint": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+              "originalAppliedFp": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+              "at": 1796894177721
+            }
+          ],
+          [
+            "tx-ipad-race",
+            {
+              "decision": "APPLIED",
+              "fingerprint": "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}",
+              "originalAppliedFp": "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}",
+              "at": 1796894177858
+            }
+          ],
+          [
+            "tx-mom-offline-race",
+            {
+              "decision": "APPLIED",
+              "fingerprint": "{\"coin_delta\":30,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win:offline\",\"txId\":\"tx-mom-offline-race\"},\"vehicle\":null}",
+              "originalAppliedFp": "{\"coin_delta\":30,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win:offline\",\"txId\":\"tx-mom-offline-race\"},\"vehicle\":null}",
+              "at": 1796894177888
+            }
+          ]
+        ],
+        "applied": [
+          {
+            "event_id": "tx-grandma-race",
+            "delta": 40,
+            "device": "iso-device-grandma",
+            "kind": "race_reward",
+            "at": 1796894177721
+          },
+          {
+            "event_id": "tx-ipad-race",
+            "delta": 50,
+            "device": "iso-device-ipad",
+            "kind": "race_reward",
+            "at": 1796894177858
+          },
+          {
+            "event_id": "tx-mom-offline-race",
+            "delta": 30,
+            "device": "iso-device-mom",
+            "kind": "race_reward",
+            "at": 1796894177888
+          }
+        ],
+        "conflicts": [],
+        "stableAdjudications": [],
+        "balance": 5120,
+        "revision": 7,
+        "owned": {}
+      },
+      "snap": {
+        "device": "iso-device-mom",
+        "namespace": "mom-phone-01",
+        "label": "妈妈手机",
+        "coins": 5120,
+        "owned": [],
+        "txCount": 1,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 9
+      }
+    },
+    {
+      "step": "S6 field retention",
+      "before": {
+        "lrv2.garage.rewards.story": {
+          "chapter1": 3,
+          "chapter2": 1
+        },
+        "lrv2.garage.rewards.study": {
+          "math": 20,
+          "chinese": 18
+        },
+        "lrv2.garage.fragments": {
+          "ice_crystal": 4
+        },
+        "lrv2.garage.claims": [
+          {
+            "id": "claim-old-1",
+            "at": 1
+          }
+        ]
+      },
+      "after": {
+        "lrv2.garage.rewards.story": {
+          "chapter1": 3,
+          "chapter2": 1
+        },
+        "lrv2.garage.rewards.study": {
+          "math": 20,
+          "chinese": 18
+        },
+        "lrv2.garage.fragments": {
+          "ice_crystal": 4
+        },
+        "lrv2.garage.claims": [
+          {
+            "id": "claim-old-1",
+            "at": 1
+          }
+        ]
+      }
+    },
+    {
+      "step": "S11 network hard-block",
+      "badOrigin": [
+        {
+          "device": "iso-device-mom",
+          "origin": "https://fonts.googleapis.com",
+          "path": "/css2"
+        },
+        {
+          "device": "iso-device-grandma",
+          "origin": "https://fonts.googleapis.com",
+          "path": "/css2"
+        },
+        {
+          "device": "iso-device-ipad",
+          "origin": "https://fonts.googleapis.com",
+          "path": "/css2"
+        }
+      ],
+      "prodHostReqs": [],
+      "rerouted": {
+        "mom": {
+          "prodRerouted": 2,
+          "externalBlocked": [],
+          "localRequests": 16
+        },
+        "grandma": {
+          "prodRerouted": 3,
+          "externalBlocked": [],
+          "localRequests": 11
+        },
+        "ipad": {
+          "prodRerouted": 3,
+          "externalBlocked": [],
+          "localRequests": 7
+        }
+      },
+      "externalHosts": [
+        "https://fonts.googleapis.com"
+      ],
+      "blockedCount": 3,
+      "finishedExternal": 0,
+      "total": 155
+    },
+    {
+      "step": "S13 HUD before reload",
+      "hudBefore": {
+        "iso-device-mom": 5000,
+        "iso-device-grandma": 5000,
+        "iso-device-ipad": 5000
+      },
+      "authoritative": 3620
+    },
+    {
+      "step": "S13 after reload",
+      "afterReload": {
+        "iso-device-mom": {
+          "coins": 3620,
+          "hud": 3620,
+          "owned": [
+            "moto"
+          ]
+        },
+        "iso-device-grandma": {
+          "coins": 3620,
+          "hud": 3620,
+          "owned": [
+            "moto"
+          ]
+        },
+        "iso-device-ipad": {
+          "coins": 3620,
+          "hud": 3620,
+          "owned": [
+            "moto"
+          ]
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "D1",
+      "name": "三设备独立命名空间均 join=RESTORED 且余额取云端权威 5000",
+      "pass": true,
+      "detail": {
+        "mom": {
+          "device": "iso-device-mom",
+          "namespace": "mom-phone-01",
+          "label": "妈妈手机",
+          "coins": 5000,
+          "owned": [],
+          "txCount": 0,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 2,
+          "externalBlocked": 0,
+          "localRequests": 3
+        },
+        "grandma": {
+          "device": "iso-device-grandma",
+          "namespace": "grandma-phone-01",
+          "label": "外婆手机",
+          "coins": 5000,
+          "owned": [],
+          "txCount": 0,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 2,
+          "externalBlocked": 0,
+          "localRequests": 3
+        },
+        "ipad": {
+          "device": "iso-device-ipad",
+          "namespace": "ipad-tablet-01",
+          "label": "iPad",
+          "coins": 5000,
+          "owned": [],
+          "txCount": 0,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 2,
+          "externalBlocked": 0,
+          "localRequests": 3
+        }
+      }
+    },
+    {
+      "id": "D2",
+      "name": "服务端基线 revision 记录（CAS 起点）",
+      "pass": true,
+      "detail": {
+        "revision": 4
+      }
+    },
+    {
+      "id": "D3",
+      "name": "妈妈手机断网：sync 明确 OFFLINE/失败，不伪报 SYNCED",
+      "pass": true,
+      "detail": {
+        "ok": false,
+        "status": "OFFLINE",
+        "queued": 1,
+        "rejected": [],
+        "conflicts": 0
+      }
+    },
+    {
+      "id": "D4",
+      "name": "断网期间云端零变化（仍 5000 / revision 不变），本地事件留在队列",
+      "pass": true,
+      "detail": {
+        "balance": 5000,
+        "revision": 4,
+        "queued": 1
+      }
+    },
+    {
+      "id": "D5",
+      "name": "外婆手机在线 +40 入账（云端 5040），服务端 revision 推进",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        },
+        "cloud": {
+          "ledger": [
+            [
+              "tx-grandma-race",
+              "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}"
+            ]
+          ],
+          "adjudications": [
+            [
+              "tx-grandma-race",
+              {
+                "decision": "APPLIED",
+                "fingerprint": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+                "originalAppliedFp": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+                "at": 1796894177721
+              }
+            ]
+          ],
+          "applied": [
+            {
+              "event_id": "tx-grandma-race",
+              "delta": 40,
+              "device": "iso-device-grandma",
+              "kind": "race_reward",
+              "at": 1796894177721
+            }
+          ],
+          "conflicts": [],
+          "stableAdjudications": [],
+          "balance": 5040,
+          "revision": 5,
+          "owned": {}
+        }
+      }
+    },
+    {
+      "id": "D6",
+      "name": "妈妈手机首个 /save/sync POST 被真实挂起（冲突窗口已打开，非改代码伪造）",
+      "pass": true,
+      "detail": {
+        "heldCount": 1
+      }
+    },
+    {
+      "id": "D7",
+      "name": "挂起期间 iPad +50 入账（云端 5090），服务端 revision 继续推进（妈妈手机的期望值因此变陈旧）",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        },
+        "cloud": {
+          "ledger": [
+            [
+              "tx-grandma-race",
+              "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}"
+            ],
+            [
+              "tx-ipad-race",
+              "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}"
+            ]
+          ],
+          "adjudications": [
+            [
+              "tx-grandma-race",
+              {
+                "decision": "APPLIED",
+                "fingerprint": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+                "originalAppliedFp": "{\"coin_delta\":40,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-grandma-race\"},\"vehicle\":null}",
+                "at": 1796894177721
+              }
+            ],
+            [
+              "tx-ipad-race",
+              {
+                "decision": "APPLIED",
+                "fingerprint": "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}",
+                "originalAppliedFp": "{\"coin_delta\":50,\"kind\":\"race_reward\",\"payload\":{\"reason\":\"race:win\",\"txId\":\"tx-ipad-race\"},\"vehicle\":null}",
+                "at": 1796894177858
+              }
+            ]
+          ],
+          "applied": [
+            {
+              "event_id": "tx-grandma-race",
+              "delta": 40,
+              "device": "iso-device-grandma",
+              "kind": "race_reward",
+              "at": 1796894177721
+            },
+            {
+              "event_id": "tx-ipad-race",
+              "delta": 50,
+              "device": "iso-device-ipad",
+              "kind": "race_reward",
+              "at": 1796894177858
+            }
+          ],
+          "conflicts": [],
+          "stableAdjudications": [],
+          "balance": 5090,
+          "revision": 6,
+          "owned": {}
+        }
+      }
+    },
+    {
+      "id": "D8",
+      "name": "妈妈手机重连同步最终成功（SYNCED/ok），未停在冲突态",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "status": "SYNCED",
+        "queued": 0,
+        "rejected": null
+      }
+    },
+    {
+      "id": "D9",
+      "name": "云端 = 5000+30+40+50 = 5120（事件账本收敛，非取最大、非覆盖他设备新存档）",
+      "pass": true,
+      "detail": {
+        "balance": 5120,
+        "expected": 5120
+      }
+    },
+    {
+      "id": "D10",
+      "name": "妈妈手机断网期间的 +30 事件只入账一次（无丢失、无重复）",
+      "pass": true,
+      "detail": {
+        "applied": [
+          {
+            "event_id": "tx-mom-offline-race",
+            "delta": 30,
+            "device": "iso-device-mom",
+            "kind": "race_reward",
+            "at": 1796894177888
+          }
+        ]
+      }
+    },
+    {
+      "id": "D11",
+      "name": "妈妈手机本地余额 = 服务端权威 5120（不是本地 5030，也不是三机最大/相加）",
+      "pass": true,
+      "detail": {
+        "localCoins": 5120
+      }
+    },
+    {
+      "id": "D12",
+      "name": "妈妈手机队列已清空（服务端确认后才出队）",
+      "pass": true,
+      "detail": {
+        "queued": 0
+      }
+    },
+    {
+      "id": "D13",
+      "name": "同步后剧情/学习/碎片/领取字段逐字段保留（服务端未返回 ≠ 清空）",
+      "pass": true,
+      "detail": {
+        "before": {
+          "lrv2.garage.rewards.story": {
+            "chapter1": 3,
+            "chapter2": 1
+          },
+          "lrv2.garage.rewards.study": {
+            "math": 20,
+            "chinese": 18
+          },
+          "lrv2.garage.fragments": {
+            "ice_crystal": 4
+          },
+          "lrv2.garage.claims": [
+            {
+              "id": "claim-old-1",
+              "at": 1
+            }
+          ]
+        },
+        "after": {
+          "lrv2.garage.rewards.story": {
+            "chapter1": 3,
+            "chapter2": 1
+          },
+          "lrv2.garage.rewards.study": {
+            "math": 20,
+            "chinese": 18
+          },
+          "lrv2.garage.fragments": {
+            "ice_crystal": 4
+          },
+          "lrv2.garage.claims": [
+            {
+              "id": "claim-old-1",
+              "at": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "D14",
+      "name": "购买 moto 扣 1500 且权益入账（云端 3620 + owned.moto=true）",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        },
+        "cloud": {
+          "balance": 3620,
+          "owned": {
+            "moto": true
+          }
+        }
+      }
+    },
+    {
+      "id": "D15",
+      "name": "外婆手机重放同一 event_id 购买 → 幂等确认，云端仍 3620（不重复扣款）",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        },
+        "balance": 3620
+      }
+    },
+    {
+      "id": "D16",
+      "name": "三设备最终收敛：金币 3620、owned 含 moto、队列 0",
+      "pass": true,
+      "detail": {
+        "mom": {
+          "device": "iso-device-mom",
+          "namespace": "mom-phone-01",
+          "label": "妈妈手机",
+          "coins": 3620,
+          "owned": [
+            "moto"
+          ],
+          "txCount": 2,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 2,
+          "externalBlocked": 0,
+          "localRequests": 16
+        },
+        "grandma": {
+          "device": "iso-device-grandma",
+          "namespace": "grandma-phone-01",
+          "label": "外婆手机",
+          "coins": 3620,
+          "owned": [
+            "moto"
+          ],
+          "txCount": 2,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 3,
+          "externalBlocked": 0,
+          "localRequests": 11
+        },
+        "ipad": {
+          "device": "iso-device-ipad",
+          "namespace": "ipad-tablet-01",
+          "label": "iPad",
+          "coins": 3620,
+          "owned": [
+            "moto"
+          ],
+          "txCount": 1,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "RESTORED",
+            "joinReason": "RESTORED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 3,
+          "externalBlocked": 0,
+          "localRequests": 7
+        }
+      }
+    },
+    {
+      "id": "D19",
+      "name": "生产 API 域名（normal-goose / tcloudbase）零请求发出；全部外网请求被浏览器层阻断且零完成",
+      "pass": true,
+      "detail": {
+        "prodHostReqs": [],
+        "finishedExternal": [],
+        "blockedCount": 3,
+        "badOriginCount": 3,
+        "externalHosts": [
+          "https://fonts.googleapis.com"
+        ]
+      }
+    },
+    {
+      "id": "D20",
+      "name": "各设备被拦截/改写计数已记录（页面内 fetch 路由 prodRerouted 与浏览器层阻断分别可见）",
+      "pass": true,
+      "detail": {
+        "rerouted": {
+          "mom": {
+            "prodRerouted": 2,
+            "externalBlocked": [],
+            "localRequests": 16
+          },
+          "grandma": {
+            "prodRerouted": 3,
+            "externalBlocked": [],
+            "localRequests": 11
+          },
+          "ipad": {
+            "prodRerouted": 3,
+            "externalBlocked": [],
+            "localRequests": 7
+          }
+        },
+        "externalHosts": [
+          "https://fonts.googleapis.com"
+        ]
+      }
+    },
+    {
+      "id": "D21",
+      "name": "除「故意断网」与「本包主动阻断外网」两类副作用外，三设备零页面错误 / 零 console error",
+      "pass": true,
+      "detail": {
+        "realErrors": [],
+        "offlineInducedCount": 2,
+        "blockInducedCount": 3,
+        "blockInducedSample": [
+          {
+            "device": "iso-device-mom",
+            "type": "console",
+            "message": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "offlineWindow": false
+          },
+          {
+            "device": "iso-device-grandma",
+            "type": "console",
+            "message": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+            "offlineWindow": false
+          }
+        ],
+        "offlineInducedSample": [
+          {
+            "device": "iso-device-mom",
+            "type": "console",
+            "message": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+            "offlineWindow": true
+          },
+          {
+            "device": "iso-device-mom",
+            "type": "console",
+            "message": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+            "offlineWindow": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "D17",
+      "name": "重载后三设备 HUD 与存档均为云端权威 3620（证明是「运行中不刷新」，不是数据写错）",
+      "pass": true,
+      "detail": {
+        "iso-device-mom": {
+          "coins": 3620,
+          "hud": 3620,
+          "owned": [
+            "moto"
+          ]
+        },
+        "iso-device-grandma": {
+          "coins": 3620,
+          "hud": 3620,
+          "owned": [
+            "moto"
+          ]
+        },
+        "iso-device-ipad": {
+          "coins": 3620,
+          "hud": 3620,
+          "owned": [
+            "moto"
+          ]
+        }
+      }
+    },
+    {
+      "id": "D18",
+      "name": "生日车事件被客户端剔除：云端余额/权益零变化，服务端无该 event_id 入账",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": false,
+          "status": "REVIEW_REQUIRED",
+          "rejected": null
+        },
+        "before": 3620,
+        "after": 3620
+      }
+    }
+  ],
+  "errors": [
+    {
+      "device": "iso-device-mom",
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "offlineWindow": false
+    },
+    {
+      "device": "iso-device-grandma",
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "offlineWindow": false
+    },
+    {
+      "device": "iso-device-ipad",
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "offlineWindow": false
+    },
+    {
+      "device": "iso-device-mom",
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+      "offlineWindow": true
+    },
+    {
+      "device": "iso-device-mom",
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+      "offlineWindow": true
+    },
+    {
+      "device": "iso-device-mom",
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "offlineWindow": false
+    },
+    {
+      "device": "iso-device-grandma",
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "offlineWindow": false
+    },
+    {
+      "device": "iso-device-ipad",
+      "type": "console",
+      "message": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "offlineWindow": false
+    }
+  ],
+  "requests": [
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/acceptance-3device.html"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/BufferGeometryUtils-B1nfbDRm.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/textures-I-J0jN-O.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/model-MAgXfVWW.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/GLTFLoader-BaXP2m-J.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/characters-JSHsc6MV.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/preload-helper-HclGiUj8.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-kD1WGGM6.css"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.css"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/race-guard.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-online.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/config.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/paths.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/grant.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/guard-core.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/child/entry"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-entry-isolated.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-sync-controller.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/isolation-storage.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-family-sync.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-retry.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-transaction-trigger.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-Cam3Integrated.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/kart-purchase-ui.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/rigged-karts.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-preview.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-show.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/heroA-DCvrBmCy.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/c-flame.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-approval.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-accounts.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/acceptance-3device.html"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/BufferGeometryUtils-B1nfbDRm.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/textures-I-J0jN-O.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/model-MAgXfVWW.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/GLTFLoader-BaXP2m-J.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/characters-JSHsc6MV.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/preload-helper-HclGiUj8.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-kD1WGGM6.css"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.css"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/race-guard.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-online.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/config.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/paths.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/grant.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/guard-core.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/child/entry"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/music-home-BBegVvGU.mp3"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-entry-isolated.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-sync-controller.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/isolation-storage.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-family-sync.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-retry.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-transaction-trigger.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-Cam3Integrated.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/kart-purchase-ui.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/rigged-karts.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-preview.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-show.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/heroA-DCvrBmCy.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/c-flame.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-approval.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-accounts.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/acceptance-3device.html"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/BufferGeometryUtils-B1nfbDRm.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/textures-I-J0jN-O.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/model-MAgXfVWW.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/GLTFLoader-BaXP2m-J.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/characters-JSHsc6MV.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/preload-helper-HclGiUj8.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-kD1WGGM6.css"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.css"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/race-guard.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-online.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/config.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/paths.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/grant.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/guard-core.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/music-home-BBegVvGU.mp3"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/child/entry"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-entry-isolated.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-sync-controller.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/isolation-storage.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-family-sync.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-retry.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-transaction-trigger.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-Cam3Integrated.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/kart-purchase-ui.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/rigged-karts.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-preview.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-show.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/heroA-DCvrBmCy.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/c-flame.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-approval.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-accounts.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/music-home-BBegVvGU.mp3"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-claim.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-claim.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-claim.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/birthday/claim"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/birthday/claim"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/acceptance-3device.html"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/BufferGeometryUtils-B1nfbDRm.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/textures-I-J0jN-O.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/model-MAgXfVWW.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/GLTFLoader-BaXP2m-J.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/characters-JSHsc6MV.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/preload-helper-HclGiUj8.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-kD1WGGM6.css"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.css"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/race-guard.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-online.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/config.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/paths.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/grant.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/guard-core.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/child/entry"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-entry-isolated.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-sync-controller.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/isolation-storage.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-family-sync.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-retry.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-transaction-trigger.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-Cam3Integrated.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/kart-purchase-ui.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/rigged-karts.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-preview.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-show.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/heroA-DCvrBmCy.js"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/c-flame.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-approval.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-accounts.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/music-home-BBegVvGU.mp3"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-claim.mjs"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/birthday/claim"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/acceptance-3device.html"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/BufferGeometryUtils-B1nfbDRm.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/textures-I-J0jN-O.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/model-MAgXfVWW.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/GLTFLoader-BaXP2m-J.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/characters-JSHsc6MV.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/preload-helper-HclGiUj8.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-kD1WGGM6.css"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.css"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/race-guard.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-online.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/config.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/paths.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/grant.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/guard-core.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/child/entry"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-entry-isolated.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-sync-controller.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/isolation-storage.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-family-sync.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-retry.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-transaction-trigger.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-Cam3Integrated.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/kart-purchase-ui.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/rigged-karts.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-preview.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-show.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/heroA-DCvrBmCy.js"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/c-flame.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-approval.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-accounts.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/music-home-BBegVvGU.mp3"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-claim.mjs"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/birthday/claim"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/acceptance-3device.html"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/BufferGeometryUtils-B1nfbDRm.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/textures-I-J0jN-O.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/model-MAgXfVWW.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/GLTFLoader-BaXP2m-J.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/characters-JSHsc6MV.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/preload-helper-HclGiUj8.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-kD1WGGM6.css"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.css"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/story-mode.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/race-guard.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/boot-a6bVA9dg.jpg"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-online.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/config.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/paths.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/grant.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/guard-core.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/child/entry"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-entry-isolated.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/official-sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-sync-controller.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/isolation-storage.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/r5-family-sync.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-retry.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/get"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/v1/racing/save/sync"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-transaction-trigger.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/index-Cam3Integrated.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/kart-purchase-ui.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/rigged-karts.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/family-preview.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-show.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/heroA-DCvrBmCy.js"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/c-flame.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/sync-gate.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-approval.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/parent-accounts.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/assets/music-home-BBegVvGU.mp3"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/r5/birthday-claim.mjs"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/birthday/claim"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "http://127.0.0.1:56983",
+      "path": "/__iso_gate__/r5/v1/game/action"
+    }
+  ],
+  "externalBlocked": [
+    {
+      "device": "iso-device-mom",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "type": "stylesheet"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "type": "stylesheet"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "type": "stylesheet"
+    },
+    {
+      "device": "iso-device-mom",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "type": "stylesheet"
+    },
+    {
+      "device": "iso-device-grandma",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "type": "stylesheet"
+    },
+    {
+      "device": "iso-device-ipad",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "type": "stylesheet"
+    }
+  ],
+  "externalFinished": [],
+  "findings": [
+    {
+      "id": "RF-F1",
+      "severity": "P2（产品真实外部依赖，只报不改）",
+      "what": "真实 docs/index.html 第 27–33 行用 <link rel=stylesheet> 引 Google Fonts（Bungee/Rubik）",
+      "why": "资源型请求不走 window.fetch，页面内隔离路由拦不住；大陆网络通常不可达 → 字体回退/首屏变慢。隔离验收必须靠浏览器层阻断才能做到零外网字节。",
+      "evidence": [
+        "https://fonts.googleapis.com"
+      ]
+    },
+    {
+      "id": "RF-F3",
+      "severity": "P1（产品观感，只报不改）",
+      "what": "同步写入 localStorage 后，运行中的游戏金币 HUD 不重绘：云端已是 3620 时屏幕仍显示重载前的值（本轮实测妈妈 5030 / 外婆与 iPad 5000），重载后才变 3620",
+      "why": "老板/家长跨设备操作时会看到「云端变了但屏幕没变」；是否在进入车库或重开一局后自愈，本包未验证（未做该交互）。证据：RF-*-stale-hud.png 对比 RF-*.png。",
+      "evidence": {
+        "hudBeforeReload": {
+          "iso-device-mom": 5000,
+          "iso-device-grandma": 5000,
+          "iso-device-ipad": 5000
+        },
+        "afterReload": {
+          "iso-device-mom": 3620,
+          "iso-device-grandma": 3620,
+          "iso-device-ipad": 3620
+        }
+      }
+    },
+    {
+      "id": "RF-F2",
+      "severity": "P1（既有客户端行为，只报不改）",
+      "what": "本地 tx 若生成不出合法事件（本例为生日车购买 tx），capture() 会把它放进 quarantined 并把 journal.blocked 置 REVIEW_REQUIRED",
+      "why": "该设备此后所有 sync 都会先返回 REVIEW_REQUIRED，直到有人工审核放行；生日车在真实流程由服务端 claim 授予、不应本地购买，但同类「无效本地 tx」会静默阻断整机同步。",
+      "evidence": {
+        "momJournalBlocked": "REVIEW_REQUIRED"
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "token": "iso-device-mom",
+      "file": "RF-mom.png",
+      "viewport": "844x390"
+    },
+    {
+      "token": "iso-device-grandma",
+      "file": "RF-grandma.png",
+      "viewport": "844x390"
+    },
+    {
+      "token": "iso-device-ipad",
+      "file": "RF-ipad.png",
+      "viewport": "1180x820"
+    }
+  ],
+  "finishedAt": "2026-12-10T09:16:38.170Z",
+  "passed": 21,
+  "total": 21
+}

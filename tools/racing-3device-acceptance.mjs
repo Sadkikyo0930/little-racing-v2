@@ -314,10 +314,10 @@ function proxyToGateway(gwPort, pathname, body, headers) {
 
 /* ------------------------------------------------------------------ 网关子进程 */
 
-export function startGateway({port = 0, stateFile, coins}) {
+export function startGateway({port = 0, stateFile, coins, cas = ''}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(HERE, 'iso-gateway-child.mjs'),
-      '--port', String(port), '--state', stateFile, '--coins', String(coins)],
+      '--port', String(port), '--state', stateFile, '--coins', String(coins), '--cas', String(cas || '')],
     {stdio: ['ignore', 'pipe', 'pipe']});
     let buf = '';
     const timer = setTimeout(() => reject(new Error('GATEWAY_START_TIMEOUT')), 15000);

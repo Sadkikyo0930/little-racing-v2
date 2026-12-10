@@ -59,7 +59,7 @@ const PROD_FINGERPRINTS = [
   ['docs/index.html', '4394d6ff4572'],
   ['docs/r5/family-preview.mjs', 'b2d0f389db3d'],
   ['docs/r5/sync-transaction-trigger.mjs', 'c213f3344bb9'],
-  ['docs/r5/r5-family-sync.mjs', '3012ed896622', 'F6b 缺字段保留 + CLOSEOUT 类型/非法值校验（父 39bab01ecc07）'],
+  ['docs/r5/r5-family-sync.mjs', 'db498e756be6', 'F6b 缺字段保留 + CLOSEOUT 类型校验 + RF 去 COIN_MAX（改安全整数）/ revision 不倒退（父 39bab01ecc07）'],
   ['docs/r5/family-sync-controller.mjs', '85609b5d2265', 'F6b join 校验 + CLOSEOUT 部分响应不出队/不落地（父 829baee938da）'],
 ];
 

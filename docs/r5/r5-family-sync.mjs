@@ -112,14 +112,14 @@ export function missingAuthoritativeFields(save) {
  * 「键存在」不等于「值可用」：coins_balance 若是 "5000"/-1/NaN，owned 若是数组，
  * claims 若是对象，直接写回本地会把存档写坏，却仍然报 SYNCED。
  * 这里只做**不改语义**的校验，判定不了的字段一律保留本地现值，绝不猜。 */
-const COIN_MAX = 1000000000;
-
+/* 主管 7581049666：`COIN_MAX=1e9` 没有合同依据，**已删除**，不新增业务上限。
+   客户端只判「非负 + JS 安全整数」；具体业务上限由服务端合同决定，客户端不臆造。 */
 function isPlainObject(v) {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
 function validCoins(v) {
-  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= COIN_MAX;
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 }
 
 function validVehicleId(v) {
@@ -358,7 +358,11 @@ export function createFamilySync(opts = {}) {
       if (out.status === 'REVISION_CONFLICT' && Number.isInteger(out.revision)) {
         const refreshed = await post('/v1/racing/save/get', {});
         if (refreshed.status !== 'OK' || !refreshed.save) return setState(refreshed.status || 'ERROR');
-        revision = Number(refreshed.save.revision); continue;
+        /* 主管 7581049666：重读的 revision **不得倒退**。服务端若返回比已知更小的值
+           （乱序/缓存/异常），沿用已知较大值，避免拿更陈旧的期望值反复冲突。 */
+        const rereadRev = Number(refreshed.save.revision);
+        revision = Number.isInteger(rereadRev) ? Math.max(revision, rereadRev) : revision;
+        continue;
       }
       // Permanent rejects are archived with payload, never silently discarded.
       quarantineRejected(out.rejected_events);
@@ -416,7 +420,9 @@ export function createFamilySync(opts = {}) {
     const unconfirmed = readQueue(storage).filter(e => !confirmed.has(e.event_id));
     writeQueue(storage, unconfirmed);
     return setState(asArr(out.rejected_events).length ? 'REVIEW_REQUIRED' : 'SYNCED', {
-      revision: reread === 'OK' ? Number(save.revision ?? out.revision) : out.revision,
+      /* revision 单调：重读成功时取「重读值」与「本次响应值」的较大者，绝不倒退。 */
+      revision: Math.max(Number(out.revision) || 0,
+        reread === 'OK' ? (Number(save.revision ?? out.revision) || 0) : 0),
       coins: Number(save.coins_balance || 0),
       birthday_owned: out.birthday_owned === true,
       warnings: asArr(out.warnings), rejected_events: asArr(out.rejected_events),
