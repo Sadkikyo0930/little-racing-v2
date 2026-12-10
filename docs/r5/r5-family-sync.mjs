@@ -89,37 +89,94 @@ export function readLocalSave(storage) {
   };
 }
 
-/** 把云端权威存档写回本地 14 键；绝不触碰设备私有键，绝不写生日车 */
+/**
+ * 服务端 save 里属于「关键权威」的字段。缺这些字段说明服务端没给全（或合同变更）：
+ * 既不能按「缺失=空」把本地抹掉，也不能对外报 SYNCED。
+ * 依据：SUPERVISOR 7550598518「批准在隔离候选最小修复缺失字段保留本地（区分缺失与显式空/删除，
+ * 权威金币/车辆/生日车及旧档保护不变；缺关键权威字段应拒绝或安全重读，不伪报SYNCED）」。
+ */
+export const AUTHORITATIVE_SAVE_FIELDS = Object.freeze(['coins_balance', 'owned', 'current_vehicle']);
+
+/** 字段「在场」判定：缺失（键不存在 / undefined / null）≠ 显式空（{} / [] / ''） */
+export function hasSaveField(save, key) {
+  const s = asObj(save);
+  return Object.prototype.hasOwnProperty.call(s, key) && s[key] !== null && s[key] !== undefined;
+}
+
+/** 返回服务端 save 缺失的关键权威字段（空数组=齐全） */
+export function missingAuthoritativeFields(save) {
+  return AUTHORITATIVE_SAVE_FIELDS.filter(k => !hasSaveField(save, k));
+}
+
+/**
+ * 把云端存档写回本地；**只写服务端实际返回的字段**，缺失字段保留本地现值。
+ * 绝不触碰设备私有键，绝不写生日车，不改 meta / tx / driverSkin（仍由本地维护）。
+ * 返回值区分「写了什么 / 保留了哪些缺失字段 / 哪些关键权威字段缺失」。
+ */
 export function writeLocalSave(storage, save) {
   const s = asObj(save);
-  if (!Object.keys(s).length) return { written: 0, skipped: true };
-  const owned = Object.assign({}, asObj(s.owned));
-  for (const id of BIRTHDAY_IDS) delete owned[id];
-  let current = typeof s.current_vehicle === 'string' ? s.current_vehicle : 'red';
-  if (BIRTHDAY_IDS.includes(current)) current = 'red';
+  const authoritativeMissing = missingAuthoritativeFields(s);
+  if (!Object.keys(s).length) {
+    return { written: 0, skipped: true, preserved: [...SYNC_KEYS_PRESERVED_WHEN_EMPTY], missing: [...SYNC_KEYS_PRESERVED_WHEN_EMPTY],
+      authoritative_missing: authoritativeMissing, birthday_excluded: true };
+  }
+  const local = readLocalSave(storage);
   const at = Date.now();
-  const put = (k, v) => storage.setItem(k, JSON.stringify(v));
-  put('lrv2.garage.coins', {
-    coins: Number(s.coins_balance || 0), updatedAt: at,
-    appliedRewards: asArr(s.coin_rewards),
-  });
-  put('lrv2.garage.owned', owned);
-  put('lrv2.garage.current', { vehicle: current, updatedAt: at });
-  put('lrv2.garage.rewards.story', asObj(s.story));
-  put('lrv2.garage.rewards.study', asObj(s.study));
-  put('lrv2.garage.claims', asArr(s.claims).slice(-60));
-  put('lrv2.garage.achievements', asObj(s.achievements));
-  put('lrv2.garage.reward-ledger', asObj(s.reward_ledger));
-  put('littleRacingV2.story.chapter1', { state: CH_STATE.includes(s.chapter1_state) ? s.chapter1_state : 'idle', updatedAt: at });
-  put('littleRacingV2.story.chapter2', { state: CH_STATE.includes(s.chapter2_state) ? s.chapter2_state : 'idle', updatedAt: at });
-  storage.setItem('lrv2.vehicle', current);
-  let written = 11;
-  for (const field of ['items', 'fragments']) {
-    if (s[field] && typeof s[field] === 'object' && !Array.isArray(s[field])) { put('lrv2.garage.' + field, asObj(s[field])); written++; }
+  const put = (k, v) => { storage.setItem(k, JSON.stringify(v)); return 1; };
+  const preserved = [];
+  let written = 0;
+
+  if (hasSaveField(s, 'coins_balance')) {
+    const prevCoins = asObj(local.coins);
+    // appliedRewards 单独判断：服务端不给就保留本地，不能顺带清空（同请求内刚授予的奖励也在里面）
+    written += put('lrv2.garage.coins', {
+      coins: Number(s.coins_balance || 0), updatedAt: at,
+      appliedRewards: hasSaveField(s, 'coin_rewards') ? asArr(s.coin_rewards) : asArr(prevCoins.appliedRewards),
+    });
+    if (!hasSaveField(s, 'coin_rewards')) preserved.push('coin_rewards');
+  } else { preserved.push('coins_balance'); }
+
+  if (hasSaveField(s, 'owned')) {
+    const owned = Object.assign({}, asObj(s.owned));
+    for (const id of BIRTHDAY_IDS) delete owned[id];
+    written += put('lrv2.garage.owned', owned);
+  } else { preserved.push('owned'); }
+
+  let current = null;
+  if (hasSaveField(s, 'current_vehicle') && typeof s.current_vehicle === 'string') {
+    current = BIRTHDAY_IDS.includes(s.current_vehicle) ? 'red' : s.current_vehicle;
+    written += put('lrv2.garage.current', { vehicle: current, updatedAt: at });
+    storage.setItem('lrv2.vehicle', current); written += 1;
+  } else { preserved.push('current_vehicle'); }
+
+  const map = [
+    ['story', 'lrv2.garage.rewards.story', asObj],
+    ['study', 'lrv2.garage.rewards.study', asObj],
+    ['claims', 'lrv2.garage.claims', v => asArr(v).slice(-60)],
+    ['achievements', 'lrv2.garage.achievements', asObj],
+    ['reward_ledger', 'lrv2.garage.reward-ledger', asObj],
+    ['items', 'lrv2.garage.items', asObj],
+    ['fragments', 'lrv2.garage.fragments', asObj],
+  ];
+  for (const [field, key, norm] of map) {
+    if (hasSaveField(s, field) && typeof s[field] === 'object') { written += put(key, norm(s[field])); }
+    else preserved.push(field);
+  }
+  for (const [field, key] of [['chapter1_state', 'littleRacingV2.story.chapter1'], ['chapter2_state', 'littleRacingV2.story.chapter2']]) {
+    if (hasSaveField(s, field) && CH_STATE.includes(s[field])) {
+      written += put(key, { state: s[field], updatedAt: at });
+    } else preserved.push(field);
   }
   // lrv2.garage.meta / .tx / .driverSkin 保留本地：tx 仅作展示，meta 版本由本地 persist 维护
-  return { written, skipped: false, birthday_excluded: true };
+  return { written, skipped: false, birthday_excluded: true, preserved, missing: preserved.slice(),
+    authoritative_missing: authoritativeMissing };
 }
+
+/** 空 save（无任何字段）时本就一律保留的本地字段清单，仅用于回报可读性 */
+const SYNC_KEYS_PRESERVED_WHEN_EMPTY = Object.freeze([
+  'coins_balance', 'coin_rewards', 'owned', 'current_vehicle', 'story', 'study', 'claims',
+  'achievements', 'reward_ledger', 'items', 'fragments', 'chapter1_state', 'chapter2_state',
+]);
 
 /* ---------- 事件与补丁 ---------- */
 
@@ -270,7 +327,20 @@ export function createFamilySync(opts = {}) {
     }
 
     quarantineRejected(out.rejected_events);
-    writeLocalSave(storage, out.save);
+    // F6b 修复：服务端返回的 save 缺关键权威字段时，先做一次「安全重读」，仍缺则明确失败，
+    // 绝不按缺失值清空本地、也绝不报 SYNCED（SUPERVISOR 7550598518）。
+    let save = asObj(out.save);
+    let reread = null;
+    let missingAuthoritative = missingAuthoritativeFields(save);
+    if (missingAuthoritative.length) {
+      try {
+        const refreshed = await post('/v1/racing/save/get', {});
+        if (refreshed.status === 'OK' && refreshed.save && !missingAuthoritativeFields(refreshed.save).length) {
+          save = asObj(refreshed.save); reread = 'OK'; missingAuthoritative = [];
+        } else { reread = refreshed.status || 'INCOMPLETE'; }
+      } catch (e) { reread = 'OFFLINE'; }
+    }
+    const writeRes = writeLocalSave(storage, save);
     // 只清除服务端明确确认（applied / duplicate）的队列事件；
     // 被拒绝或未确认的必须保留，否则断网期间的道具/碎片事件会被误清空
     // REVIEW-F: normalise server confirmations (id string or {event_id} object) to ids.
@@ -280,10 +350,21 @@ export function createFamilySync(opts = {}) {
     const confirmed = new Set([...confirmedIds(out.applied_events), ...confirmedIds(out.duplicate_events)]);
     const unconfirmed = readQueue(storage).filter(e => !confirmed.has(e.event_id));
     writeQueue(storage, unconfirmed);
+    if (missingAuthoritative.length) {
+      // 事件已按 event_id 幂等确认（不重复入账），但存档不完整 → 明确失败，不伪报 SYNCED
+      return setState('SAVE_INCOMPLETE_AUTHORITATIVE', {
+        revision: out.revision, coins: hasSaveField(save, 'coins_balance') ? Number(save.coins_balance || 0) : null,
+        birthday_owned: out.birthday_owned === true, warnings: asArr(out.warnings),
+        rejected_events: asArr(out.rejected_events), missing_authoritative: missingAuthoritative,
+        preserved_fields: writeRes.preserved, save_reread: reread || 'NOT_ATTEMPTED',
+      });
+    }
     return setState(asArr(out.rejected_events).length ? 'REVIEW_REQUIRED' : 'SYNCED', {
-      revision: out.revision, coins: Number(out.save.coins_balance || 0),
+      revision: reread === 'OK' ? Number(save.revision ?? out.revision) : out.revision,
+      coins: Number(save.coins_balance || 0),
       birthday_owned: out.birthday_owned === true,
       warnings: asArr(out.warnings), rejected_events: asArr(out.rejected_events),
+      preserved_fields: writeRes.preserved, save_reread: reread || 'NOT_ATTEMPTED',
     });
   }
 

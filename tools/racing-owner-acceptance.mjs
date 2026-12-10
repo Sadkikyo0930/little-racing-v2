@@ -48,13 +48,19 @@ const FROZEN = [
    role: '真实游戏内 UI 证据（11/11）'},
 ];
 
-/** 生产源码冻结指纹（git blob sha1）——用来自证「本轮未改生产代码」。 */
+/**
+ * 生产源码冻结指纹（git blob sha1）——用来自证「除授权修复外未改生产代码」。
+ * F6b 修复（SUPERVISOR 7550598518 批准）落在两个同步模块：r5-family-sync.mjs（缺字段保留本地 +
+ * 权威字段缺失时安全重读/明确失败）与 family-sync-controller.mjs（join/run 不伪报 RESTORED/SYNCED）。
+ * 父提交 ea21e0d0 的对应指纹为 45b72b592013 / 9574d6068ab2，改动前后的 A/B 见
+ * evidence/RACING-F6B-MISSING-FIELD-FIX.md；其余三个文件仍应与 main 3b57b7ec 逐字节一致。
+ */
 const PROD_FINGERPRINTS = [
   ['docs/index.html', '4394d6ff4572'],
   ['docs/r5/family-preview.mjs', 'b2d0f389db3d'],
   ['docs/r5/sync-transaction-trigger.mjs', 'c213f3344bb9'],
-  ['docs/r5/r5-family-sync.mjs', '45b72b592013'],
-  ['docs/r5/family-sync-controller.mjs', '9574d6068ab2'],
+  ['docs/r5/r5-family-sync.mjs', '39bab01ecc07', 'F6b 授权修复（父 45b72b592013）'],
+  ['docs/r5/family-sync-controller.mjs', '829baee938da', 'F6b 授权修复（父 9574d6068ab2）'],
 ];
 
 /** 既有证据汇总（全部为员工隔离运行记录，非主管独立复跑）。 */
@@ -165,12 +171,13 @@ function check() {
   try { assetCount = fs.readdirSync(assets).length; } catch { /* ignore */ }
   push('游戏资源 docs/assets 就位（离线可跑）', assetCount > 20, 'entries=' + assetCount);
 
-  // 生产代码零改动自检：按 git blob sha1 对比冻结指纹
-  for (const [rel, expect] of PROD_FINGERPRINTS) {
+  // 生产代码自检：按 git blob sha1 对比冻结指纹（含 F6b 授权修复的两处）
+  for (const [rel, expect, note] of PROD_FINGERPRINTS) {
     const p = path.join(ROOT, rel);
     let actual = null;
     try { actual = gitBlobSha(p).slice(0, 12); } catch { /* ignore */ }
-    push('生产文件未改 ' + rel, actual === expect, 'expect=' + expect + ' actual=' + actual);
+    push('生产文件指纹一致 ' + rel, actual === expect,
+      'expect=' + expect + ' actual=' + actual + (note ? ' · ' + note : ''));
   }
 
   for (const e of EVIDENCE) {

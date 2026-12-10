@@ -1,5 +1,5 @@
 import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTx, buildPatch,
-  SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
+  missingAuthoritativeFields, SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
 import {retainRejected, replayRejected, bridgeCloudCoins} from './sync-retry.mjs';
 
 // The production family's ID is not a test fixture. Tests must inject the isolated family.
@@ -99,6 +99,9 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     try {
       const cloud = await getCloud();
       if (cloud.status !== 'OK' || !cloud.save) return state(cloud.status || 'ERROR');
+      // F6b：云端存档缺关键权威字段时拒绝恢复（不写本地、不报 RESTORED），避免「缺字段=空」抹掉旧档。
+      const joinMissing = missingAuthoritativeFields(cloud.save);
+      if (joinMissing.length) return state('SAVE_INCOMPLETE_AUTHORITATIVE', {missing_authoritative: joinMissing, phase: 'join'});
       // Local immutable safety copy precedes any restore. It never goes to cloud.
       storage.setItem('lrv2.garage.backup.cloud-restore.' + Date.now(), JSON.stringify({at:Date.now(),tag:'before-cloud-restore',keys:Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]))}));
       const before = Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]));
@@ -191,6 +194,9 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
         return state('ERROR', {error: 'LOCAL_RESTORE_FAILED'});
       }
       onRestore();
+      // F6b：写回后若仍缺关键权威字段，沿用客户端判定，不把本次结果报成 SYNCED。
+      if (result.status !== 'SYNCED') return state('SAVE_INCOMPLETE_AUTHORITATIVE', {
+        missing_authoritative: result.missing_authoritative || [], revision: result.revision, queued: 0});
       return state('SYNCED', {revision: result.revision, queued: 0});
     }
     return state('PENDING', {queued: journal.pending.length});

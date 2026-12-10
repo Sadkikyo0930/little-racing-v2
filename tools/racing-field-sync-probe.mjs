@@ -239,11 +239,14 @@ async function main() {
     method: 'POST', headers: { 'content-type': 'application/json', 'x-r5-device': 'iso-device-mom' }, body: '{}',
   })).json();
   const cloudKeys = Object.keys(viewF.save || {});
-  const lostStory = !('story' in (viewF.save || {})) && !(readLocalSave(devF).story && Object.keys(readLocalSave(devF).story).length);
   check('F6a', '既有网关回读存档无 剧情/学习/碎片 字段', !cloudKeys.includes('story') && !cloudKeys.includes('study') && !cloudKeys.includes('fragments'),
     `GET save 键=${cloudKeys.join(',')}`);
-  check('F6b', '同步后本地剧情/学习记录被空值覆盖（真实客户端 writeLocalSave 行为）', lostStory,
-    `本地 study=${JSON.stringify(readLocalSave(devF).study)} story=${JSON.stringify(readLocalSave(devF).story)}（同步前 study={math:20} story={ch1:true}）`);
+  const afterF = readLocalSave(devF);
+  const keptAfter = ['story', 'study', 'fragments'].filter(k => Object.keys(afterF[k] || {}).length > 0);
+  check('F6b', '同步后本地剧情/学习记录/碎片保留（「缺字段」不再被当成「空」）', keptAfter.length === 3,
+    `本地 study=${JSON.stringify(afterF.study)} story=${JSON.stringify(afterF.story)} fragments=${JSON.stringify(afterF.fragments)}；同步前 study={math:20} story={ch1:true} fragments={flame:7}。修复前（父提交 ea21e0d0）此三项均被清空，本项为缺陷复现；现已按 SUPERVISOR 7550598518 修复`);
+  check('F6c', '权威字段齐全时仍报 SYNCED，并如实列出被保留的字段', stF.status === 'SYNCED' && (stF.preserved_fields || []).length > 0,
+    `status=${stF.status} preserved=${JSON.stringify(stF.preserved_fields || [])}`);
   await shared.close();
 
   /* F2/F3 真实客户端并发 + CAS 重试（union-mono 测试侧策略） */
