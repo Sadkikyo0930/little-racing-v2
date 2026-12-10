@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>冰雪大冒险 V1.0 · A 区蓝冰峡谷样板（AGO-WB-REAL-002 / ICE-V1）</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b1d2b;color:#eef8ff;
+  font-family:system-ui,-apple-system,"PingFang SC",sans-serif;-webkit-user-select:none;user-select:none;
+  overscroll-behavior:none;touch-action:none}
+canvas#scene{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;background:#081827cc;
+  border:1px solid #35688c;border-radius:12px;padding:8px 11px;font-size:12px;line-height:1.6;
+  max-width:min(74vw,320px);backdrop-filter:blur(4px)}
+#hud b{color:#9fe6ff}#hud .k{color:#ffd9a0}
+#driveTip{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);left:50%;transform:translateX(-50%);
+  background:#081827cc;border:1px solid #35688c;border-radius:14px;padding:7px 13px;font-size:12px;line-height:1.5;
+  max-width:92vw;text-align:center}
+#err{position:fixed;inset:0;display:none;place-items:center;background:#081827;text-align:center;padding:24px;font-size:15px}
+</style>
+<script type="importmap">{"imports":{"three":"../assets/vendor/three.module.js"}}</script>
+</head><body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  冰雪大冒险 V1.0 · A 区蓝冰峡谷样板<br>
+  <b id="fps">-- FPS</b> · <span id="draw">--</span> draw · <span id="tri">--</span> tri<br>
+  车速 <b id="spd">0</b> km/h · 画质 <span class="k">自动分档</span><br>
+  <span style="opacity:.72">隔离研发试玩，未部署公网、不接正式家庭</span>
+</div>
+<div id="driveTip">↑/W 油门 · ↓/S 刹车 · ←→/A D 转向 ｜ 手机：按住屏幕左半=左转、右半=右转（同时给油）</div>
+<div id="err"></div>
+<script type="module">
+import './js/main.mjs';
+</script>
+</body></html>
