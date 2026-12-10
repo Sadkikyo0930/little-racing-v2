@@ -1,0 +1,97 @@
+{
+  "startedAt": "2026-12-10T08:22:41.986Z",
+  "model": "DeepSeek-V4.1-Flash",
+  "base": "http://127.0.0.1:53737",
+  "checks": [
+    {
+      "name": "S1 冻结版世界构建完成（ready=true），赛道长度与冻结清单一致（248.46 m）",
+      "pass": true,
+      "detail": {
+        "info": {
+          "tag": "WB-REAL-002-ICE-V1",
+          "three": "180",
+          "tier": "low",
+          "dpr": 1,
+          "trackLength": 248.5,
+          "widthFull": [
+            10,
+            14
+          ],
+          "seed": 20261210,
+          "marks": {
+            "entrance": 12,
+            "slit": 96,
+            "arch": 132,
+            "pool": 176,
+            "exit": 232
+          },
+          "sunElevationDeg": 34,
+          "sunAzimuthDeg": -48,
+          "features": {
+            "sRGB": true,
+            "aces": true,
+            "pmrem": true,
+            "shadows": false,
+            "transmission": false,
+            "glow": false
+          },
+          "model": "tiger-kart-final.glb"
+        },
+        "trackLen": 248.5
+      }
+    },
+    {
+      "name": "S2 画布分辨率随视口（非 300x150 默认 backing store）",
+      "pass": true,
+      "detail": {
+        "cssW": 390,
+        "cssH": 844,
+        "bw": 390,
+        "bh": 844
+      }
+    },
+    {
+      "name": "S3 冻结版截图已生成且非空白（可直接打开查看）",
+      "pass": true,
+      "detail": {
+        "bytes": 257441
+      }
+    },
+    {
+      "name": "S4 真实键盘 W 事件经页面自身 rAF 循环产生前进（非脚本直接改坐标）",
+      "pass": true,
+      "detail": {
+        "before": {
+          "s": 8,
+          "v": 0
+        },
+        "after": {
+          "s": 13.17,
+          "v": 7.089574037562465
+        },
+        "advancedM": 5.17,
+        "note": "软渲染下页面 rAF 约 3-6 FPS，4 s 实机时间推进少量米属预期（真机会快得多）"
+      }
+    },
+    {
+      "name": "S5 全程无页面错误，且非本机请求全部 abort（零外发）",
+      "pass": true,
+      "detail": {
+        "errors": [],
+        "blocked": 0,
+        "hosts": []
+      }
+    }
+  ],
+  "pageErrors": [],
+  "productionRequestsBlocked": 0,
+  "summary": {
+    "total": 5,
+    "pass": 5
+  },
+  "limits": [
+    "本机 SwiftShader 软渲染，帧率不代表手机",
+    "真机未测",
+    "冻结 A 区 248.46 m，不扩建 B/C/D"
+  ]
+}

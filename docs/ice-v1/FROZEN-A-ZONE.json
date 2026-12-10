@@ -1,0 +1,27 @@
+{
+  "project": "冰雪大冒险 · ICE-V1",
+  "frozenZone": "A",
+  "version": "v0.2.0",
+  "candidateSha": "dfecbd43ddc1c9cacfe5e2e85b652ccad61b1f27",
+  "frozenAt": "2026-12-10T08:25:00Z",
+  "frozenBy": "AGO-WB-REAL-002 / SUPERVISOR-CLOSEOUT-20261210 (7578962602)",
+  "trackLengthM": 248.46,
+  "roadWidthM": [10.07, 14.0],
+  "expansionApproved": false,
+  "expansionNote": "B/C/D 区扩建、冰湖平面反射、SSAO 需老板视觉验收通过后再做；本轮只冻结 A 区。",
+  "driveModel": {
+    "manualInput": true,
+    "autopilotInEvidence": false,
+    "crabAngleDeg": 0.0,
+    "maxSpeedKmh": 51.7,
+    "collisionRecovery": "首撞保留 0.28–0.62 速度，贴墙摩擦 0.35/s，回正 8° 内雪堤横推回车道，低速解卡保险未触发"
+  },
+  "knownLimits": [
+    "本机软渲染（SwiftShader）帧率不代表手机 GPU",
+    "真机 Safari/Android 未测（无权安装 WebKit，未扩权）",
+    "冰湖平面反射、SSAO 未实现",
+    "冰壁为中微尺度生长纹 + 层理，非写实冰川",
+    "证据视频为离线逐帧渲染（captureStream 实时仅 3–6 FPS）"
+  ],
+  "entry": "tools/ice-v1-owner-entry.mjs --serve --lan"
+}
