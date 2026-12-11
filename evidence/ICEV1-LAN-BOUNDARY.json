@@ -1,11 +1,11 @@
 {
   "probe": "ice-v1-lan-boundary",
-  "generatedAt": "2026-12-10T10:07:19.360Z",
-  "base": "http://127.0.0.1:59155",
+  "generatedAt": "2026-12-11T07:16:00.846Z",
+  "base": "http://127.0.0.1:57416",
   "boundary": "explicit mounts + path.relative + dotfile/deny-name + ext whitelist",
   "served": 28,
   "denied": 13,
-  "bytes": 20849758,
+  "bytes": 21005595,
   "total": 34,
   "passed": 34,
   "failed": 0,
@@ -53,7 +53,7 @@
       "detail": {
         "status": 200,
         "type": "text/html",
-        "bytes": 2093
+        "bytes": 2128
       }
     },
     {
@@ -62,7 +62,7 @@
       "detail": {
         "status": 200,
         "type": "text/html",
-        "bytes": 2093
+        "bytes": 2128
       }
     },
     {
@@ -71,7 +71,7 @@
       "detail": {
         "status": 200,
         "type": "text/javascript",
-        "bytes": 29664
+        "bytes": 30209
       }
     },
     {
@@ -80,7 +80,7 @@
       "detail": {
         "status": 200,
         "type": "application/json",
-        "bytes": 1170
+        "bytes": 1197
       }
     },
     {
@@ -89,7 +89,7 @@
       "detail": {
         "status": 200,
         "type": "text/javascript",
-        "bytes": 603113
+        "bytes": 621364
       }
     },
     {
@@ -98,7 +98,7 @@
       "detail": {
         "status": 200,
         "type": "text/javascript",
-        "bytes": 1403455
+        "bytes": 1462228
       }
     },
     {
@@ -116,7 +116,7 @@
       "detail": {
         "status": 200,
         "type": "text/javascript",
-        "bytes": 236999
+        "bytes": 237003
       }
     },
     {

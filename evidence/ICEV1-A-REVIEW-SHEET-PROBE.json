@@ -1,0 +1,213 @@
+{
+ "checks": [
+  {
+   "name": "A0 干净检出里，入口白名单媒体缺失（只有 1 个 png 在，其余 10 个不在库）",
+   "pass": true,
+   "detail": {
+    "presentInClean": [
+     "ICEV1-freeze-smoke.png"
+    ],
+    "committedMediaElsewhere": 28,
+    "note": "仓库里有旧轮次的 DEBUG/REVIEW* 媒体，但入口白名单点名的这 9 个从未入库"
+   }
+  },
+  {
+   "name": "A1 父版在干净检出上拒启（SELFCHECK FAIL / exit!=0）",
+   "pass": true,
+   "detail": {
+    "exit": 1,
+    "tail": "  MISSING evidence/icev1v2-crash-shots/ICEV1v2-crash-recovered.jpg"
+   }
+  },
+  {
+   "name": "A2 候选版在干净检出上可启动（媒体缺失只提示，不拒启）",
+   "pass": true,
+   "detail": {
+    "base": "http://127.0.0.1:57382",
+    "media": "MEDIA 1/11 可访问（>0 字节）· root=C:\\Users\\Administrator\\AppData\\Local\\Temp\\ice-clean-wKjJqn\\evidence · sheet=no",
+    "warn": "WARN（非阻塞 10 条）"
+   }
+  },
+  {
+   "name": "A3 干净检出下页面仍 200 且是被冻结的那一版（不是占位页）",
+   "pass": true,
+   "detail": {
+    "status": 200,
+    "bytes": 2128,
+    "mainRef": true,
+    "importmap": true
+   }
+  },
+  {
+   "name": "A4 缺媒体时如实 404（不伪造、不 500），/review 也明确缺卷",
+   "pass": true,
+   "detail": {
+    "media": 404,
+    "review": 404
+   }
+  },
+  {
+   "name": "B0 --media-dir 挂载成功（仓库外媒体目录被挂进来，可用数 = 清单数且 > 0）",
+   "pass": true,
+   "detail": {
+    "media": "MEDIA 11/11",
+    "base": "http://127.0.0.1:57384"
+   }
+  },
+  {
+   "name": "B1 /review → 验收卷 200 text/html",
+   "pass": true,
+   "detail": {
+    "review": 302,
+    "location": "/media/ICEV1-A-REVIEW-SHEET.html",
+    "sheet": 200
+   }
+  },
+  {
+   "name": "B2 媒体可取（两段 mp4 200、Range 206、静帧 200）",
+   "pass": true,
+   "detail": {
+    "mp4": 1774674,
+    "range": 206,
+    "crash": 865338,
+    "shot": 54594,
+    "poster": 41508
+   }
+  },
+  {
+   "name": "B3 服务边界未退化（越界/点文件/配置/白名单外 拒绝 + POST 405）",
+   "pass": true,
+   "detail": {
+    "deny": [
+     {
+      "p": "/docs/ice-v1/%2e%2e%2f%2e%2e%2f.git/config",
+      "status": 403,
+      "want": 403
+     },
+     {
+      "p": "/docs/ice-v1/../package.json",
+      "status": 403,
+      "want": 403
+     },
+     {
+      "p": "/.git/config",
+      "status": 404,
+      "want": 404
+     },
+     {
+      "p": "/package.json",
+      "status": 404,
+      "want": 404
+     },
+     {
+      "p": "/tools/ice-v1-review-sheet.mjs",
+      "status": 404,
+      "want": 404
+     },
+     {
+      "p": "/media/ICEV1v2-not-here.mp4",
+      "status": 404,
+      "want": 404
+     },
+     {
+      "p": "/media/../../.git/config",
+      "status": 404,
+      "want": 404
+     }
+    ],
+    "post": 405
+   }
+  },
+  {
+   "name": "B4 真实 Chromium 390×844 打开验收卷（7 图有像素 / 2 视频可读 / 6 项勾选生成回执 / 零外网零 4xx 零异常）",
+   "pass": true,
+   "detail": {
+    "imgs": [
+     [
+      390,
+      844
+     ],
+     [
+      390,
+      844
+     ],
+     [
+      390,
+      844
+     ],
+     [
+      390,
+      844
+     ],
+     [
+      390,
+      844
+     ],
+     [
+      390,
+      844
+     ],
+     [
+      390,
+      844
+     ]
+    ],
+    "vids": [
+     {
+      "src": "ICEV1v2-manual-drive.mp4",
+      "rs": 0,
+      "dur": null
+     },
+     {
+      "src": "ICEV1v2-crash-recovery.mp4",
+      "rs": 0,
+      "dur": null
+     }
+    ],
+    "videoDecodeNote": "Chromium 开源构建无 H.264 解码 -> readyState 恒 0；码流改用 ffprobe 校验",
+    "vProbe": [
+     {
+      "f": "ICEV1v2-manual-drive.mp4",
+      "info": {
+       "codec": "h264",
+       "w": 390,
+       "h": 844,
+       "frames": 300,
+       "dur": 10
+      },
+      "status": 206
+     },
+     {
+      "f": "ICEV1v2-crash-recovery.mp4",
+      "info": {
+       "codec": "h264",
+       "w": 390,
+       "h": 844,
+       "frames": 150,
+       "dur": 5
+      },
+      "status": 206
+     }
+    ],
+    "boxes": 6,
+    "receipt": "冰雪大冒险 A 区视觉验收回执（v0.2.0 / 候选 dfecbd43dd）\n勾选通过 6/6 项\n[可接受] 近景冰体（裂隙/透射）可接受，不像塑料\n[可接受] 雪山/雪原与远景有体积感，不是平贴\n[可接受] 冰晶拱门作为地标成立，净空不憋屈\n[可接受] 弯道与雪堤衔接自然，不突然“折”\n[可接受] 车与场景比例、",
+    "errors": [],
+    "badStatuses": [],
+    "mediaServed": [
+     200,
+     200,
+     206,
+     206,
+     206,
+     206
+    ],
+    "externalAttempts": [],
+    "served": 8,
+    "screenshot": "E:\\塔防\\work\\race-ice-20261211\\evidence\\ICEV1-A-REVIEW-SHEET.png"
+   }
+  }
+ ],
+ "pass": 10,
+ "fail": 0,
+ "at": "2026-12-11T07:15:48.016Z"
+}
