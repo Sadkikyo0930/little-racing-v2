@@ -230,21 +230,55 @@ const TX_KIND = Object.freeze({
   import: 'grant', story: 'story_reward', reward: 'story_reward',
 });
 
+/**
+ * 本地 tx 的三种结局（REVIEW-RG）：
+ *  - 'event'             ：生成可上送事件；
+ *  - 'birthday_excluded' ：生日车相关，**按设计永不上送**（不是脏数据，不得阻塞队列）；
+ *  - 'invalid'           ：id 非法 / 金额非整数，才需要进 quarantined 等家长检查。
+ * 二者混为一谈会让「合法排除」冻结整机同步（RF-F2 的真实症状）。
+ */
+export const TX_SKIP_REASONS = Object.freeze({
+  BIRTHDAY_EXCLUDED: 'BIRTHDAY_EXCLUDED',
+  INVALID_TX_ID: 'INVALID_TX_ID',
+  INVALID_AMOUNT: 'INVALID_AMOUNT',
+});
+
+/** 单个 tx 的分类结果：{outcome:'event'|'birthday_excluded'|'invalid', reason, event} */
+export function classifyTx(t0) {
+  const t = asObj(t0);
+  const id = String(t.id || '');
+  const delta = Number(t.amount || 0);
+  if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(id))
+    return {outcome: 'invalid', reason: TX_SKIP_REASONS.INVALID_TX_ID, event: null};
+  if (!Number.isInteger(delta))
+    return {outcome: 'invalid', reason: TX_SKIP_REASONS.INVALID_AMOUNT, event: null};
+  const payload = { txId: id, reason: String(t.reason || '') };
+  if (t.vehicle_id) payload.vehicle_id = String(t.vehicle_id);
+  const txt = JSON.stringify(payload);
+  // 生日车相关事件一律不上送：这是有意排除，不是无效数据。
+  if (BIRTHDAY_IDS.some(b => txt.includes(b)))
+    return {outcome: 'birthday_excluded', reason: TX_SKIP_REASONS.BIRTHDAY_EXCLUDED, event: null};
+  return {outcome: 'event', reason: null,
+    event: { event_id: id, kind: TX_KIND[String(t.kind || '')] || 'grant', coin_delta: delta, payload }};
+}
+
+/**
+ * 与 eventsFromTx 同语义的「带原因」版本：合法排除与真无效分开上报，
+ * 供同步控制器决定「跳过」还是「阻塞待检查」。events 与 eventsFromTx 逐字段一致。
+ */
+export function eventsFromTxDetailed(tx) {
+  const events = [], skipped = [];
+  for (const t0 of asArr(tx)) {
+    const c = classifyTx(t0);
+    if (c.outcome === 'event') events.push(c.event);
+    else skipped.push({txId: String(asObj(t0).id || ''), reason: c.reason, outcome: c.outcome});
+  }
+  return {events, skipped};
+}
+
 /** 从本地 tx 生成唯一事件；event_id = tx.id（跨设备稳定天然幂等键） */
 export function eventsFromTx(tx) {
-  const out = [];
-  for (const t0 of asArr(tx)) {
-    const t = asObj(t0);
-    const id = String(t.id || '');
-    const delta = Number(t.amount || 0);
-    if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(id) || !Number.isInteger(delta)) continue;
-    const payload = { txId: id, reason: String(t.reason || '') };
-    if (t.vehicle_id) payload.vehicle_id = String(t.vehicle_id);
-    const txt = JSON.stringify(payload);
-    if (BIRTHDAY_IDS.some(b => txt.includes(b))) continue; // 生日车相关事件一律不上送
-    out.push({ event_id: id, kind: TX_KIND[String(t.kind || '')] || 'grant', coin_delta: delta, payload });
-  }
-  return out;
+  return eventsFromTxDetailed(tx).events;
 }
 
 /** 构造单调合并补丁；生日车 ID 在客户端就先剔除 */

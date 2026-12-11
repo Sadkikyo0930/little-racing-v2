@@ -1,5 +1,5 @@
-import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTx, buildPatch,
-  missingAuthoritativeFields, inspectSave, SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
+import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTxDetailed, buildPatch,
+  missingAuthoritativeFields, inspectSave, classifyTx, TX_SKIP_REASONS, SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
 import {retainRejected, replayRejected, bridgeCloudCoins} from './sync-retry.mjs';
 
 // The production family's ID is not a test fixture. Tests must inject the isolated family.
@@ -8,6 +8,29 @@ export const TEST_FAMILY = 'r5-selftest-family';
 export const JOURNAL = 'lrv2.sync.journal.v1';
 const parse = (s, fallback) => { try { return JSON.parse(s) ?? fallback; } catch { return fallback; } };
 const copy = x => JSON.parse(JSON.stringify(x));
+/**
+ * REVIEW-RG（RF-F2）：旧版把「生日车事件按设计不上送」当成 LOCAL_EVENT_INVALID 入 quarantined
+ * 并置 blocked=REVIEW_REQUIRED，于是一台设备只要出现过一条合法排除记录，整机同步永久卡住。
+ * 这里把历史 journal 里的这类记录一次性归位到 excluded（保留原始 tx 供审计），
+ * 只有「真正的脏 tx」才继续留在 quarantined 等家长检查。
+ */
+function normalizeExcluded(journal) {
+  if (!journal || !Array.isArray(journal.quarantined) || !journal.quarantined.length) return false;
+  const keep = [], moved = [];
+  for (const q of journal.quarantined) {
+    if (q && q.reason === 'LOCAL_EVENT_INVALID' && classifyTx(q.event).outcome === 'birthday_excluded') {
+      moved.push({event: q.event, reason: TX_SKIP_REASONS.BIRTHDAY_EXCLUDED, at: q.at || Date.now()});
+      continue;
+    }
+    keep.push(q);
+  }
+  if (!moved.length) return false;
+  journal.quarantined = keep;
+  journal.excluded = [...(journal.excluded || []), ...moved];
+  if (!keep.length && journal.blocked === 'REVIEW_REQUIRED') delete journal.blocked;
+  return true;
+}
+
 const memory = initial => {
   const m = new Map(Object.entries(initial));
   return {getItem: k => m.get(k) ?? null, setItem: (k,v) => m.set(k,String(v)), removeItem: k => m.delete(k)};
@@ -30,6 +53,8 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   onEvent = () => {}, verifyApproval}) {
   let journal = parse(storage.getItem(JOURNAL), {joined: false, seen: [], pending: [], current: 'red', currentDirty: false});
   journal.quarantined ||= [];
+  journal.excluded ||= [];
+  if (normalizeExcluded(journal)) storage.setItem(JOURNAL, JSON.stringify(journal));
   let flight, rerun = false, lastStatus;
   const persist = () => storage.setItem(JOURNAL, JSON.stringify(journal));
   // REWORK-03: never join/sync a production family from this isolated candidate.
@@ -82,9 +107,19 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     for (const tx of local.tx) {
       if (seen.has(tx.id)) continue;
       seen.add(tx.id);
-      const events = eventsFromTx([{...tx, id: tx.syncEventId || tx.id}]);
-      if (!events.length) { journal.quarantined.push({event: copy(tx), reason:'LOCAL_EVENT_INVALID', at:Date.now()}); journal.blocked = 'REVIEW_REQUIRED'; }
-      for (const event of events) if (!journal.pending.some(e => e.event_id === event.event_id)) journal.pending.push(event);
+      // REVIEW-RG（RF-F2）：合法排除（生日车相关，按设计永不上送）与真无效必须分开处置。
+      const detail = eventsFromTxDetailed([{...tx, id: tx.syncEventId || tx.id}]);
+      if (!detail.events.length) {
+        const skip = detail.skipped[0] || {outcome: 'invalid', reason: TX_SKIP_REASONS.INVALID_TX_ID};
+        if (skip.outcome === 'birthday_excluded') {
+          journal.excluded.push({event: copy(tx), reason: skip.reason, at: Date.now()});
+        } else {
+          journal.quarantined.push({event: copy(tx), reason: skip.reason || 'LOCAL_EVENT_INVALID', at: Date.now()});
+          journal.blocked = 'REVIEW_REQUIRED';
+        }
+        continue;
+      }
+      for (const event of detail.events) if (!journal.pending.some(e => e.event_id === event.event_id)) journal.pending.push(event);
     }
     journal.seen = [...seen];
     const current = local.current.vehicle || 'red';
@@ -230,6 +265,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   }
   return {join, sync, capture, getState: () => lastStatus, joined: () => journal.joined,
     blocked: () => journal.blocked || null, pending: () => copy(journal.pending), quarantined: () => copy(journal.quarantined),
+    excluded: () => copy(journal.excluded || []),
     replayQuarantined(eventIds, approval) {
       // REWORK-04: real parent-session token required; a bare button string is
       // rejected by replayRejected once a verifier is supplied.

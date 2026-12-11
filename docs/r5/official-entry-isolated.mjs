@@ -38,6 +38,28 @@ export function bootOfficialEntryIsolated(opts = {}) {
     family: TEST_FAMILY, base: base};
 }
 
+/**
+ * REVIEW-RG（RF-F3）— 权威存档落地后的「游戏内刷新通知」。
+ *
+ * 症状：同步把权威余额写回 localStorage 后，运行中的金币 HUD 仍是同步前的旧值，
+ *       刷新页面才正确（5030 → 权威 3620）。
+ * 根因：真实游戏 bundle 本来就实现了 `r5-family-restored` 监听
+ *       （`mo=null; So('cloud-sync'); …` → 丢弃内存 memo、按存储重读并重绘 HUD/车库），
+ *       预览入口 family-preview.mjs 也一直在 dispatch 这个事件；
+ *       但**正式入口 bootOfficialStartup 创建控制器时没有传 onRestore**，
+ *       于是这条既有刷新技术链路在正式入口上完全没被触发。
+ * 处置：只把「已存在的事件」补上，不新增游戏内 hook、不改 bundle、不改存档语义。
+ */
+export function notifyFamilyRestored(source = 'official-entry') {
+  const detail = {at: Date.now(), source};
+  try { globalThis.__R5_LAST_RESTORE__ = detail; } catch { /* ignore */ }
+  try {
+    if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.Event === 'function')
+      globalThis.dispatchEvent(new Event('r5-family-restored'));
+  } catch { /* 无 DOM 环境（Node 测试）只记录时间戳 */ }
+  return detail;
+}
+
 /** 供正式入口在存档恢复/同步时调用（真实 controller 方法，非预览桩）。 */
 export async function syncOfficialEntryIsolated(entry, retryBlocked = false) {
   if (!entry || !entry.ok || !entry.controller) return {ok: false, reason: 'ENTRY_NOT_READY'};
@@ -64,7 +86,10 @@ export async function bootOfficialStartup(opts = {}) {
     globalThis.__R5_OFFICIAL_STARTUP__ = {ok: false, reason: 'ISOLATED_DEPS_REQUIRED'};
     return false;
   }
-  const entry = bootOfficialEntryIsolated({baseUrl, fetchImpl, storage, deviceToken, family: TEST_FAMILY});
+  const entry = bootOfficialEntryIsolated({baseUrl, fetchImpl, storage, deviceToken, family: TEST_FAMILY,
+    // REVIEW-RG（RF-F3）：把权威存档落地通知接回真实游戏既有监听；
+    // 调用方显式传入 onRestore 时以其为准（不重复覆盖）。
+    onRestore: opts.onRestore || (() => notifyFamilyRestored('official-startup'))});
   globalThis.__R5_OFFICIAL_STARTUP__ = entry;
   if (!entry.ok) return false;
   // 启动生命周期：先恢复（旧档需家长确认，未确认则 join 返回 LOCAL_SAVE_REVIEW_REQUIRED，不启动游戏），
