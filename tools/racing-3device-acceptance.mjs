@@ -25,6 +25,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { resolveWithinStatus, WEB_EXTS } from './lan-static-server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CAND_R5 = path.resolve(HERE, '..', 'docs', 'r5');
@@ -271,11 +272,49 @@ function buildAcceptanceHtml(allowedOrigins, sitePort) {
   return src.slice(0, i) + injectedConfig(allowedOrigins, sitePort) + src.slice(i);
 }
 
-function serveStatic(res, filePath) {
+/** 静态请求留痕（供边界证据逐条核对，不参与页面逻辑）。 */
+const STATIC_LOG = [];
+export function staticRequestLog() { return STATIC_LOG.slice(0, 500); }
+
+/**
+ * 真实路径边界 + 显式扩展名白名单的静态响应（SUPERVISOR 7582756843「赛车同口径」）。
+ * 修复的旧缺陷：`f.startsWith(REAL_DOCS)` 是**字符串前缀**判断，兄弟目录
+ * `docs_secret/`、`docs_backup/` 同样以 `docs` 开头 -> 越界可读；且无扩展名白名单，
+ * `.md`/`.sql`/`.map` 等非运行时文件也可下载。
+ */
+function serveStatic(req, res, rootDir, relPath, mount) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    STATIC_LOG.push({mount, path: relPath, status: 405, reason: 'METHOD_NOT_ALLOWED', method: req.method});
+    res.writeHead(405, {'content-type': 'text/plain; charset=utf-8', 'allow': 'GET, HEAD'});
+    return res.end('METHOD_NOT_ALLOWED');
+  }
+  const r = resolveWithinStatus(rootDir, relPath);
+  if (r.reason === 'PATH_OUTSIDE_ROOT') {
+    STATIC_LOG.push({mount, path: relPath, status: 403, reason: 'PATH_OUTSIDE_ROOT'});
+    res.writeHead(403, {'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff'});
+    return res.end('PATH_OUTSIDE_ROOT');
+  }
+  if (r.reason === 'NOT_FOUND') {
+    STATIC_LOG.push({mount, path: relPath, status: 404, reason: 'NOT_FOUND'});
+    res.writeHead(404, {'content-type': 'text/plain', 'cache-control': 'no-store'});
+    return res.end('NOT_FOUND');
+  }
+  const ext = path.extname(r.abs).toLowerCase();
+  if (!WEB_EXTS.includes(ext)) {
+    STATIC_LOG.push({mount, path: relPath, status: 403, reason: 'EXT_NOT_ALLOWED', ext});
+    res.writeHead(403, {'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store'});
+    return res.end('EXT_NOT_ALLOWED');
+  }
   let body;
-  try { body = fs.readFileSync(filePath); } catch { res.writeHead(404, {'content-type': 'text/plain'}); return res.end('NOT_FOUND'); }
-  res.writeHead(200, {'content-type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-    'cache-control': 'no-store'});
+  try { body = fs.readFileSync(r.abs); } catch {
+    STATIC_LOG.push({mount, path: relPath, status: 404, reason: 'READ_FAIL'});
+    res.writeHead(404, {'content-type': 'text/plain'});
+    return res.end('NOT_FOUND');
+  }
+  STATIC_LOG.push({mount, path: relPath, status: 200, bytes: body.length});
+  res.writeHead(200, {'content-type': MIME[ext] || 'application/octet-stream',
+    'cache-control': 'no-store', 'x-content-type-options': 'nosniff'});
   res.end(body);
 }
 
@@ -382,21 +421,14 @@ export async function startSite() {
       res.writeHead(200, {'content-type': MIME['.html'], 'cache-control': 'no-store'});
       return res.end(buildOnce());
     }
-    if (p.startsWith('/r5/')) {
-      const rel = p.slice(1);
-      const f = path.join(CAND_R5, rel.slice(3));
-      if (!f.startsWith(CAND_R5)) { res.writeHead(403); return res.end(); }
-      return serveStatic(res, f);
-    }
+    if (p.startsWith('/r5/')) return serveStatic(req, res, CAND_R5, p.slice('/r5/'.length), 'r5');
     const rel = p === '/' ? 'index.html' : p.slice(1);
-    const f = path.join(REAL_DOCS, rel);
-    if (!f.startsWith(REAL_DOCS)) { res.writeHead(403); return res.end(); }
     // 隔离副本下真实 index.html 也走注入版，避免误开未配置页面。
     if (rel === 'index.html') {
       res.writeHead(200, {'content-type': MIME['.html'], 'cache-control': 'no-store'});
       return res.end(buildOnce());
     }
-    return serveStatic(res, f);
+    return serveStatic(req, res, REAL_DOCS, rel, 'docs');
   });
   const port = await new Promise(r => server.listen(PORT, HOST, () => r(server.address().port)));
   return {server, port, host: HOST, setGatewayPort: p => { gwPort = p; }};

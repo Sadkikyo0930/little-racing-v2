@@ -80,9 +80,12 @@ const ck = await runCheck();
 const passLine = (ck.out.match(/(\d+) PASS \/ (\d+) FAIL \/ (\d+) WARN/) || [])[0] || null;
 check('E1', '--check 退出码 0（环境/资源/生产代码零改动全部通过）', ck.code === 0, { exit: ck.code, summary: passLine });
 check('E2', '--check 报告 0 FAIL', / 0 FAIL/.test(ck.out), passLine);
-check('E3', '生产代码 5 个文件指纹逐字节一致（自检内置 git blob 比对）',
-  (ck.out.match(/PASS 生产文件未改/g) || []).length === 5,
-  { matched: (ck.out.match(/PASS 生产文件未改/g) || []).length });
+/* 旧断言匹配的是已改名的旧标签（生产文件未改），永远命中 0 → 等于没断言。
+   2026-12-11 改匹配当前标签，并按自检表当前条目数（6）断言全部通过。 */
+const fpPass = (ck.out.match(/^PASS 生产文件指纹一致 /gm) || []).length;
+const fpFail = (ck.out.match(/^FAIL 生产文件指纹一致 /gm) || []).length;
+check('E3', '生产代码 6 个文件指纹一致（自检内置 git 提交 blob 比对 + 工作树干净）',
+  fpPass === 6 && fpFail === 0, {matched: fpPass, failed: fpFail});
 
 const port = Number(arg('port', 0)) || 18100 + Math.floor(Math.random() * 400);
 const srv = await startServe(port);

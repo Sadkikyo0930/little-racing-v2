@@ -1,0 +1,304 @@
+{
+  "issue": "AGO-WB-REAL-002",
+  "supervisor": "7582756843（RF-LAN 裁定，赛车同口径）",
+  "generated_at": "2026-12-11T03:07:04.931Z",
+  "fixtures": {
+    "sibling_dir": "docs_secret/",
+    "junction": "docs/escape_link -> docs_secret/",
+    "marker": "RACING-LAN-SECRET-9f31"
+  },
+  "before": {
+    "passed": 8,
+    "total": 14,
+    "rows": [
+      {
+        "id": "A1",
+        "status": 200,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "A2",
+        "status": 200,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "A3",
+        "status": 200,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "B1",
+        "status": 200,
+        "leaked": true,
+        "pass": false
+      },
+      {
+        "id": "B2",
+        "status": 200,
+        "leaked": true,
+        "pass": false
+      },
+      {
+        "id": "B3",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "B4",
+        "status": 200,
+        "leaked": true,
+        "pass": false
+      },
+      {
+        "id": "B5",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "C1",
+        "status": 404,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "C2",
+        "status": 404,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "C3",
+        "status": 200,
+        "leaked": false,
+        "pass": false
+      },
+      {
+        "id": "C4",
+        "status": 200,
+        "leaked": false,
+        "pass": false
+      },
+      {
+        "id": "C5",
+        "status": 200,
+        "leaked": false,
+        "pass": false
+      },
+      {
+        "id": "D1",
+        "status": 404,
+        "leaked": false,
+        "pass": true
+      }
+    ]
+  },
+  "after": {
+    "passed": 14,
+    "total": 14,
+    "rows": [
+      {
+        "id": "A1",
+        "status": 200,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "A2",
+        "status": 200,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "A3",
+        "status": 200,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "B1",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "B2",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "B3",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "B4",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "B5",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "C1",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "C2",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "C3",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "C4",
+        "status": 405,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "C5",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      },
+      {
+        "id": "D1",
+        "status": 403,
+        "leaked": false,
+        "pass": true
+      }
+    ]
+  },
+  "deltas": [
+    {
+      "id": "A1",
+      "before": 200,
+      "after": 200,
+      "beforePass": true,
+      "afterPass": true
+    },
+    {
+      "id": "A2",
+      "before": 200,
+      "after": 200,
+      "beforePass": true,
+      "afterPass": true
+    },
+    {
+      "id": "A3",
+      "before": 200,
+      "after": 200,
+      "beforePass": true,
+      "afterPass": true
+    },
+    {
+      "id": "B1",
+      "before": 200,
+      "after": 403,
+      "beforePass": false,
+      "afterPass": true
+    },
+    {
+      "id": "B2",
+      "before": 200,
+      "after": 403,
+      "beforePass": false,
+      "afterPass": true
+    },
+    {
+      "id": "B3",
+      "before": 403,
+      "after": 403,
+      "beforePass": true,
+      "afterPass": true
+    },
+    {
+      "id": "B4",
+      "before": 200,
+      "after": 403,
+      "beforePass": false,
+      "afterPass": true
+    },
+    {
+      "id": "B5",
+      "before": 403,
+      "after": 403,
+      "beforePass": true,
+      "afterPass": true
+    },
+    {
+      "id": "C1",
+      "before": 404,
+      "after": 403,
+      "beforePass": true,
+      "afterPass": true
+    },
+    {
+      "id": "C2",
+      "before": 404,
+      "after": 403,
+      "beforePass": true,
+      "afterPass": true
+    },
+    {
+      "id": "C3",
+      "before": 200,
+      "after": 403,
+      "beforePass": false,
+      "afterPass": true
+    },
+    {
+      "id": "C4",
+      "before": 200,
+      "after": 405,
+      "beforePass": false,
+      "afterPass": true
+    },
+    {
+      "id": "C5",
+      "before": 200,
+      "after": 403,
+      "beforePass": false,
+      "afterPass": true
+    },
+    {
+      "id": "D1",
+      "before": 404,
+      "after": 403,
+      "beforePass": true,
+      "afterPass": true
+    }
+  ],
+  "summary": {
+    "before_pass": 8,
+    "after_pass": 14,
+    "total": 14,
+    "fixed": [
+      "B1",
+      "B2",
+      "B4",
+      "C3",
+      "C4",
+      "C5"
+    ],
+    "regressed": []
+  }
+}

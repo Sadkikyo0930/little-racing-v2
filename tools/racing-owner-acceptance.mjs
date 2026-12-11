@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -56,11 +57,12 @@ const FROZEN = [
  * evidence/RACING-F6B-MISSING-FIELD-FIX.md；其余三个文件仍应与 main 3b57b7ec 逐字节一致。
  */
 const PROD_FINGERPRINTS = [
-  ['docs/index.html', '4394d6ff4572'],
+  ['docs/index.html', '4394d6ff4572', '隔离正式入口接线（`__R5_ISOLATION_ACTIVE__` → bootOfficialStartup），REVIEW-RC-B'],
   ['docs/r5/family-preview.mjs', 'b2d0f389db3d'],
   ['docs/r5/sync-transaction-trigger.mjs', 'c213f3344bb9'],
-  ['docs/r5/r5-family-sync.mjs', 'db498e756be6', 'F6b 缺字段保留 + CLOSEOUT 类型校验 + RF 去 COIN_MAX（改安全整数）/ revision 不倒退（父 39bab01ecc07）'],
-  ['docs/r5/family-sync-controller.mjs', '85609b5d2265', 'F6b join 校验 + CLOSEOUT 部分响应不出队/不落地（父 829baee938da）'],
+  ['docs/r5/r5-family-sync.mjs', '99aa6702567a', 'F6b 缺字段保留 + CLOSEOUT 类型校验/去 COIN_MAX/revision 不倒退 + REVIEW-RF 冲突重读 + REVIEW-RG 生日车 classifyTx'],
+  ['docs/r5/family-sync-controller.mjs', '080894c2ff50', 'F6b join 校验 + CLOSEOUT 部分响应不出队/不落地 + REVIEW-RF/RG 刷新与重绘通知'],
+  ['docs/r5/official-entry-isolated.mjs', 'f033ee66f38b', '隔离正式入口（REVIEW-RC-B 新增；REVIEW-RG 补 notifyFamilyRestored，bundle 未改）'],
 ];
 
 /** 既有证据汇总（全部为员工隔离运行记录，非主管独立复跑）。 */
@@ -93,6 +95,27 @@ function gitBlobSha(file) {
   h.update('blob ' + buf.length + '\u0000');
   h.update(buf);
   return h.digest('hex');
+}
+
+/**
+ * 生产文件指纹判据（2026-12-11 修正）：旧实现直接对**工作树原始字节**算 blob sha，
+ * 因此在 `core.autocrlf=true` 的克隆里，凡是「仓库内以 LF 存储」的文件（docs/index.html、
+ * docs/r5/r5-family-sync.mjs）检出为 CRLF 后哈希必然变化 → 自检出现环境相关的假失败
+ * （同一提交在不同 git 配置下结论不同，等于没有自证力）。
+ * 现改为两条硬判据：
+ *   1) 该路径在 HEAD 提交里的 blob sha（与行尾无关，跨机器稳定）；
+ *   2) `git status --porcelain -- <path>` 为空（证明工作树内容就是被检提交内容，没人本地改过）。
+ */
+function committedBlobSha(rel) {
+  const r = spawnSync('git', ['rev-parse', 'HEAD:' + rel], {cwd: ROOT, encoding: 'utf8'});
+  if (r.status !== 0) throw new Error('git rev-parse 失败: ' + (r.stderr || '').trim());
+  return r.stdout.trim();
+}
+
+function worktreeDirty(rel) {
+  const r = spawnSync('git', ['status', '--porcelain', '--', rel], {cwd: ROOT, encoding: 'utf8'});
+  if (r.status !== 0) return 'GIT_STATUS_FAILED';
+  return r.stdout.trim();
 }
 
 function lanIPv4() {
@@ -175,9 +198,15 @@ function check() {
   for (const [rel, expect, note] of PROD_FINGERPRINTS) {
     const p = path.join(ROOT, rel);
     let actual = null;
-    try { actual = gitBlobSha(p).slice(0, 12); } catch { /* ignore */ }
-    push('生产文件指纹一致 ' + rel, actual === expect,
-      'expect=' + expect + ' actual=' + actual + (note ? ' · ' + note : ''));
+    let dirty = null;
+    try { actual = committedBlobSha(rel).slice(0, 12); } catch {
+      // 非 git 环境（如交付 ZIP 解压目录）退回原始字节哈希，并在 detail 里明示口径。
+      try { actual = gitBlobSha(p).slice(0, 12); } catch { /* ignore */ }
+    }
+    try { dirty = worktreeDirty(rel); } catch { dirty = 'GIT_STATUS_FAILED'; }
+    const ok = actual === expect && (!dirty || dirty === 'GIT_STATUS_FAILED');
+    push('生产文件指纹一致 ' + rel, ok,
+      'expect=' + expect + ' actual=' + actual + ' dirty=' + (dirty || 'clean') + (note ? ' · ' + note : ''));
   }
 
   for (const e of EVIDENCE) {
