@@ -89,36 +89,94 @@ export function readLocalSave(storage) {
   };
 }
 
-/** 把云端权威存档写回本地 14 键；绝不触碰设备私有键，绝不写生日车 */
+/** 字段权威与合并策略（P0-1 跨设备同步）见 docs/r5/SYNC-FIELD-AUTHORITY.md
+ *  coins        服务端 ledger 权威；仅在服务端给出非负整数余额时覆盖，缺字段/非法值一律保留本地（绝不写 0）
+ *  owned        并集：车辆权益单调，已购车辆不得因服务端缺字段而消失（生日车仍剔除）
+ *  current      服务端合法车牌优先；缺字段保留本地（避免把新换的车打回红色）
+ *  story/study/achievements/reward_ledger/claims/items/fragments
+ *               服务端「有」才覆盖：缺字段或空对象且本地非空 → 保留本地（缺 ≠ 空 ≠ 删）
+ *  chapter1/2   只前进不后退 idle<playing<done：另一台旧设备同步不得把 done 打回 idle
+ *  meta/tx/driverSkin 永不写（本地 persist 维护）
+ */
+const CH_RANK = Object.freeze({ idle: 0, playing: 1, done: 2 });
+const hasKeys = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0;
+const hasItems = v => Array.isArray(v) && v.length > 0;
+const asAt = at => ({ updatedAt: at });
+
+/** 空/缺失 → 保留本地；否则服务端覆盖。返回 {value, from} 便于回归断言来源。 */
+export function pickField(serverValue, localValue, kind) {
+  if (kind === 'array') {
+    return hasItems(serverValue) ? { value: serverValue, from: 'server' } : { value: localValue, from: 'local' };
+  }
+  return hasKeys(serverValue) ? { value: serverValue, from: 'server' } : { value: localValue, from: 'local' };
+}
+
+/** 剧情闸门：状态只前进不后退；本地更靠后时保留本地 */
+export function advanceChapter(serverState, localState) {
+  const s = CH_STATE.includes(serverState) ? serverState : 'idle';
+  const l = CH_STATE.includes(localState) ? localState : 'idle';
+  return CH_RANK[s] >= CH_RANK[l] ? s : l;
+}
+
+/** 把云端权威存档写回本地 14 键；绝不触碰设备私有键，绝不写生日车。
+ *  与旧实现（main@3b57b7ec）的唯一差别：缺字段/空字段不再当作「清空」，改为保留本地；
+ *  字段来源随返回值给出，便于测试断言「谁赢了」。 */
 export function writeLocalSave(storage, save) {
   const s = asObj(save);
   if (!Object.keys(s).length) return { written: 0, skipped: true };
-  const owned = Object.assign({}, asObj(s.owned));
-  for (const id of BIRTHDAY_IDS) delete owned[id];
-  let current = typeof s.current_vehicle === 'string' ? s.current_vehicle : 'red';
-  if (BIRTHDAY_IDS.includes(current)) current = 'red';
+  const local = readLocalSave(storage);
   const at = Date.now();
   const put = (k, v) => storage.setItem(k, JSON.stringify(v));
-  put('lrv2.garage.coins', {
-    coins: Number(s.coins_balance || 0), updatedAt: at,
-    appliedRewards: asArr(s.coin_rewards),
-  });
+  const sources = {};
+
+  // owned：并集（权益单调），生日车一律剔除
+  const owned = Object.assign({}, asObj(local.owned), asObj(s.owned));
+  for (const id of BIRTHDAY_IDS) delete owned[id];
+  sources.owned = Object.keys(asObj(s.owned)).length ? 'union' : 'local';
+
+  // 金币：服务端 ledger 权威，但「缺字段」不等于 0 元
+  const rawCoins = s.coins_balance;
+  const coinsPresent = rawCoins !== undefined && rawCoins !== null && rawCoins !== '';
+  const serverCoins = coinsPresent ? Number(rawCoins) : NaN;
+  const coinsOk = coinsPresent && Number.isSafeInteger(serverCoins) && serverCoins >= 0;
+  const coins = coinsOk ? serverCoins : Number(asObj(local.coins).coins || 0);
+  sources.coins = coinsOk ? 'server' : 'local';
+  const appliedRewards = hasItems(s.coin_rewards) ? asArr(s.coin_rewards) : asArr(asObj(local.coins).appliedRewards);
+
+  let current = typeof s.current_vehicle === 'string' && s.current_vehicle ? s.current_vehicle : (asObj(local.current).vehicle || 'red');
+  if (BIRTHDAY_IDS.includes(current)) current = 'red';
+  sources.current = typeof s.current_vehicle === 'string' && s.current_vehicle ? 'server' : 'local';
+
+  const story = pickField(s.story, asObj(local.story)); sources.story = story.from;
+  const study = pickField(s.study, asObj(local.study)); sources.study = study.from;
+  const claims = pickField(s.claims, asArr(local.claims), 'array'); sources.claims = claims.from;
+  const achievements = pickField(s.achievements, asObj(local.achievements)); sources.achievements = achievements.from;
+  const ledger = pickField(s.reward_ledger, asObj(local.rewardLedger)); sources.reward_ledger = ledger.from;
+  const chapter1 = advanceChapter(s.chapter1_state, asObj(local.chapter1).state);
+  const chapter2 = advanceChapter(s.chapter2_state, asObj(local.chapter2).state);
+  sources.chapter1 = chapter1 === s.chapter1_state ? 'server' : 'local';
+  sources.chapter2 = chapter2 === s.chapter2_state ? 'server' : 'local';
+
+  put('lrv2.garage.coins', { coins, ...asAt(at), appliedRewards });
   put('lrv2.garage.owned', owned);
-  put('lrv2.garage.current', { vehicle: current, updatedAt: at });
-  put('lrv2.garage.rewards.story', asObj(s.story));
-  put('lrv2.garage.rewards.study', asObj(s.study));
-  put('lrv2.garage.claims', asArr(s.claims).slice(-60));
-  put('lrv2.garage.achievements', asObj(s.achievements));
-  put('lrv2.garage.reward-ledger', asObj(s.reward_ledger));
-  put('littleRacingV2.story.chapter1', { state: CH_STATE.includes(s.chapter1_state) ? s.chapter1_state : 'idle', updatedAt: at });
-  put('littleRacingV2.story.chapter2', { state: CH_STATE.includes(s.chapter2_state) ? s.chapter2_state : 'idle', updatedAt: at });
+  put('lrv2.garage.current', { vehicle: current, ...asAt(at) });
+  put('lrv2.garage.rewards.story', story.value);
+  put('lrv2.garage.rewards.study', study.value);
+  put('lrv2.garage.claims', asArr(claims.value).slice(-60));
+  put('lrv2.garage.achievements', achievements.value);
+  put('lrv2.garage.reward-ledger', ledger.value);
+  put('littleRacingV2.story.chapter1', { state: chapter1, ...asAt(at) });
+  put('littleRacingV2.story.chapter2', { state: chapter2, ...asAt(at) });
   storage.setItem('lrv2.vehicle', current);
   let written = 11;
   for (const field of ['items', 'fragments']) {
-    if (s[field] && typeof s[field] === 'object' && !Array.isArray(s[field])) { put('lrv2.garage.' + field, asObj(s[field])); written++; }
+    const localKey = field === 'items' ? local.items : local.fragments;
+    const picked = pickField(s[field], asObj(localKey));
+    sources[field] = picked.from;
+    if (hasKeys(picked.value)) { put('lrv2.garage.' + field, picked.value); written++; }
   }
   // lrv2.garage.meta / .tx / .driverSkin 保留本地：tx 仅作展示，meta 版本由本地 persist 维护
-  return { written, skipped: false, birthday_excluded: true };
+  return { written, skipped: false, birthday_excluded: true, sources };
 }
 
 /* ---------- 事件与补丁 ---------- */

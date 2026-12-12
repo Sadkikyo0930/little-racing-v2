@@ -138,7 +138,14 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
           authoritative_coins:journal.authoritativeCoins, rejected_events:rejected,
           existing_event_conflicts:response?.existing_event_conflicts || 0});
       }
-      const confirmed = new Set([...(response.applied_events || []), ...(response.duplicate_events || [])]);
+      // P0-1 修复：服务端确认项可能是事件 id 字符串，也可能是 {event_id} 对象。
+      // main@3b57b7ec 直接把它们塞进 Set 再用 e.event_id（字符串）去 has()，
+      // 永远不命中 -> pending 永不清空 -> 循环 20 轮返回 PENDING，本地金币永不更新。
+      // 这里统一归一成 id 字符串，其余安全闸门（productionBlocked/gatewayBlocked/allowedBase）不动。
+      const confirmedIds = (arr) => (Array.isArray(arr) ? arr : [])
+        .map(x => (typeof x === 'string' ? x : (x && typeof x === 'object' ? x.event_id : '')))
+        .filter(x => typeof x === 'string' && x.length > 0);
+      const confirmed = new Set([...confirmedIds(response.applied_events), ...confirmedIds(response.duplicate_events)]);
       capture();
       journal.pending = journal.pending.filter(e => !confirmed.has(e.event_id)); persist();
       if (rejected.length || (response.warnings || []).length) {
