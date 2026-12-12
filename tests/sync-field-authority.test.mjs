@@ -222,9 +222,13 @@ ok('FA-20', 'readLocalSave 能读回刚写入的 14 键（往返一致）', () =
   const l = readLocalSave(st);
   assert.equal(l.coins.coins, 321);
   assert.equal(l.current.vehicle, 'kart_green');
-  assert.deepEqual(l.story, { n: 1 });
-  assert.deepEqual(l.study, { d: 5 });
-  assert.equal(l.claims.length, 1);
+  // 本轮（SYNC-CROSS-DEVICE-MERGE）把 story/study 从「服务端整块覆盖」改为单调 map 键并集，
+  // 因此这里断言并集结果：服务端新键生效，本地独有键不被抹掉。理由与 A/B 见
+  // docs/r5/SYNC-CROSS-DEVICE-MERGE.md §2（另一台设备新完成的学习/剧情记录不得消失）。
+  assert.deepEqual(l.story, { ch1_node3: true, ch2_node1: true, n: 1 });
+  assert.deepEqual(l.study, { d20261210: { minutes: 25 }, d: 5 });
+  // claims 同样改并集：本地 c1 + 服务端 c9 都在（按 id 去重，不替换整块）
+  assert.deepEqual(l.claims.map(c => c.id).sort(), ['c1', 'c9']);
   // 本地原本已 done（progressedDevice），服务端 playing 不回退 -> done；chapter2 服务端 done 前进
   assert.equal(l.chapter1.state, 'done');
   assert.equal(l.chapter2.state, 'done');

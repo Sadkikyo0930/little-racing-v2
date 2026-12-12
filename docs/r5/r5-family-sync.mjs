@@ -93,8 +93,12 @@ export function readLocalSave(storage) {
  *  coins        服务端 ledger 权威；仅在服务端给出非负整数余额时覆盖，缺字段/非法值一律保留本地（绝不写 0）
  *  owned        并集：车辆权益单调，已购车辆不得因服务端缺字段而消失（生日车仍剔除）
  *  current      服务端合法车牌优先；缺字段保留本地（避免把新换的车打回红色）
- *  story/study/achievements/reward_ledger/claims/items/fragments
- *               服务端「有」才覆盖：缺字段或空对象且本地非空 → 保留本地（缺 ≠ 空 ≠ 删）
+ *  story/study/achievements/reward_ledger
+ *               单调 map 键并集（P0-1 跨设备合并）：服务端缺则该键保留本地；同键数值取较大者、
+ *               布尔取或、对象递归、数组并集。理由：另一台设备新完成的学习/剧情记录不得因
+ *               本机未同步而消失（见 docs/r5/SYNC-CROSS-DEVICE-MERGE.md）
+ *  claims        数组并集（按 id 去重，保留 slice(-60) 上限），不做整块替换
+ *  items/fragments  服务端「有」才覆盖：缺字段或空对象且本地非空 → 保留本地（缺 ≠ 空 ≠ 删）
  *  chapter1/2   只前进不后退 idle<playing<done：另一台旧设备同步不得把 done 打回 idle
  *  meta/tx/driverSkin 永不写（本地 persist 维护）
  */
@@ -102,6 +106,55 @@ const CH_RANK = Object.freeze({ idle: 0, playing: 1, done: 2 });
 const hasKeys = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0;
 const hasItems = v => Array.isArray(v) && v.length > 0;
 const asAt = at => ({ updatedAt: at });
+
+/* ---------- 单调 map / 数组并集（不依赖服务端合并语义） ---------- */
+
+const isPlainObj = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const finiteNum = v => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+
+/** 同键逐叶合并，返回 {value, conflicts}。
+ *  数值叶 → 取较大者（学习时长/计数类不因另一台设备落后而回退，也不重复累加）；
+ *  布尔叶 → 或（记录一旦完成不因另一台设备缺该键而消失）；
+ *  对象叶 → 递归；数组叶 → 并集去重；
+ *  无法判定（同键一边数字一边对象、或两边都是不同字符串）→ 保留本地并计一次冲突，交人工复核。 */
+export function mergeLeaf(local, server) {
+  if (server === undefined && local === undefined) return { value: local, conflicts: 0 };
+  if (local === undefined) return { value: server, conflicts: 0 };
+  if (server === undefined) return { value: local, conflicts: 0 };
+  if (isPlainObj(local) && isPlainObj(server)) return mergeMonotonicMap(server, local);
+  if (Array.isArray(local) && Array.isArray(server)) return { value: unionList(server, local), conflicts: 0 };
+  const ln = finiteNum(local), sn = finiteNum(server);
+  if (ln !== null && sn !== null) return { value: Math.max(ln, sn), conflicts: 0 };
+  if (typeof local === 'boolean' || typeof server === 'boolean') {
+    return { value: Boolean(local) || Boolean(server), conflicts: 0 };
+  }
+  if (canonical(local) === canonical(server)) return { value: local, conflicts: 0 };
+  return { value: local, conflicts: 1 };
+}
+
+/** 单调 map 键并集。serverValue 只决定同键冲突时的对比基线，本地键集不会被裁掉。 */
+export function mergeMonotonicMap(serverValue, localValue) {
+  const s = asObj(serverValue), l = asObj(localValue);
+  const out = {};
+  let conflicts = 0;
+  for (const k of Object.keys(s)) out[k] = clone(s[k]);
+  for (const k of Object.keys(l)) {
+    if (!(k in out)) { out[k] = clone(l[k]); continue; }
+    const r = mergeLeaf(l[k], out[k]);
+    out[k] = r.value; conflicts += r.conflicts;
+  }
+  const hasS = Object.keys(s).length > 0, hasL = Object.keys(l).length > 0;
+  return { value: out, conflicts, from: hasS ? (hasL ? 'merge' : 'server') : 'local' };
+}
+
+/** 数组并集：本地顺序在前，按 id（无 id 用规范化全文）去重。 */
+export function unionList(serverValue, localValue) {
+  const key = x => (isPlainObj(x) && x.id !== undefined) ? 'id:' + String(x.id) : 'v:' + canonical(x);
+  const seen = new Set(), out = [];
+  for (const x of asArr(localValue)) { const k = key(x); if (!seen.has(k)) { seen.add(k); out.push(clone(x)); } }
+  for (const x of asArr(serverValue)) { const k = key(x); if (!seen.has(k)) { seen.add(k); out.push(clone(x)); } }
+  return out;
+}
 
 /** 空/缺失 → 保留本地；否则服务端覆盖。返回 {value, from} 便于回归断言来源。 */
 export function pickField(serverValue, localValue, kind) {
@@ -147,11 +200,18 @@ export function writeLocalSave(storage, save) {
   if (BIRTHDAY_IDS.includes(current)) current = 'red';
   sources.current = typeof s.current_vehicle === 'string' && s.current_vehicle ? 'server' : 'local';
 
-  const story = pickField(s.story, asObj(local.story)); sources.story = story.from;
-  const study = pickField(s.study, asObj(local.study)); sources.study = study.from;
-  const claims = pickField(s.claims, asArr(local.claims), 'array'); sources.claims = claims.from;
-  const achievements = pickField(s.achievements, asObj(local.achievements)); sources.achievements = achievements.from;
-  const ledger = pickField(s.reward_ledger, asObj(local.rewardLedger)); sources.reward_ledger = ledger.from;
+  // P0-1：这四个 map 是「单调累积」语义（另一台设备新完成的学习/剧情/成就不得被本机抹掉），
+  // 因此拉取侧也做键并集，而不只是「服务端有就整块覆盖」。
+  const story = mergeMonotonicMap(s.story, local.story); sources.story = story.from;
+  const study = mergeMonotonicMap(s.study, local.study); sources.study = study.from;
+  const achievements = mergeMonotonicMap(s.achievements, local.achievements); sources.achievements = achievements.from;
+  const ledger = mergeMonotonicMap(s.reward_ledger, local.rewardLedger); sources.reward_ledger = ledger.from;
+  const serverClaims = asArr(s.claims);
+  const claims = serverClaims.length
+    ? { value: unionList(serverClaims, asArr(local.claims)), from: 'union' }
+    : { value: asArr(local.claims), from: 'local' };
+  sources.claims = claims.from;
+  const conflicts = story.conflicts + study.conflicts + achievements.conflicts + ledger.conflicts;
   const chapter1 = advanceChapter(s.chapter1_state, asObj(local.chapter1).state);
   const chapter2 = advanceChapter(s.chapter2_state, asObj(local.chapter2).state);
   sources.chapter1 = chapter1 === s.chapter1_state ? 'server' : 'local';
@@ -176,7 +236,7 @@ export function writeLocalSave(storage, save) {
     if (hasKeys(picked.value)) { put('lrv2.garage.' + field, picked.value); written++; }
   }
   // lrv2.garage.meta / .tx / .driverSkin 保留本地：tx 仅作展示，meta 版本由本地 persist 维护
-  return { written, skipped: false, birthday_excluded: true, sources };
+  return { written, skipped: false, birthday_excluded: true, sources, conflicts };
 }
 
 /* ---------- 事件与补丁 ---------- */
@@ -203,21 +263,33 @@ export function eventsFromTx(tx) {
   return out;
 }
 
-/** 构造单调合并补丁；生日车 ID 在客户端就先剔除 */
-export function buildPatch(local) {
-  const l = asObj(local);
-  const owned = Object.assign({}, asObj(l.owned));
+const chRank = s => (CH_RANK[CH_STATE.includes(s) ? s : 'idle']);
+
+/** 构造单调合并补丁；生日车 ID 在客户端就先剔除。
+ *  P0-1：patch 必须与「本次刚拉到的服务端状态」取并集后再上传。
+ *  服务端对 patch 各字段的合并语义尚未验证（生产只读通道不在会话内，见文档 §5），
+ *  若按最小实现「整块替换」，落后设备的一次同步就会把另一台设备新写的学习/剧情/认领记录覆盖掉。
+ *  客户端先并集 → 服务端无论 replace 还是 union 语义都不会丢记录（tests/sync-cross-device-merge 有 A/B）。 */
+export function buildPatch(local, serverSave) {
+  const l = asObj(local), s = asObj(serverSave);
+  const owned = Object.assign({}, asObj(s.owned), asObj(l.owned));
   for (const id of BIRTHDAY_IDS) delete owned[id];
   let current = asObj(l.current).vehicle || 'red';
   if (BIRTHDAY_IDS.includes(current)) current = 'red';
+  const localCh1 = asObj(l.chapter1).state, localCh2 = asObj(l.chapter2).state;
+  const ch1 = chRank(s.chapter1_state) > chRank(localCh1) ? s.chapter1_state : localCh1;
+  const ch2 = chRank(s.chapter2_state) > chRank(localCh2) ? s.chapter2_state : localCh2;
   return {
     owned,
     current_vehicle: current,
-    chapter1_state: CH_STATE.includes(asObj(l.chapter1).state) ? asObj(l.chapter1).state : 'idle',
-    chapter2_state: CH_STATE.includes(asObj(l.chapter2).state) ? asObj(l.chapter2).state : 'idle',
-    story: asObj(l.story), study: asObj(l.study), achievements: asObj(l.achievements),
-    reward_ledger: asObj(l.rewardLedger), claims: asArr(l.claims),
-    coin_rewards: asArr(asObj(l.coins).appliedRewards),
+    chapter1_state: CH_STATE.includes(ch1) ? ch1 : 'idle',
+    chapter2_state: CH_STATE.includes(ch2) ? ch2 : 'idle',
+    story: mergeMonotonicMap(s.story, l.story).value,
+    study: mergeMonotonicMap(s.study, l.study).value,
+    achievements: mergeMonotonicMap(s.achievements, l.achievements).value,
+    reward_ledger: mergeMonotonicMap(s.reward_ledger, l.rewardLedger).value,
+    claims: unionList(asArr(s.claims), asArr(l.claims)).slice(-60),
+    coin_rewards: unionList(asArr(s.coin_rewards), asArr(asObj(l.coins).appliedRewards)),
   };
 }
 
@@ -299,7 +371,8 @@ export function createFamilySync(opts = {}) {
     }
 
     const local = readLocalSave(storage);
-    const patch = buildPatch(local);
+    // 关键：patch 以本次 GET 到的服务端状态为基线取并集（不是「我本地那份」）
+    const patch = buildPatch(local, view.save);
     const queued = readQueue(storage);
     const events = queued.concat(eventsFromTx(local.tx)).slice(0, MAX_EVENTS);
     let revision = view.save ? Number(view.save.revision) : 0;
@@ -380,7 +453,7 @@ export function createFamilySync(opts = {}) {
     exportRawBackup, uploadBackup, getMigrationReport, confirmMigration,
     readLocalSave: () => readLocalSave(storage),
     writeLocalSave: s => writeLocalSave(storage, s),
-    buildPatch: () => buildPatch(readLocalSave(storage)),
+    buildPatch: save => buildPatch(readLocalSave(storage), save),
     getState: () => asObj(safeParse(storage.getItem(STATE_KEY), {})),
     deviceReady: Boolean(deviceToken),
   };

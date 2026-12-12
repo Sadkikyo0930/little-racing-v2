@@ -20,6 +20,12 @@
  *   - 重启恢复：exportState() 导出可序列化权威状态，createSharedGateway({initialState})
  *     重建索引/账本/余额/权益，证明重启后同 id 改 payload 仍零入账（非手工注入 Map 冒充）。
  *
+ * CROSS-DEVICE-MERGE（本轮）：此前 save() 完全不返回 patch 字段（story/study/claims/...），
+ * sync 也忽略 body.patch —— 等于「跨设备记录合并」在隔离契约里根本没有落地，任何一方都测不到。
+ * 本轮补齐 patch 应用，并显式支持两种服务端语义（patchMode）供 A/B：
+ *   'replace' —— 最小实现：patch 里有该字段就整块替换（生产语义未验证，属于待排除的风险模型）
+ *   'union'   —— 契约文档语义：单调 map/数组按并集合并
+ * 两种模式下 chapter 状态都只前进（幂等单调闸门），owned 都取并集（权益单调）。
  * 全程 TEST_FAMILY + 127.0.0.1 + 隔离设备令牌；服务端进程内 Map，进程退出即消失（重启用
  * exportState/initialState 显式恢复，模拟服务端持久化）；不写生产存档/金币/权威 ledger；
  * 生产 origin 目标端点可注入并断言零请求。
@@ -60,7 +66,7 @@ function fingerprint(ev) {
 }
 
 export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins = 100, delayMs = 0,
-  productionTargets = [], initialState = null, stateFile = null } = {}) {
+  productionTargets = [], initialState = null, stateFile = null, patchMode = 'union' } = {}) {
   // REVIEW-I 重启恢复：从 initialState 重建权威状态；未提供则从空开始。initialState 只来自
   // 本隔离网关自己的 exportState()，不接受外部伪造的生产 ledger。
   // REVIEW-J: stateFile 注入时优先从磁盘自动恢复（真实进程重启），并迁移旧 ledger；
@@ -79,6 +85,73 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
   let balance = Number.isInteger(S.balance) ? S.balance : initialCoins;
   let revision = Number.isInteger(S.revision) ? S.revision : 1;
   const owned = (S.owned && typeof S.owned === 'object') ? { ...S.owned } : {};  // 车辆权益（服务端权威）
+  // patch 字段（跨设备合并对象）。缺省全空，等价于「服务端从未收到过任何 patch」。
+  const CH_RANK = { idle: 0, playing: 1, done: 2 };
+  const isObj = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  const patchFields = {
+    story: isObj(S.patchFields && S.patchFields.story) ? { ...S.patchFields.story } : {},
+    study: isObj(S.patchFields && S.patchFields.study) ? { ...S.patchFields.study } : {},
+    achievements: isObj(S.patchFields && S.patchFields.achievements) ? { ...S.patchFields.achievements } : {},
+    reward_ledger: isObj(S.patchFields && S.patchFields.reward_ledger) ? { ...S.patchFields.reward_ledger } : {},
+    claims: Array.isArray(S.patchFields && S.patchFields.claims) ? [...S.patchFields.claims] : [],
+    coin_rewards: Array.isArray(S.patchFields && S.patchFields.coin_rewards) ? [...S.patchFields.coin_rewards] : [],
+    chapter1_state: (S.patchFields && CH_RANK[S.patchFields.chapter1_state]) !== undefined ? S.patchFields.chapter1_state : 'idle',
+    chapter2_state: (S.patchFields && CH_RANK[S.patchFields.chapter2_state]) !== undefined ? S.patchFields.chapter2_state : 'idle',
+    current_vehicle: (S.patchFields && typeof S.patchFields.current_vehicle === 'string') ? S.patchFields.current_vehicle : 'red',
+  };
+  const claimKey = x => (isObj(x) && x.id !== undefined) ? 'id:' + String(x.id) : 'v:' + JSON.stringify(x);
+  const unionArr = (a, b) => {
+    const seen = new Set(), out = [];
+    for (const x of [...a, ...b]) { const k = claimKey(x); if (!seen.has(k)) { seen.add(k); out.push(x); } }
+    return out;
+  };
+  const unionMap = (a, b) => {
+    // union 模式：键并集；同键数值取大、布尔取或、其余以 a（已有）为基、b 仅在缺失时补
+    const out = { ...a };
+    for (const k of Object.keys(b)) {
+      if (!(k in out)) { out[k] = b[k]; continue; }
+      const x = out[k], y = b[k];
+      if (typeof x === 'number' && typeof y === 'number') out[k] = Math.max(x, y);
+      else if (typeof x === 'boolean' || typeof y === 'boolean') out[k] = Boolean(x) || Boolean(y);
+      else if (isObj(x) && isObj(y)) out[k] = unionMap(x, y);
+      else if (Array.isArray(x) && Array.isArray(y)) out[k] = unionArr(x, y);
+    }
+    return out;
+  };
+  const applyPatch = patch => {
+    const P = isObj(patch) ? patch : {};
+    const applied = {};
+    for (const field of ['story', 'study', 'achievements', 'reward_ledger']) {
+      if (!isObj(P[field])) continue;
+      patchFields[field] = patchMode === 'replace' ? { ...P[field] } : unionMap(patchFields[field], P[field]);
+      applied[field] = patchMode;
+    }
+    for (const field of ['claims', 'coin_rewards']) {
+      if (!Array.isArray(P[field])) continue;
+      patchFields[field] = patchMode === 'replace' ? [...P[field]].slice(-60) : unionArr(patchFields[field], P[field]).slice(-60);
+      applied[field] = patchMode;
+    }
+    // chapter 只前进不后退（两种模式一致，契约里是单调闸门）
+    for (const field of ['chapter1_state', 'chapter2_state']) {
+      const next = P[field];
+      if (CH_RANK[next] === undefined) continue;
+      if (CH_RANK[next] >= CH_RANK[patchFields[field]]) patchFields[field] = next;
+      applied[field] = 'monotonic';
+    }
+    // 车辆权益单调：patch.owned 只增不减；生日车一律拒
+    if (isObj(P.owned)) {
+      for (const [id, v] of Object.entries(P.owned)) {
+        if (!v || BIRTHDAY_IDS.includes(String(id))) continue;
+        owned[String(id)] = true;
+      }
+      applied.owned = 'union';
+    }
+    if (typeof P.current_vehicle === 'string' && P.current_vehicle && !BIRTHDAY_IDS.includes(P.current_vehicle)) {
+      patchFields.current_vehicle = P.current_vehicle;
+      applied.current_vehicle = 'replace';
+    }
+    return applied;
+  };
   // 入口唯一裁定：只要该 id 已有终局裁定，任何后续请求零新增入账（即使 payload/kind 改写/还原）。
   const terminalVerdict = (id, r) => adjudications.get(id) || null;
   const server = http.createServer((req, res) => {
@@ -119,7 +192,11 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
       if (!isGet && !isSync) return send({ status: 'DENIED', error: 'PATH_NOT_ALLOWLISTED' }, 403);
       const act = () => {
         const save = () => ({ family_id: TEST_FAMILY, revision, coins_balance: balance,
-          current_vehicle: 'red', owned: { ...owned }, tx: [] });
+          current_vehicle: patchFields.current_vehicle, owned: { ...owned }, tx: [],
+          story: { ...patchFields.story }, study: { ...patchFields.study },
+          achievements: { ...patchFields.achievements }, reward_ledger: { ...patchFields.reward_ledger },
+          claims: [...patchFields.claims], coin_rewards: [...patchFields.coin_rewards],
+          chapter1_state: patchFields.chapter1_state, chapter2_state: patchFields.chapter2_state });
         if (isGet) return send({ api: 'r5_racing_save', status: 'OK', revision, save: save() });
         const applied_events = [], duplicate_events = [], rejected_events = [];
         let conflictCount = 0;
@@ -132,6 +209,7 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
           settle(id, VERDICTS.PERMANENT_REJECT, fp);
           rejected_events.push({ event_id: id, reason, ...(extra || {}) });
         };
+        const patchApplied = applyPatch(body.patch);
         for (const ev of (Array.isArray(body.events) ? body.events : [])) {
           const id = String((ev && ev.event_id) || '');
           if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(id)) { rejected_events.push({ event_id: id, reason: 'INVALID_EVENT_ID' }); continue; }
@@ -205,10 +283,11 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
           applied: applied.map(x => ({ ...x })),
           conflicts: conflicts.map(x => ({ ...x })),
           stableAdjudications: stableAdjudications.map(x => ({ ...x })),
-          balance, revision, owned: { ...owned },
+          balance, revision, owned: { ...owned }, patchFields: JSON.parse(JSON.stringify(patchFields)),
         });
-        send({ api: 'r5_racing_save', status: 'APPLIED', revision, save: save(),
-          applied_events, duplicate_events, rejected_events, existing_event_conflicts: conflictCount });
+        send({ api: 'r5_racing_save', status: 'APPLIED', revision, save: save(), patch_applied: patchApplied,
+          patch_mode: patchMode, applied_events, duplicate_events, rejected_events,
+          existing_event_conflicts: conflictCount });
       };
       return delayMs ? setTimeout(act, delayMs) : act();
     });
@@ -229,8 +308,10 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
         applied: applied.map(x => ({ ...x })),
         conflicts: conflicts.map(x => ({ ...x })),
         stableAdjudications: stableAdjudications.map(x => ({ ...x })),
-        balance, revision, owned: { ...owned },
+        balance, revision, owned: { ...owned }, patchFields: JSON.parse(JSON.stringify(patchFields)),
       };
     },
+    patchFields: () => JSON.parse(JSON.stringify(patchFields)),
+    patchMode: () => patchMode,
   };
 }

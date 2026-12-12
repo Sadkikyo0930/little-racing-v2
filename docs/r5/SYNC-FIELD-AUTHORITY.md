@@ -35,16 +35,20 @@ put('littleRacingV2.story.chapter1', { state: s.chapter1_state || 'idle' }); // 
 | `.coins.appliedRewards` | 服务端 | 服务端给了非空数组才覆盖，否则保留 |
 | `.owned` | 服务端 + 本地并集 | 权益单调：已购车辆不因服务端缺字段消失；生日车并集后仍剔除 |
 | `.current` / `lrv2.vehicle` | 服务端优先 | 服务端车名合法则用；缺字段保留本地（不把刚换的车打回红色）；生日车强制 `red` |
-| `rewards.story` / `rewards.study` | 服务端（有则覆盖） | 缺字段或空对象且本地非空 → 保留本地（缺 ≠ 空 ≠ 删） |
-| `.claims` | 服务端（有则覆盖） | 同上（数组版），保留 `slice(-60)` 上限 |
-| `.achievements` / `reward-ledger` | 服务端（有则覆盖） | 同上 |
+| `rewards.story` / `rewards.study` | 服务端 ∪ 本地（**单调 map 键并集**） | 缺字段或空对象 → 保留本地；两边都有则按键并集（数值取大、布尔取或、对象递归、数组并集）。**2026-12-12 起**，见 `SYNC-CROSS-DEVICE-MERGE.md` |
+| `.claims` | 服务端 ∪ 本地（按 id 并集） | `slice(-60)` 上限保留，不裁掉本地最新一条 |
+| `.achievements` / `reward-ledger` | 服务端 ∪ 本地（键并集） | 同上 |
 | `chapter1/2.state` | 单调闸门 | `idle < playing < done`，只前进不后退；另一台旧设备同步不得回退剧情 |
 | `.items` / `.fragments` | 服务端（有则覆盖） | 服务端明确给出更小值即生效（**不做 max，避免把消耗掉的碎片复活**） |
 | `.meta` / `.tx` / `.driverSkin` | 本地 | 永不写（`tx` 仅展示，`meta` 由本地 persist 维护） |
 | 设备私有键 | 设备 | 音量/画质/`r5_device`/`r5.grant` 永不上传、永不被覆盖 |
 
-`writeLocalSave()` 额外返回 `sources`（每字段 `server`/`local`/`union`），让测试与排障能直接看到「谁赢了」，
-而不是只看最终值猜来源。
+`writeLocalSave()` 额外返回 `sources`（每字段 `server`/`local`/`union`/`merge`）与 `conflicts`（同键形态冲突数），
+让测试与排障能直接看到「谁赢了」，而不是只看最终值猜来源。
+
+> **2026-12-12 增补（`SYNC-CROSS-DEVICE-MERGE.md`）**：上面的表只解决「服务端缺字段别清空本地」（拉取侧）。
+> 上传侧 `buildPatch(local, serverSave)` 本轮也改为「以本次 GET 到的服务端状态为基线取并集」，
+> 否则落后设备一次同步就会把另一台设备新写的学习/剧情/认领记录整块覆盖。`items` / `fragments` 仍不做并集。
 
 ## 3. 第二个真缺陷（A/B 实跑才发现，比字段覆盖更严重）
 
