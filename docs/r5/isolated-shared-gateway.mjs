@@ -65,7 +65,15 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
      真实生产服务端是否对 expected_revision 做 CAS 未知（F4a/b 合同待主管裁决），
      因此这里**不自定业务语义**，只提供一个可显式开启的 strict 模式，用来验证客户端
      既有「REVISION_CONFLICT → 重新 GET → 用新 revision 重试」这条真实代码路径。 */
-  expectedRevisionMode = 'off' } = {}) {
+  expectedRevisionMode = 'off',
+  /* CONFLICT-CAS（2026-12-12，仅测试侧）：默认 'off' = 与上一版逐字节相同——patch 照旧被
+     忽略、save() 不多任何字段。只有显式 'union' 时才把客户端上传的 patch 落到服务端
+     「其它字段」里，用于验证「并发冲突重试后不丢对方新增的剧情/学习记录」。
+     该文件只在隔离夹具/验收工具里被引用，不参与发布清单。 */
+  patchMode = 'off',
+  /* 初始服务端字段（仅测试侧）：用于验证「服务端已有剧情/学习记录、两台设备各自新增不同键」
+     的并集语义是否真的成立。默认 null = 不预置，行为与上一版一致。 */
+  initialFields = null } = {}) {
   // REVIEW-I 重启恢复：从 initialState 重建权威状态；未提供则从空开始。initialState 只来自
   // 本隔离网关自己的 exportState()，不接受外部伪造的生产 ledger。
   // REVIEW-J: stateFile 注入时优先从磁盘自动恢复（真实进程重启），并迁移旧 ledger；
@@ -85,6 +93,35 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
   let balance = Number.isInteger(S.balance) ? S.balance : initialCoins;
   let revision = Number.isInteger(S.revision) ? S.revision : 1;
   const owned = (S.owned && typeof S.owned === 'object') ? { ...S.owned } : {};  // 车辆权益（服务端权威）
+  /* CONFLICT-CAS：服务端侧「其余字段」（story/study/claims/... 来自客户端 patch）。
+     patchMode='off' 时恒为空对象 → save() 不附加任何键，与上一版响应逐字节相同。 */
+  const fields = (S.fields && typeof S.fields === 'object' && !Array.isArray(S.fields)) ? { ...S.fields }
+    : (initialFields && typeof initialFields === 'object' && !Array.isArray(initialFields)
+      ? JSON.parse(JSON.stringify(initialFields)) : {});
+  /* 仅测试侧的确定性故障注入（不改变正常路径）：
+       dropNextSync      —— 先真实提交（余额/裁定/落盘/revision 全部生效），再丢掉响应连接，
+                            复现「服务端已入账但客户端只看到网络错误」；
+       advanceBeforeCas  —— 在 CAS 判定前把 revision 前进一格，复现「另一台设备在 GET 与 POST
+                            之间提交」，用于验证客户端冲突重试次数上限与「不假报成功」。 */
+  const testCtl = { dropNextSync: 0, advanceBeforeCas: 0 };
+  const committedDrops = [];
+  const unionArr = (cur, inc) => {
+    const out = [...cur];
+    for (const v of inc) if (!out.some(x => JSON.stringify(x) === JSON.stringify(v))) out.push(v);
+    return out;
+  };
+  const mergePatch = (patch) => {
+    if (patchMode === 'off' || !patch || typeof patch !== 'object' || Array.isArray(patch)) return;
+    for (const k of Object.keys(patch)) {
+      if (k === 'owned' || k === 'current_vehicle' || k === 'revision' || k === 'family_id') continue;
+      const v = patch[k];
+      if (v === undefined) continue;
+      const cur = fields[k];
+      if (Array.isArray(v)) fields[k] = Array.isArray(cur) ? unionArr(cur, v) : v.slice();
+      else if (v && typeof v === 'object') fields[k] = { ...(cur && typeof cur === 'object' && !Array.isArray(cur) ? cur : {}), ...v };
+      else fields[k] = v;
+    }
+  };
   // 入口唯一裁定：只要该 id 已有终局裁定，任何后续请求零新增入账（即使 payload/kind 改写/还原）。
   const terminalVerdict = (id, r) => adjudications.get(id) || null;
   const server = http.createServer((req, res) => {
@@ -109,6 +146,14 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
       };
       // 严格 allowlist：权威 family 由绑定设备映射，客户端仅可省略或声明匹配的 family
       const declared = body.family_id;
+      /* 仅本机故障注入控制面：必须显式带 x-r5-test-ctl: 1，且只绑回环地址；不绑定任何设备令牌。
+         该端点永不参与任何游戏链路，只被无人值守探针从 Node 侧调用（放在设备绑定校验之前）。 */
+      if (u.pathname.endsWith('/v1/racing/test/ctl')) {
+        if (req.headers['x-r5-test-ctl'] !== '1') return send({ status: 'DENIED', error: 'TEST_CTL_HEADER_REQUIRED' }, 403);
+        if (Number.isInteger(body.drop_next_sync)) testCtl.dropNextSync = Math.max(0, body.drop_next_sync);
+        if (Number.isInteger(body.advance_before_cas)) testCtl.advanceBeforeCas = Math.max(0, body.advance_before_cas);
+        return send({ status: 'OK', ctl: { ...testCtl } });
+      }
       const boundFamily = DEVICE_BINDINGS[device];
       if (!boundFamily) return send({ status: 'DENIED', error: 'DEVICE_NOT_BOUND' }, 403);
       if (declared !== undefined && declared !== null && declared !== TEST_FAMILY)
@@ -121,15 +166,24 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
       const act = () => {
         /* REVIEW-RF：strict CAS 在**任何入账/落盘之前**判定，冲突时零写入、零 revision 递增。
            只在客户端显式给了整数 expected_revision 时生效；缺失则按原行为放行。 */
-        if (!isGet && expectedRevisionMode === 'strict' && Number.isInteger(body.expected_revision)) {
-          if (body.expected_revision !== revision) {
+        if (!isGet && expectedRevisionMode === 'strict') {
+          if (testCtl.advanceBeforeCas > 0) {
+            testCtl.advanceBeforeCas -= 1;
+            revision += 1;                       // 模拟「另一台设备刚刚提交」
+          }
+          if (Number.isInteger(body.expected_revision) && body.expected_revision !== revision) {
             conflictRejections.push({ device, expected: body.expected_revision, actual: revision, at: Date.now() });
             return send({ api: 'r5_racing_save', status: 'REVISION_CONFLICT', revision,
               error: 'REVISION_CONFLICT', save: null });
           }
         }
-        const save = () => ({ family_id: TEST_FAMILY, revision, coins_balance: balance,
-          current_vehicle: 'red', owned: { ...owned }, tx: [] });
+        const save = () => {
+          const out = { family_id: TEST_FAMILY, revision, coins_balance: balance,
+            current_vehicle: 'red', owned: { ...owned }, tx: [] };
+          /* patchMode='off' 时 fields 恒空 → 不多任何键，与上一版逐字节相同 */
+          if (patchMode !== 'off') for (const k of Object.keys(fields)) out[k] = fields[k];
+          return out;
+        };
         if (isGet) return send({ api: 'r5_racing_save', status: 'OK', revision, save: save() });
         const applied_events = [], duplicate_events = [], rejected_events = [];
         let conflictCount = 0;
@@ -206,6 +260,13 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
           applied_events.push({ event_id: id });
           applied.push({ event_id: id, delta, device, kind: ev && ev.kind, vehicle: ev && ev.vehicle, at: Date.now() });
         }
+        mergePatch(body.patch);
+        if (process.env.R5_GW_DEBUG) {
+          const p = body.patch || {};
+          process.stderr.write('[gw] ' + device + ' patch=' + JSON.stringify(Object.keys(p)) +
+            ' story=' + JSON.stringify(p.story) + ' events=' + (Array.isArray(body.events) ? body.events.length : 0) +
+            ' expected=' + body.expected_revision + ' rev=' + revision + '\n');
+        }
         revision += 1;
         // REVIEW-J: 状态变更后自动原子落盘（注入 stateFile 时）。真实进程重启可从磁盘恢复，
         // 不再依赖手工 exportState/initialState 快照。落盘在响应前完成，保证确认即持久。
@@ -215,8 +276,17 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
           applied: applied.map(x => ({ ...x })),
           conflicts: conflicts.map(x => ({ ...x })),
           stableAdjudications: stableAdjudications.map(x => ({ ...x })),
-          balance, revision, owned: { ...owned },
+          conflictRejections: conflictRejections.map(x => ({ ...x })),
+          balance, revision, owned: { ...owned }, fields: { ...fields },
         });
+        /* 仅测试侧：真实提交已全部完成（余额/裁定/落盘/revision），此刻丢掉响应连接，
+           使客户端只看到网络错误——用于验证「响应丢失后重试同 event_id 不重复入账」。 */
+        if (testCtl.dropNextSync > 0) {
+          testCtl.dropNextSync -= 1;
+          committedDrops.push({ device, revision, balance, at: Date.now() });
+          try { res.socket.destroy(); } catch { /* ignore */ }
+          return;
+        }
         send({ api: 'r5_racing_save', status: 'APPLIED', revision, save: save(),
           applied_events, duplicate_events, rejected_events, existing_event_conflicts: conflictCount });
       };
@@ -231,6 +301,10 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
     base() { return 'http://' + host + ':' + (server.address() ? server.address().port : 0) + '/r5'; },
     balance: () => balance,
     revision: () => revision,
+    fields: () => ({ ...fields }),
+    conflictRejectionsList: () => [...conflictRejections],
+    committedDrops: () => [...committedDrops],
+    testCtl: () => ({ ...testCtl }),
     // REVIEW-I 重启恢复：导出权威裁定索引 + 账本 + 余额 + 权益，供新网关 initialState 重建。
     // 全部来自本隔离进程内存，不含生产 ledger；序列化后回读，证明同 id 变更零入账。
     exportState() {
@@ -240,7 +314,8 @@ export function createSharedGateway({ port = 0, host = '127.0.0.1', initialCoins
         applied: applied.map(x => ({ ...x })),
         conflicts: conflicts.map(x => ({ ...x })),
         stableAdjudications: stableAdjudications.map(x => ({ ...x })),
-        balance, revision, owned: { ...owned },
+        conflictRejections: conflictRejections.map(x => ({ ...x })),
+        balance, revision, owned: { ...owned }, fields: { ...fields },
       };
     },
   };

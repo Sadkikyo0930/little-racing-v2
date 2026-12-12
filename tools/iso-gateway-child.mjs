@@ -26,12 +26,20 @@ const delayMs = Number(arg('delay', 0));
 /* REVIEW-RF：--cas strict 只在三设备断线重放证据里显式开启，用来验证客户端
    「REVISION_CONFLICT → 重新 GET → 重试」路径；默认 '' = off，其余用例行为不变。 */
 const cas = arg('cas', '');
+/* CONFLICT-CAS（2026-12-12）：--patch union 才让服务端保存客户端 patch 里的其它字段；
+   默认 '' = off，save() 不多任何键，其余用例逐字节不变。 */
+const patch = arg('patch', '');
+/* 仅测试侧：预置服务端字段（JSON），用于「已有剧情进度 + 两端各自新增」的并集验证。 */
+let initialFields = null;
+try { const rawF = arg('fields', ''); if (rawF) initialFields = JSON.parse(rawF); } catch { initialFields = null; }
 
 const gw = createSharedGateway({
   port, host: '127.0.0.1', initialCoins: coins,
   stateFile: stateFile || null,
   delayMs: Number.isFinite(delayMs) && delayMs > 0 ? delayMs : 0,
   expectedRevisionMode: cas === 'strict' ? 'strict' : 'off',
+  patchMode: patch === 'union' ? 'union' : 'off',
+  initialFields,
 });
 
 const actual = await gw.listen();
