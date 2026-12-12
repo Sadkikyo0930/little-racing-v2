@@ -18,8 +18,6 @@
  * 只增量加入「跨设备单调并集」（见下方 mergeMonotonicMap 段），既有校验与保留语义一律不动。
  */
 
-import { VEHICLE_CATALOG as CATALOG, extractVehicleId as catalogVehicleId } from './racing-vehicle-catalog.mjs';
-
 export const DEFAULT_BASE = 'https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5';
 export const SAVE_VERSION = 4;
 
@@ -161,7 +159,12 @@ export function inspectSave(save) {
  * 为什么必须并集：
  *  - 拉取侧若「服务端有就整块覆盖」，本机尚未上传的新增（另一台设备刚写完的学习/剧情/认领）
  *    会被抹掉；上传侧若「我本地整块覆盖」，又抹掉另一台设备的增量。
- *  - 因此两侧都做键并集；同键冲突按类型单调处理：数值取大（时长/计数不重复累加也不回退）、
+ *  - 因此两侧都做键并集；同键冲突按类型单调处理：数值取大、布尔取或、数组并集、对象递归。
+ *  - **口径限制（SUPERVISOR-1620 第 6 项）**：数值取大对「每日学习时长」只是**下界**——
+ *    两台设备各学 20/30 分钟时，取 30 而不是 50；真实语义应是「两台设备时长相加或按服务端
+ *    会话去重」，本轮**做不到**也不假装做到。因此本模块**不声称精确合并**，也**不触碰**
+ *    1800 秒（30 分钟）每日上限规则：该规则仍由原学习闸门/服务端判定，客户端合并只保证
+ *    「不因另一台设备落后而回退」，绝不抬高或改变闸门阈值。
  *    布尔取或（一旦完成不得因对方缺该键而消失）、数组按 id 并集、对象递归。
  *  - 无法判定（同键一边数字一边对象、或两个不同字符串）→ 保留本地并计 conflicts，交人工复核，
  *    绝不猜、不静默取一边。
@@ -209,68 +212,52 @@ export function unionList(serverValue, localValue) {
   return out;
 }
 
-/* ---------- owned 权益来源核验（SUPERVISOR-1419 第 4 项：不把任意本地车变云端权益） ----------
- * owned 是「花钱/赚来的车辆权益」，不能仅凭 localStorage 里出现某车 id 就当权益上传。
- * 允许上传的本地权益必须同时满足：
- *   (1) 车型在真实目录 VEHICLE_CATALOG 内（真实打包车型，非臆造 id）；
- *   (2) 本地有权益来源证据：tx 里存在该车的 purchase / grant / import / story / reward 记录，
- *       或 reward-ledger / claims 里有指向该车的条目。
- * 其余一律不上传，并在返回值里列出被拒 id 与原因，交给回执/家长，不静默吞掉。
+/* ---------- owned 权益来源核验（SUPERVISOR-1620 `7648108167` 第 4 项） ----------
+ * 上一版用「本地 tx / reward-ledger / claims」当权益凭据 —— 那只证明**本机**出现过该记录，
+ * 既不证明家庭归属，也不是服务端授权凭证；本地存储可被任意写入，据此授云权益等于把注入变成权益。
+ * 本轮改为**只认服务端**：
+ *   可同步 owned = 服务端本次返回的 owned ∪（本地 owned ∩ 服务端曾确认过的 id）。
+ * 「曾确认」集合 `lrv2.sync.owned.confirmed` 只在**服务端响应成功落盘**时由响应内容生成，
+ * 不接受任何本地购买记录作证据；真实购车权益由服务端按 purchase 事件判定后下发，客户端不授权益。
+ * 生日车恒剔除；被拒 id 与原因回传（owned_dropped），不静默吞掉。
  */
-const ENTITLEMENT_TX_KINDS = new Set(['purchase', 'grant', 'import', 'story', 'reward', 'race']);
+export const OWNED_CONFIRMED_KEY = 'lrv2.sync.owned.confirmed';
 
-/** 本地证据集合：{ids:Set, reasons:Map} */
-export function localEntitlementEvidence(local) {
-  const l = asObj(local);
-  const reasons = new Map();
-  const note = (id, why) => {
-    const v = String(id || '');
-    if (!v) return;
-    if (!reasons.has(v)) reasons.set(v, new Set());
-    reasons.get(v).add(why);
-  };
-  for (const t0 of asArr(l.tx)) {
-    const t = asObj(t0);
-    const kind = String(t.kind || '');
-    const vid = catalogVehicleId(t);
-    if (!vid) continue;
-    if (ENTITLEMENT_TX_KINDS.has(kind)) note(vid, 'tx:' + kind);
-  }
-  for (const k of Object.keys(asObj(l.rewardLedger))) {
-    const holder = catalogVehicleId({ vehicle: k }) || catalogVehicleId({ reason: k }) ||
-      (k.startsWith('purchase:') ? k.slice('purchase:'.length) : null);
-    if (holder) note(holder, 'reward_ledger');
-  }
-  for (const c of asArr(l.claims)) {
-    const vid = catalogVehicleId(asObj(c));
-    if (vid) note(vid, 'claim');
-  }
-  return { ids: new Set(reasons.keys()), reasons };
+/** 读取「服务端曾确认过的车辆权益」集合 */
+export function readConfirmedOwned(storage) {
+  return asArr(safeParse(storage.getItem(OWNED_CONFIRMED_KEY), []));
+}
+
+/** 只在服务端响应成功落盘后调用：用响应里的 owned 覆盖确认集合（不做本地并集） */
+export function writeConfirmedOwned(storage, serverOwned) {
+  const ids = Object.keys(asObj(serverOwned)).filter(id => !BIRTHDAY_IDS.includes(id));
+  storage.setItem(OWNED_CONFIRMED_KEY, JSON.stringify(ids));
+  return ids.length;
 }
 
 /**
  * 计算可安全同步的 owned：
- *   服务端 owned（权威）∪ 本地有目录+来源证据的权益；生日车一律剔除。
- * 返回 {owned, dropped:[{id, reason}], sources}
+ *   服务端 owned（权威）∪（本地 owned ∩ 服务端曾确认）；生日车一律剔除。
+ * 返回 {owned, dropped:[{id, reason}], confirmed}
  */
-export function resolveOwned(serverOwned, local) {
+export function resolveOwned(serverOwned, local, confirmed = []) {
   const out = {};
   for (const [id, v] of Object.entries(asObj(serverOwned))) {
     if (BIRTHDAY_IDS.includes(id)) continue;
     out[id] = v;
   }
-  const ev = localEntitlementEvidence(local);
+  const authorized = new Set(asArr(confirmed).map(x => String(x)));
   const dropped = [];
   for (const [id, v] of Object.entries(asObj(asObj(local).owned))) {
     if (BIRTHDAY_IDS.includes(id)) continue;
     if (id in out) continue;
-    if (!CATALOG[id]) { dropped.push({ id, reason: 'NOT_IN_VERIFIED_CATALOG' }); continue; }
-    // 默认赠送车型（red）无需购买凭据；其余车型必须有本地来源证据
-    if (CATALOG[id].unlock === 'default') { out[id] = v; continue; }
-    if (!ev.ids.has(id)) { dropped.push({ id, reason: 'NO_LOCAL_ENTITLEMENT_EVIDENCE' }); continue; }
+    if (!authorized.has(String(id))) {
+      dropped.push({ id, reason: 'NO_SERVER_AUTHORIZATION' });
+      continue;
+    }
     out[id] = v;
   }
-  return { owned: out, dropped, evidence: [...ev.ids] };
+  return { owned: out, dropped, confirmed: [...authorized] };
 }
 
 /**
@@ -305,10 +292,11 @@ export function writeLocalSave(storage, save) {
 
   let ownedDropped = [];
   if (hasSaveField(s, 'owned') && isPlainObject(s.owned)) {
-    // 服务端 owned 权威；本地只补「目录内 + 有来源证据」的权益（不把任意本地车写成云端权益）
-    const resolved = resolveOwned(s.owned, local);
+    // 服务端 owned 权威；本地只补「服务端曾确认过」的权益（客户端不授权益）
+    const resolved = resolveOwned(s.owned, local, readConfirmedOwned(storage));
     ownedDropped = resolved.dropped;
     written += put('lrv2.garage.owned', resolved.owned);
+    writeConfirmedOwned(storage, s.owned);
   } else { preserved.push('owned'); }
 
   let current = null;
@@ -441,11 +429,15 @@ export function eventsFromTx(tx) {
   return eventsFromTxDetailed(tx).events;
 }
 
-/** 上传补丁用的合并：服务端该字段非空 → 与服务端取单调并集（不覆盖对方新增）；
- *  服务端显式空 → 以本地为准（本地此刻的真实进度），不凭空生成键。 */
-function mapOrEmpty(serverValue, localValue) {
-  const sv = asObj(serverValue);
-  if (!Object.keys(sv).length) return asObj(localValue);
+/** 上传补丁用的合并（主管 7648108167 第 ③ 点）：
+ *   服务端该字段**缺失** → 用本地（没有可矛盾的权威值）；
+ *   服务端该字段**显式空** → 用空（权威清空，绝不上传本地旧键把它复活——与拉取侧口径一致）；
+ *   服务端该字段**有值** → 与服务端取单调并集（不覆盖对方新增）。
+ *  旧实现 `mapOrEmpty(server空 → 取本地)` 与拉取侧「显式空=权威清空」自相矛盾，本轮删除。 */
+function patchMap(serverSave, field, localValue) {
+  if (!hasSaveField(serverSave, field)) return asObj(localValue);
+  const sv = asObj(serverSave[field]);
+  if (!Object.keys(sv).length) return {};
   return mergeMonotonicMap(sv, localValue).value;
 }
 
@@ -453,9 +445,9 @@ function mapOrEmpty(serverValue, localValue) {
  *  serverSave 是本次刚 GET 到的服务端状态：patch 必须与它取并集后再上传，
  *  否则落后设备的一次同步就会把另一台设备新写的学习/剧情/认领记录覆盖掉。
  *  owned 不再「本地全量上传」，只上传「目录内 + 有来源证据」的权益（见 resolveOwned）。 */
-export function buildPatch(local, serverSave) {
+export function buildPatch(local, serverSave, confirmed = []) {
   const l = asObj(local), s = asObj(serverSave);
-  const resolved = resolveOwned(s.owned, l);
+  const resolved = resolveOwned(s.owned, l, confirmed);
   let current = asObj(l.current).vehicle || 'red';
   if (BIRTHDAY_IDS.includes(current)) current = 'red';
   const chRank = v => CH_RANK[CH_STATE.includes(v) ? v : 'idle'];
@@ -468,11 +460,13 @@ export function buildPatch(local, serverSave) {
     current_vehicle: current,
     chapter1_state: chRank(s1) > chRank(lch1) ? s1 : (CH_STATE.includes(lch1) ? lch1 : 'idle'),
     chapter2_state: chRank(s2) > chRank(lch2) ? s2 : (CH_STATE.includes(lch2) ? lch2 : 'idle'),
-    story: mapOrEmpty(s.story, l.story),
-    study: mapOrEmpty(s.study, l.study),
-    achievements: mapOrEmpty(s.achievements, l.achievements),
-    reward_ledger: mapOrEmpty(s.reward_ledger, l.rewardLedger),
-    claims: asArr(s.claims).length ? unionList(asArr(s.claims), asArr(l.claims)).slice(-60) : asArr(l.claims).slice(-60),
+    story: patchMap(s, 'story', l.story),
+    study: patchMap(s, 'study', l.study),
+    achievements: patchMap(s, 'achievements', l.achievements),
+    reward_ledger: patchMap(s, 'reward_ledger', l.rewardLedger),
+    claims: hasSaveField(s, 'claims')
+      ? (asArr(s.claims).length ? unionList(asArr(s.claims), asArr(l.claims)).slice(-60) : [])
+      : asArr(l.claims).slice(-60),
     coin_rewards: unionList(asArr(s.coin_rewards), asArr(asObj(l.coins).appliedRewards)),
   };
 }
@@ -563,7 +557,7 @@ export function createFamilySync(opts = {}) {
     let conflictRetries = 0;
     for (let attempt = 0; attempt < 2; attempt++) {
       // 每轮都按「最新的服务端状态」重建补丁：冲突重试时若沿用旧基线，并集仍会覆盖对方新增
-      const patch = buildPatch(local, serverSave);
+      const patch = buildPatch(local, serverSave, readConfirmedOwned(storage));
       try {
         out = await post('/v1/racing/save/sync', { expected_revision: revision, events, patch });
       } catch (e) {
@@ -695,8 +689,34 @@ export function createFamilySync(opts = {}) {
     const manifest = await hashImpl(keys.map(k => asObj(k).key + ':' + asObj(k).sha256).sort().join('\n'));
     if (manifest !== p.manifestSha256) bad.push({ key: '*', reason: 'MANIFEST_SHA256_MISMATCH' });
     if (bad.length) return { ok: false, reason: 'BACKUP_INTEGRITY_FAILED', written: 0, bad };
+    /* SUPERVISOR-1620 第 5 项：逐键 setItem 遇配额（QuotaExceededError）会**半写**。
+     * 因此写前快照每个键的原值，任一键写失败 → 把已写的键逐键回滚到快照，再如实报告。
+     * 回滚本身也可能因配额失败，所以回滚结果单独回报（rolled_back / rollback_failed），不吞掉。 */
+    const previous = new Map();
+    for (const e0 of keys) { const k = asObj(e0).key; previous.set(k, storage.getItem(k)); }
     let written = 0;
-    for (const e0 of keys) { const e = asObj(e0); storage.setItem(e.key, e.value); written++; }
+    const done = [];
+    try {
+      for (const e0 of keys) {
+        const e = asObj(e0);
+        storage.setItem(e.key, e.value);
+        done.push(e.key);
+        written++;
+      }
+    } catch (err) {
+      const failedKey = done.length < keys.length ? asObj(keys[done.length]).key : null;
+      const rollbackFailed = [];
+      for (const k of done.reverse()) {
+        try {
+          const prev = previous.get(k);
+          if (prev === null || prev === undefined) storage.removeItem(k);
+          else storage.setItem(k, prev);
+        } catch (_) { rollbackFailed.push(k); }
+      }
+      return { ok: false, reason: 'WRITE_FAILED_QUOTA_OR_STORAGE', written: 0, attempted: written,
+        failed_key: failedKey, error: String(err && err.name || err), rolled_back: rollbackFailed.length === 0,
+        rollback_failed: rollbackFailed };
+    }
     return { ok: true, written, device: p.device || null, exportedAt: p.exportedAt || null };
   }
 
@@ -716,7 +736,7 @@ export function createFamilySync(opts = {}) {
     exportRawBackup, uploadBackup, restoreRawBackup, getMigrationReport, confirmMigration,
     readLocalSave: () => readLocalSave(storage),
     writeLocalSave: s => writeLocalSave(storage, s),
-    buildPatch: serverSave => buildPatch(readLocalSave(storage), serverSave),
+    buildPatch: serverSave => buildPatch(readLocalSave(storage), serverSave, readConfirmedOwned(storage)),
     getState: () => asObj(safeParse(storage.getItem(STATE_KEY), {})),
     deviceReady: Boolean(deviceToken),
   };

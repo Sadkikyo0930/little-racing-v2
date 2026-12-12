@@ -1,7 +1,7 @@
 {
   "tool": "racing-cd20-prodblock-probe",
-  "at": "2026-12-12T08:15:51.750Z",
-  "origin": "http://127.0.0.1:53482",
+  "at": "2026-12-12T08:23:41.044Z",
+  "origin": "http://127.0.0.1:53936",
   "chromium": "C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe",
   "prodBase": "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5",
   "checks": [
@@ -10,7 +10,7 @@
       "name": "真实游戏页在隔离 origin 打开",
       "pass": true,
       "detail": {
-        "origin": "http://127.0.0.1:53482"
+        "origin": "http://127.0.0.1:53936"
       }
     },
     {
