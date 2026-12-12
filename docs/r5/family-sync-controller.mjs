@@ -1,5 +1,6 @@
-import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTx, buildPatch,
-  SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
+import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTxDetailed, buildPatch,
+  missingAuthoritativeFields, inspectSave, classifyTx, TX_SKIP_REASONS, SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
+import {retainRejected, replayRejected, bridgeCloudCoins} from './sync-retry.mjs';
 
 // The production family's ID is not a test fixture. Tests must inject the isolated family.
 export const PRODUCTION_FAMILY = 'little-growth-family-001';
@@ -7,6 +8,29 @@ export const TEST_FAMILY = 'r5-selftest-family';
 export const JOURNAL = 'lrv2.sync.journal.v1';
 const parse = (s, fallback) => { try { return JSON.parse(s) ?? fallback; } catch { return fallback; } };
 const copy = x => JSON.parse(JSON.stringify(x));
+/**
+ * REVIEW-RG（RF-F2）：旧版把「生日车事件按设计不上送」当成 LOCAL_EVENT_INVALID 入 quarantined
+ * 并置 blocked=REVIEW_REQUIRED，于是一台设备只要出现过一条合法排除记录，整机同步永久卡住。
+ * 这里把历史 journal 里的这类记录一次性归位到 excluded（保留原始 tx 供审计），
+ * 只有「真正的脏 tx」才继续留在 quarantined 等家长检查。
+ */
+function normalizeExcluded(journal) {
+  if (!journal || !Array.isArray(journal.quarantined) || !journal.quarantined.length) return false;
+  const keep = [], moved = [];
+  for (const q of journal.quarantined) {
+    if (q && q.reason === 'LOCAL_EVENT_INVALID' && classifyTx(q.event).outcome === 'birthday_excluded') {
+      moved.push({event: q.event, reason: TX_SKIP_REASONS.BIRTHDAY_EXCLUDED, at: q.at || Date.now()});
+      continue;
+    }
+    keep.push(q);
+  }
+  if (!moved.length) return false;
+  journal.quarantined = keep;
+  journal.excluded = [...(journal.excluded || []), ...moved];
+  if (!keep.length && journal.blocked === 'REVIEW_REQUIRED') delete journal.blocked;
+  return true;
+}
+
 const memory = initial => {
   const m = new Map(Object.entries(initial));
   return {getItem: k => m.get(k) ?? null, setItem: (k,v) => m.set(k,String(v)), removeItem: k => m.delete(k)};
@@ -25,16 +49,31 @@ export function hasOldProgress(storage) {
 // observation and a frozen storage snapshot so an in-flight response cannot erase
 // newer gameplay. No migration, backup upload or production-family write exists here.
 export function createSyncController({storage, fetchImpl = globalThis.fetch.bind(globalThis),
-  baseUrl, deviceToken, expectedFamily = PRODUCTION_FAMILY, onStatus = () => {}, onRestore = () => {}}) {
+  baseUrl, allowedBase, deviceToken, expectedFamily = PRODUCTION_FAMILY, onStatus = () => {}, onRestore = () => {},
+  onEvent = () => {}, verifyApproval}) {
   let journal = parse(storage.getItem(JOURNAL), {joined: false, seen: [], pending: [], current: 'red', currentDirty: false});
   journal.quarantined ||= [];
+  journal.excluded ||= [];
+  if (normalizeExcluded(journal)) storage.setItem(JOURNAL, JSON.stringify(journal));
   let flight, rerun = false, lastStatus;
   const persist = () => storage.setItem(JOURNAL, JSON.stringify(journal));
+  // REWORK-03: never join/sync a production family from this isolated candidate.
+  const productionBlocked = () => expectedFamily === PRODUCTION_FAMILY;
+  const emit = (name, detail) => {
+    storage.setItem('lrv2.sync.last-event', JSON.stringify({name, detail, at: Date.now()}));
+    onEvent(name, detail);
+  };
   const state = (status, extra = {}) => {
     lastStatus = {status, synced: status === 'SYNCED', ...extra};
     storage.setItem('lrv2.sync.state', JSON.stringify(lastStatus)); onStatus(lastStatus); return lastStatus;
   };
   async function guardedFetch(url, init) {
+    // REWORK-05: credentials may NEVER be sent to an arbitrary URL. Only the
+    // explicitly allowlisted isolated gateway base is accepted.
+    const allow = allowedBase || baseUrl;
+    if (!allow || String(url).replace(/\/$/, '') !== String(allow).replace(/\/$/, '') &&
+        !String(url).startsWith(String(allow).replace(/\/$/, '') + '/'))
+      throw new Error('CREDENTIAL_TARGET_NOT_ALLOWLISTED');
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 15000);
     try {
@@ -49,7 +88,13 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       return {ok: true, status: res.status, text: async () => text};
     } finally { clearTimeout(timer); }
   }
-  const base = baseUrl || 'https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5';
+  // REWORK-04: no silent fallback to the real gateway. The isolated candidate
+  // must be given an explicit test base and must never target the production
+  // family. Production defaults are blocked below by productionBlocked().
+  const REAL_GATEWAY = 'https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5';
+  const gatewayBlocked = () => expectedFamily === TEST_FAMILY &&
+    (!baseUrl || String(baseUrl).includes('normal-goose'));
+  const base = gatewayBlocked() ? '' : (baseUrl || REAL_GATEWAY);
   async function getCloud() {
     if (!deviceToken) throw new Error('R5_DEVICE_REQUIRED');
     return JSON.parse(await (await guardedFetch(base + '/v1/racing/save/get', {
@@ -62,9 +107,19 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     for (const tx of local.tx) {
       if (seen.has(tx.id)) continue;
       seen.add(tx.id);
-      const events = eventsFromTx([{...tx, id: tx.syncEventId || tx.id}]);
-      if (!events.length) { journal.quarantined.push({event: copy(tx), reason:'LOCAL_EVENT_INVALID', at:Date.now()}); journal.blocked = 'REVIEW_REQUIRED'; }
-      for (const event of events) if (!journal.pending.some(e => e.event_id === event.event_id)) journal.pending.push(event);
+      // REVIEW-RG（RF-F2）：合法排除（生日车相关，按设计永不上送）与真无效必须分开处置。
+      const detail = eventsFromTxDetailed([{...tx, id: tx.syncEventId || tx.id}]);
+      if (!detail.events.length) {
+        const skip = detail.skipped[0] || {outcome: 'invalid', reason: TX_SKIP_REASONS.INVALID_TX_ID};
+        if (skip.outcome === 'birthday_excluded') {
+          journal.excluded.push({event: copy(tx), reason: skip.reason, at: Date.now()});
+        } else {
+          journal.quarantined.push({event: copy(tx), reason: skip.reason || 'LOCAL_EVENT_INVALID', at: Date.now()});
+          journal.blocked = 'REVIEW_REQUIRED';
+        }
+        continue;
+      }
+      for (const event of detail.events) if (!journal.pending.some(e => e.event_id === event.event_id)) journal.pending.push(event);
     }
     journal.seen = [...seen];
     const current = local.current.vehicle || 'red';
@@ -72,16 +127,25 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     persist();
   }
   async function join({confirmReplace = false} = {}) {
+    if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
+    if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
     if (journal.joined) return sync();
     if (hasOldProgress(storage) && !confirmReplace) return state('LOCAL_SAVE_REVIEW_REQUIRED');
     try {
       const cloud = await getCloud();
       if (cloud.status !== 'OK' || !cloud.save) return state(cloud.status || 'ERROR');
+      // F6b：云端存档缺关键权威字段时拒绝恢复（不写本地、不报 RESTORED），避免「缺字段=空」抹掉旧档。
+      const joinCheck = inspectSave(cloud.save);
+      if (joinCheck.missing.length || joinCheck.invalid.length) {
+        return state(joinCheck.invalid.length ? 'SAVE_INVALID_AUTHORITATIVE' : 'SAVE_INCOMPLETE_AUTHORITATIVE',
+          {missing_authoritative: joinCheck.missing, invalid_authoritative: joinCheck.invalid, phase: 'join'});
+      }
       // Local immutable safety copy precedes any restore. It never goes to cloud.
       storage.setItem('lrv2.garage.backup.cloud-restore.' + Date.now(), JSON.stringify({at:Date.now(),tag:'before-cloud-restore',keys:Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]))}));
       const before = Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]));
       try {
         writeLocalSave(storage, cloud.save);
+        bridgeCloudCoins(storage, cloud.save, emit);
         storage.setItem('lrv2.garage.meta', JSON.stringify({version:4,createdAt:Date.now(),migratedAt:Date.now()}));
         // SDK intentionally preserves .tx; history belongs to the old device,
         // and must never be replayed into the new baseline.
@@ -96,6 +160,8 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     } catch (error) { return state('ERROR', {error: error.message}); }
   }
   async function run(retryBlocked = false) {
+    if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
+    if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
     if (!journal.joined) return join();
     if (journal.blocked && (!retryBlocked || ['REVIEW_REQUIRED','EVENT_CONFLICT'].includes(journal.blocked))) return state(journal.blocked, {queued:journal.pending.length, authoritative_coins:journal.authoritativeCoins});
     // Serialize one browser's calls, including periodic refresh and reconnect.
@@ -123,10 +189,11 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       const result = await api.sync();
       const rejected = (response?.rejected_events || []).filter(r => r.reason !== 'DUPLICATE_EVENT_ID_IN_REQUEST');
       if (rejected.length) {
-        for (const rejection of rejected) journal.quarantined.push({
-          event: copy(journal.pending.find(e => e.event_id === rejection.event_id) || null), ...rejection, at:Date.now()});
-        const dead = new Set(rejected.map(r => r.event_id));
-        journal.pending = journal.pending.filter(e => !dead.has(e.event_id));
+        // REWORK-03: the controller itself uses retainRejected, keeping the FULL
+        // event so a parent-approved replay can really re-submit it.
+        const kept = retainRejected(journal, rejected);
+        journal.quarantined = kept.quarantined;
+        journal.pending = kept.pending;
         journal.blocked = 'REVIEW_REQUIRED'; persist();
       }
       if (response?.status !== 'APPLIED' || !response?.save) {
@@ -138,7 +205,27 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
           authoritative_coins:journal.authoritativeCoins, rejected_events:rejected,
           existing_event_conflicts:response?.existing_event_conflicts || 0});
       }
-      const confirmed = new Set([...(response.applied_events || []), ...(response.duplicate_events || [])]);
+      // REVIEW-F: applied_events/duplicate_events may be id strings or {event_id} objects.
+      // Normalise to ids; keep all 09D safety guards (productionBlocked/gatewayBlocked/allowedBase/sync-retry).
+      const confirmedIds = (arr) => (Array.isArray(arr) ? arr : [])
+        .map(x => (typeof x === 'string' ? x : (x && typeof x === 'object' ? x.event_id : '')))
+        .filter(x => typeof x === 'string' && x.length > 0);
+      const confirmed = new Set([...confirmedIds(response.applied_events), ...confirmedIds(response.duplicate_events)]);
+      /* CLOSEOUT-20261210：事件出队与存档写入的先后关系
+       *   1) 先判 response.save 是否「完整 + 类型合法」。不可用 → 立即返回，**不出队**，
+       *      队列保留原事件（event_id 幂等，下轮重发不会被重复入账），本地存档不动；
+       *   2) 通过校验后才出队 → 再写本地。因此任何「部分响应 / 脏值响应」都不会
+       *      出现「事件已被清掉但存档没落地」；
+       *   3) 本地写入失败时回滚全部 SYNC_KEYS 并报 ERROR（此时事件已出队，但服务端已确认入账，
+       *      权威余额会随下一次 GET 回读，不会丢钱）。 */
+      const saveCheck = inspectSave(response.save);
+      if (!saveCheck.ok) {
+        journal.blocked = saveCheck.invalid.length ? 'SAVE_INVALID_AUTHORITATIVE' : 'SAVE_INCOMPLETE_AUTHORITATIVE';
+        persist();
+        return state(journal.blocked, {missing_authoritative: saveCheck.missing,
+          invalid_authoritative: saveCheck.invalid, queued: journal.pending.length,
+          reason: 'PARTIAL_OR_INVALID_AUTHORITATIVE_SAVE'});
+      }
       capture();
       journal.pending = journal.pending.filter(e => !confirmed.has(e.event_id)); persist();
       if (rejected.length || (response.warnings || []).length) {
@@ -150,12 +237,20 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
       const before = Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]));
       try {
         writeLocalSave(storage, response.save);
+        // REWORK-03: cloud authoritative coins are actually bridged into the
+        // local game key by the controller, not only by a test helper.
+        const bridged = bridgeCloudCoins(storage, response.save, emit);
+        journal.coinBridge = {at: Date.now(), ok: bridged.ok, coins: bridged.coins ?? null};
         journal.current = readLocalSave(storage).current.vehicle || 'red'; journal.currentDirty = false; delete journal.blocked; delete journal.authoritativeCoins; persist();
       } catch (error) {
         for (const [k,v] of Object.entries(before)) v == null ? storage.removeItem(k) : storage.setItem(k,v);
         return state('ERROR', {error: 'LOCAL_RESTORE_FAILED'});
       }
       onRestore();
+      // F6b：写回后若仍缺关键权威字段，沿用客户端判定，不把本次结果报成 SYNCED。
+      if (result.status !== 'SYNCED') return state('SAVE_INCOMPLETE_AUTHORITATIVE', {
+        missing_authoritative: result.missing_authoritative || [],
+        invalid_authoritative: result.invalid_authoritative || [], revision: result.revision, queued: 0});
       return state('SYNCED', {revision: result.revision, queued: 0});
     }
     return state('PENDING', {queued: journal.pending.length});
@@ -170,6 +265,16 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   }
   return {join, sync, capture, getState: () => lastStatus, joined: () => journal.joined,
     blocked: () => journal.blocked || null, pending: () => copy(journal.pending), quarantined: () => copy(journal.quarantined),
+    excluded: () => copy(journal.excluded || []),
+    replayQuarantined(eventIds, approval) {
+      // REWORK-04: real parent-session token required; a bare button string is
+      // rejected by replayRejected once a verifier is supplied.
+      const result = replayRejected(journal, eventIds, approval, verifyApproval);
+      if (!result.ok) return result;
+      journal = result.journal; persist(); state('PENDING', {queued: journal.pending.length});
+      emit('r5-sync-replay', {eventIds: [...eventIds], account: approval?.account || null});
+      return result;
+    },
     queueEvent(event) { if (!journal.joined) throw new Error('RESTORE_REQUIRED'); journal.pending.push(copy(event)); persist(); state('PENDING'); },
     exportPending: () => JSON.stringify({journal, raw:Object.fromEntries(SYNC_KEYS.map(k => [k,storage.getItem(k)]))},null,2)};
 }

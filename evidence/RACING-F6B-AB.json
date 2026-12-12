@@ -1,0 +1,117 @@
+{
+  "scenarioA_partial_save": [
+    {
+      "label": "before(ea21e0d0)",
+      "status": "SYNCED",
+      "synced": true,
+      "coins_state": 5120,
+      "local_coins": 5120,
+      "story": {},
+      "study": {},
+      "claims_len": 0,
+      "achievements": {},
+      "ledger": {},
+      "items": {
+        "boost": 2
+      },
+      "fragments": {
+        "ferrari": 4
+      },
+      "chapter1": "idle",
+      "r5_device": "dev-A",
+      "requests": [
+        "/v1/racing/save/get",
+        "/v1/racing/save/sync"
+      ]
+    },
+    {
+      "label": "after(candidate)",
+      "status": "SYNCED",
+      "synced": true,
+      "coins_state": 5120,
+      "local_coins": 5120,
+      "story": {
+        "ch1": 3
+      },
+      "study": {
+        "math": 20
+      },
+      "claims_len": 1,
+      "achievements": {
+        "firstWin": 1
+      },
+      "ledger": {
+        "reward-1": 1
+      },
+      "items": {
+        "boost": 2
+      },
+      "fragments": {
+        "ferrari": 4
+      },
+      "chapter1": "playing",
+      "r5_device": "dev-A",
+      "requests": [
+        "/v1/racing/save/get",
+        "/v1/racing/save/sync"
+      ]
+    }
+  ],
+  "scenarioB_missing_coins": [
+    {
+      "label": "before(ea21e0d0)",
+      "status": "SYNCED",
+      "synced": true,
+      "coins_state": 0,
+      "local_coins": 0,
+      "story": {},
+      "study": {},
+      "claims_len": 0,
+      "achievements": {},
+      "ledger": {},
+      "items": {
+        "boost": 2
+      },
+      "fragments": {
+        "ferrari": 4
+      },
+      "chapter1": "idle",
+      "r5_device": "dev-A",
+      "requests": [
+        "/v1/racing/save/get",
+        "/v1/racing/save/sync"
+      ]
+    },
+    {
+      "label": "after(candidate)",
+      "status": "SAVE_INCOMPLETE_AUTHORITATIVE",
+      "synced": false,
+      "coins_state": null,
+      "local_coins": 5000,
+      "story": {},
+      "study": {
+        "math": 20
+      },
+      "claims_len": 1,
+      "achievements": {
+        "firstWin": 1
+      },
+      "ledger": {
+        "reward-1": 1
+      },
+      "items": {
+        "boost": 2
+      },
+      "fragments": {
+        "ferrari": 4
+      },
+      "chapter1": "playing",
+      "r5_device": "dev-A",
+      "requests": [
+        "/v1/racing/save/get",
+        "/v1/racing/save/sync",
+        "/v1/racing/save/get"
+      ]
+    }
+  ]
+}

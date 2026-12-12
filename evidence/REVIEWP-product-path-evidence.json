@@ -1,0 +1,173 @@
+{
+  "at": "2026-12-09T04:11:51.366Z",
+  "mode": "run",
+  "origin": "http://127.0.0.1:59824",
+  "gatewayDelayMs": 1500,
+  "initialCoins": 5000,
+  "passed": 16,
+  "total": 16,
+  "results": [
+    {
+      "id": "P1.1 触发器由产品启动路径 prepareFamilyPreview 安装",
+      "ok": true,
+      "detail": {
+        "installSite": "family-preview.prepareFamilyPreview",
+        "prefix": "r5.isolation.mom-phone-01."
+      }
+    },
+    {
+      "id": "P1.2 未走 official-entry-isolated（__R5_OFFICIAL_STARTUP__ 不存在）",
+      "ok": true,
+      "detail": {
+        "isolatedEntryUsed": false
+      }
+    },
+    {
+      "id": "P1.3 join 后本地余额与云端一致",
+      "ok": true,
+      "detail": {
+        "local": 5000,
+        "expect": 5000
+      }
+    },
+    {
+      "id": "P1.4 普通 Storage（localStorage.setItem）拦截在真实浏览器确实收到写入",
+      "ok": true,
+      "detail": {
+        "globalWrites": 15,
+        "viewWrites": 0,
+        "watchedWrites": 6
+      }
+    },
+    {
+      "id": "P1.5 事务后自动上云（无刷新、无手动 sync；时延含网关 1500ms 注入延迟）",
+      "ok": true,
+      "detail": {
+        "cloud": 5040,
+        "expect": 5040,
+        "latencyMs": 5497,
+        "syncs": 1,
+        "lastSyncStatus": null
+      }
+    },
+    {
+      "id": "P1.6 云端账本只记 1 条事件（+40 恰好一次）",
+      "ok": true,
+      "detail": {
+        "ledger": 1,
+        "revision": 2
+      }
+    },
+    {
+      "id": "P1.7 购买事务自动上云（3540 + 服务端 owned moto + 账本 2 条）",
+      "ok": true,
+      "detail": {
+        "cloud": 3540,
+        "owned": [
+          "moto"
+        ],
+        "ledger": 2
+      }
+    },
+    {
+      "id": "P2a 同步进行中第二笔交易不丢不重（云端 3540+20+5=3565）",
+      "ok": true,
+      "detail": {
+        "cloud": 3565,
+        "expect": 3565,
+        "inflight": {
+          "syncsBefore": 2,
+          "inflightAt": 3,
+          "secondCommitCoins": 3565
+        }
+      }
+    },
+    {
+      "id": "P2a-2 云端账本事件数 = 4（+40 / -1500 / +20 / +5 各一次）",
+      "ok": true,
+      "detail": {
+        "ledger": 4
+      }
+    },
+    {
+      "id": "P2c 旧档不被静默上传、云端不被旧档覆盖（出现家长检查闸门，云端仍 3565）",
+      "ok": true,
+      "detail": {
+        "reviewShown": true,
+        "cloud": 3565,
+        "local": 9999
+      }
+    },
+    {
+      "id": "P2d 失败后本地已写入、事件留在 pending、云端未变",
+      "ok": true,
+      "detail": {
+        "pending": 1,
+        "cloud": 3565,
+        "local": 3576
+      }
+    },
+    {
+      "id": "P2d-2 恢复后只入账一次（云端 3565+11=3576，账本 5 条）",
+      "ok": true,
+      "detail": {
+        "cloud": 3576,
+        "ledger": 5
+      }
+    },
+    {
+      "id": "P2b 去抖窗口内关闭不丢事件（重开后收敛为 3583，仅入账一次）",
+      "ok": true,
+      "detail": {
+        "beforeClose": 3576,
+        "after": 3583,
+        "recoveryMs": 3284,
+        "ledger": 6,
+        "expect": 3583
+      }
+    },
+    {
+      "id": "P2e 三台设备（妈妈/外婆/iPad）独立上下文读回一致（3583 + moto）",
+      "ok": true,
+      "detail": {
+        "妈妈手机": {
+          "coins": 3583,
+          "owned": [
+            "moto"
+          ],
+          "pending": 0
+        },
+        "外婆手机": {
+          "coins": 3583,
+          "owned": [
+            "moto"
+          ],
+          "pending": 0
+        },
+        "iPad": {
+          "coins": 3583,
+          "owned": [
+            "moto"
+          ],
+          "pending": 0
+        }
+      }
+    },
+    {
+      "id": "P1.8 零直连生产请求（生产域名由宿主路由改写为本机）",
+      "ok": true,
+      "detail": {
+        "prodRerouted": 8,
+        "externalBlocked": 0,
+        "prodPathHits": 0
+      }
+    },
+    {
+      "id": "P1.9 无页面脚本错误",
+      "ok": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ]
+}

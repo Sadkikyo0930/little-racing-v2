@@ -1,0 +1,84 @@
+{
+  "at": "2026-12-09T11:19:46.867Z",
+  "origin": "http://192.168.10.2:59974",
+  "results": [
+    {
+      "name": "入口监听在局域网地址（非 127.0.0.1）",
+      "ok": true,
+      "detail": "192.168.10.2"
+    },
+    {
+      "name": "设备[妈妈手机] 页面可打开",
+      "ok": true,
+      "detail": "<LAN>/acceptance-3device.html?device=iso-device-mom"
+    },
+    {
+      "name": "设备[妈妈手机] 隔离配置在局域网 origin 生效",
+      "ok": true,
+      "detail": "reason=null ns=mom-phone-01"
+    },
+    {
+      "name": "设备[妈妈手机] 零生产后端请求尝试",
+      "ok": true,
+      "detail": "prodAttempts=0",
+      "prodAttempts": [],
+      "thirdParty": [
+        "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap"
+      ]
+    },
+    {
+      "name": "设备[妈妈手机] 局域网下真实 join 成功（synced）",
+      "ok": true,
+      "detail": "{\"status\":\"SYNCED\",\"synced\":true,\"revision\":3}"
+    },
+    {
+      "name": "设备[外婆手机] 页面可打开",
+      "ok": true,
+      "detail": "<LAN>/acceptance-3device.html?device=iso-device-grandma"
+    },
+    {
+      "name": "设备[外婆手机] 隔离配置在局域网 origin 生效",
+      "ok": true,
+      "detail": "reason=null ns=grandma-phone-01"
+    },
+    {
+      "name": "设备[外婆手机] 零生产后端请求尝试",
+      "ok": true,
+      "detail": "prodAttempts=0",
+      "prodAttempts": [],
+      "thirdParty": [
+        "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap"
+      ]
+    },
+    {
+      "name": "设备[外婆手机] 局域网下真实 join 成功（synced）",
+      "ok": true,
+      "detail": "{\"status\":\"SYNCED\",\"synced\":true,\"revision\":5}"
+    },
+    {
+      "name": "设备[iPad] 页面可打开",
+      "ok": true,
+      "detail": "<LAN>/acceptance-3device.html?device=iso-device-ipad"
+    },
+    {
+      "name": "设备[iPad] 隔离配置在局域网 origin 生效",
+      "ok": true,
+      "detail": "reason=null ns=ipad-tablet-01"
+    },
+    {
+      "name": "设备[iPad] 零生产后端请求尝试",
+      "ok": true,
+      "detail": "prodAttempts=0",
+      "prodAttempts": [],
+      "thirdParty": [
+        "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap"
+      ]
+    },
+    {
+      "name": "设备[iPad] 局域网下真实 join 成功（synced）",
+      "ok": true,
+      "detail": "{\"status\":\"SYNCED\",\"synced\":true,\"revision\":7}"
+    }
+  ],
+  "failed": 0
+}

@@ -1,0 +1,84 @@
+{
+  "tool": "racing-cd20-prodblock-probe",
+  "at": "2026-12-12T08:15:51.750Z",
+  "origin": "http://127.0.0.1:53482",
+  "chromium": "C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe",
+  "prodBase": "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5",
+  "checks": [
+    {
+      "id": "C1",
+      "name": "真实游戏页在隔离 origin 打开",
+      "pass": true,
+      "detail": {
+        "origin": "http://127.0.0.1:53482"
+      }
+    },
+    {
+      "id": "C2",
+      "name": "CD-20a 生产 family 默认拒同步（SYNC_DISABLED_PROD）",
+      "pass": true,
+      "detail": {
+        "status": "SYNC_DISABLED_PROD",
+        "synced": false,
+        "family": "little-growth-family-001"
+      }
+    },
+    {
+      "id": "C3",
+      "name": "CD-20b 生产 family 下 join() 零 fetch",
+      "pass": true,
+      "detail": {
+        "fetchCalls": 0
+      }
+    },
+    {
+      "id": "C4",
+      "name": "CD-20c 测试 family 指向生产网关 → join() 被本地拦截",
+      "pass": true,
+      "detail": {
+        "status": "SYNC_DISABLED_PROD",
+        "synced": false,
+        "reason": "REAL_GATEWAY_FALLBACK_BLOCKED"
+      }
+    },
+    {
+      "id": "C5",
+      "name": "CD-20d 生产网关回退拦截后 sync() 也零 fetch",
+      "pass": true,
+      "detail": {
+        "status": "SYNC_DISABLED_PROD",
+        "synced": false,
+        "reason": "REAL_GATEWAY_FALLBACK_BLOCKED"
+      }
+    },
+    {
+      "id": "C6",
+      "name": "CD-20 生产 baseUrl 全程零 fetch",
+      "pass": true,
+      "detail": {
+        "fetchCalls": 0
+      }
+    },
+    {
+      "id": "C7",
+      "name": "隔离网关零生产目标命中",
+      "pass": true,
+      "detail": {
+        "productionHits": 0
+      }
+    },
+    {
+      "id": "C8",
+      "name": "页面无脚本错误",
+      "pass": true,
+      "detail": {
+        "count": 0,
+        "first": []
+      }
+    }
+  ],
+  "passed": 8,
+  "total": 8,
+  "note": "controller fetchImpl 注入为计数即抛：任何真实请求都会立即失败并计数，不会真的打到生产域名。",
+  "pageErrors": []
+}

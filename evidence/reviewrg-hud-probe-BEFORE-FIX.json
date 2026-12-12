@@ -1,0 +1,117 @@
+{
+  "startedAt": "2026-12-11T02:25:23.286Z",
+  "origin": "http://127.0.0.1:59830",
+  "checks": [
+    {
+      "id": "R1",
+      "name": "妈妈手机真实游戏页启动（隔离入口 OFFICIAL_STARTUP）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "reason": "OFFICIAL_STARTUP",
+        "join": "RESTORED",
+        "sync": "SYNCED",
+        "entryOk": true,
+        "ms": 295
+      }
+    },
+    {
+      "id": "R2",
+      "name": "首屏（云端 5000，join RESTORED）HUD = 5000",
+      "pass": true,
+      "detail": {
+        "hud": "5,000",
+        "storage": 5000
+      }
+    },
+    {
+      "id": "R3",
+      "name": "外婆设备真实购买 moto −1500 被网关接受（云端 3500）",
+      "pass": true,
+      "detail": {
+        "http": 200,
+        "status": "APPLIED",
+        "balance": 3500
+      }
+    },
+    {
+      "id": "R4",
+      "name": "妈妈同步后本地存档 = 权威 3500",
+      "pass": true,
+      "detail": {
+        "storage": 3500,
+        "sync": "SYNCED"
+      }
+    },
+    {
+      "id": "R5",
+      "name": "妈妈运行中 HUD 跟随权威值变为 3500（未重载页面）",
+      "pass": false,
+      "detail": {
+        "hud": "5,000",
+        "expected": 3500,
+        "ms": 20219,
+        "sameDocument": true
+      }
+    },
+    {
+      "id": "R6",
+      "name": "权威存档落地时真实派发既有 r5-family-restored 通知",
+      "pass": false,
+      "detail": null
+    },
+    {
+      "id": "R7",
+      "name": "妈妈真实比赛奖励 +30 上送后云端 3530、本地 3530",
+      "pass": true,
+      "detail": {
+        "storage": 3530,
+        "queued": 0,
+        "txCount": 1,
+        "sync": "SYNCED"
+      }
+    },
+    {
+      "id": "R8",
+      "name": "妈妈运行中 HUD 跟随权威值变为 3530",
+      "pass": false,
+      "detail": {
+        "hud": "5,000",
+        "expected": 3530,
+        "ms": 20218
+      }
+    },
+    {
+      "id": "R9",
+      "name": "生产域名调用全部被本机改写（零外网字节、零放行外网请求）",
+      "pass": true,
+      "detail": {
+        "prodRerouted": 7,
+        "externalBlocked": 0,
+        "localRequests": 7
+      }
+    },
+    {
+      "id": "R10",
+      "name": "页面无脚本错误（仅隔离侧拒绝类日志不计）",
+      "pass": true,
+      "detail": {
+        "errors": [],
+        "count": 0
+      }
+    }
+  ],
+  "passed": 7,
+  "total": 10,
+  "gateway": {
+    "balance": 3530,
+    "revision": 5,
+    "applied": 2
+  },
+  "hud": {
+    "initial": "5,000",
+    "afterSpend": "5,000",
+    "afterRace": "5,000"
+  },
+  "pageErrors": []
+}
