@@ -188,6 +188,85 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
     try { localStorage.setItem(RESTORE_GATE_KEY, JSON.stringify(next)); return {ok:true, gate:next}; }
     catch(e){ return {ok:false, error:String((e&&e.message)||e)}; }
   }
+  /* GATE-RECOVERY（2026-12-13）：恢复把存档写对、但日志失效失败时会留下 phase=applying 的门禁。
+     旧版此处的建议是「手动清空站点数据」—— 用一个整档丢失去解一个档其实已经写对的锁。
+     新口径：先只读分类，只有在「有证据证明替换已实质完成」时才允许家长确认解除；
+     证据不足（可能半写）一律拒绝解除，改为「重新恢复同一份备份文件」（幂等且带双重校验）。 */
+  function assessRestoreGatePage(){
+    var gate=null; try{ gate=JSON.parse(localStorage.getItem(RESTORE_GATE_KEY)||'null'); }catch(e){ gate=null; }
+    if(!gate || gate.phase!=='applying') return {blocking:false, gate:gate, classification:null};
+    var journal=null; try{ journal=JSON.parse(localStorage.getItem(SYNC_JOURNAL_KEY)||'null'); }catch(e){ journal=null; }
+    var review=null; try{ review=JSON.parse(localStorage.getItem(RESTORE_REVIEW_KEY)||'null'); }catch(e){ review=null; }
+    var generation=readGeneration();
+    var inv=journal&&journal.invalidated;
+    var invAt=(inv&&typeof inv.at==='string')?inv.at:null;
+    var gateAt=(typeof gate.at==='string')?gate.at:null;
+    var newer=!!(invAt&&gateAt&&invAt>=gateAt);
+    var applied=!!(newer && journal.joined===false && review &&
+      Number(review.generation)===generation && generation>0);
+    return { blocking:true, gate:gate,
+      classification: applied?'APPLIED_UNCOMMITTED':'INTERRUPTED',
+      evidence:{ gate_at:gateAt, journal_invalidated_at:invAt, generation:generation,
+        newer_than_gate:newer, journal_joined:journal?journal.joined:null, review_marker:!!review } };
+  }
+  function resolveRestoreGatePage(a){
+    if(!a || a.classification!=='APPLIED_UNCOMMITTED')
+      return {ok:false, reason:'REAPPLY_SAME_BACKUP_REQUIRED', classification:a?a.classification:null};
+    var snapKey='lrv2.garage.backup.gate-resolve.'+Date.now();
+    var snap={at:Date.now(), tag:'before-gate-resolve', gate:a.gate, evidence:a.evidence, keys:{}};
+    try{
+      for(var i=0;i<RESET_KEYS.length;i++){ var k=RESET_KEYS[i]; snap.keys[k]=localStorage.getItem(k); }
+      localStorage.setItem(snapKey, JSON.stringify(snap));
+    }catch(e){ return {ok:false, reason:'SNAPSHOT_WRITE_FAILED', error:String((e&&e.message)||e)}; }
+    if(localStorage.getItem(snapKey)==null) return {ok:false, reason:'SNAPSHOT_WRITE_FAILED', error:'SNAPSHOT_NOT_READABLE'};
+    var fin=finishRestoreGate({id:a.gate.id, at:a.gate.at, source:a.gate.source||'backup-restore.html'},
+      'completed-after-crash', {reason:'RESOLVE_APPLIED', resolved_at:new Date().toISOString(), snapshot:snapKey,
+        classification:a.classification});
+    if(!fin.ok) return {ok:false, reason:'GATE_RESOLVE_WRITE_FAILED', error:fin.error||null, snapshot:snapKey};
+    var back=null; try{ back=JSON.parse(localStorage.getItem(RESTORE_GATE_KEY)||'null'); }catch(e){ back=null; }
+    if(!back || back.id!==a.gate.id || back.phase!=='completed-after-crash')
+      return {ok:false, reason:'GATE_RESOLVE_NOT_PERSISTED', snapshot:snapKey};
+    return {ok:true, snapshot:snapKey, phase:'completed-after-crash',
+      review_still_required:(localStorage.getItem(RESTORE_REVIEW_KEY)!=null)};
+  }
+  function renderGateBanner(){
+    var old=document.getElementById('gateLock'); if(old){ old.parentNode.removeChild(old); }
+    var a=assessRestoreGatePage(); if(!a.blocking) return;
+    var box=document.createElement('div');
+    box.id='gateLock';
+    box.style.cssText='margin:0 0 18px;padding:14px 16px;border-radius:10px;border:2px solid #c62828;background:#fff5f5;color:#40110f;font:14px/1.6 system-ui,sans-serif';
+    var html='<b style="color:#c62828">同步已锁定：上一次存档替换没有走完（门禁记录为 applying）。</b>';
+    html+='<div style="margin-top:6px">判断：<code>'+escapeHtml(a.classification)+'</code>'
+      + '（门禁 id '+escapeHtml(String(a.gate&&a.gate.id))+'，开始于 '+escapeHtml(String(a.evidence.gate_at))+'；'
+      + '同步日志失效时间 '+escapeHtml(String(a.evidence.journal_invalidated_at||'无'))+'，代际 '+a.evidence.generation+'）</div>';
+    if(a.classification==='APPLIED_UNCOMMITTED'){
+      html+='<div style="margin-top:6px">备份内容已写入并已通过恢复后逐键校验，只是收尾那步没落盘。'
+        + '可以家长确认后解除锁定：<b>不写任何存档键</b>，先在本机留一份快照，解除后仍需家长在游戏内确认才恢复同步。</div>'
+        + '<div style="margin-top:10px"><button id="btnGateResolve" style="font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #c62828;background:#c62828;color:#fff;cursor:pointer">家长确认：以本机当前存档为准，解除同步锁定</button></div>';
+    }else{
+      html+='<div style="margin-top:6px">本机可能只写了一半，<b>不能凭现有信息判断哪一份才是对的</b>，因此不支持直接解除。'
+        + '恢复办法：在上面②里<b>重新选择同一份备份文件再恢复一次</b>—— 恢复是幂等的、前后各校验一次 SHA-256，不会丢数据。</div>';
+    }
+    html+='<div style="margin-top:8px;color:#6b3b36"><b>不要清空站点数据</b>：那会把存档、备份前缀与审计一起删掉，且无法撤销。</div>';
+    box.innerHTML=html;
+    var first=document.querySelector('body > *');
+    if(first && first.parentNode) first.parentNode.insertBefore(box, first); else document.body.appendChild(box);
+    var btn=document.getElementById('btnGateResolve');
+    if(btn) btn.onclick=function(){
+      var a2=assessRestoreGatePage();
+      if(!confirm('确认解除同步锁定？\n\n这不会改动你当前的赛车存档，只把「上次替换未完成」的门禁标记收尾，\n并在本机留一份快照；解除后游戏内仍需家长确认才恢复同步。')) return;
+      var r=resolveRestoreGatePage(a2);
+      if(!r.ok){
+        setStatus('<b class="bad">解除失败：'+escapeHtml(r.reason)+(r.error?('（'+escapeHtml(r.error)+'）'):'')+'</b>'
+          + (r.reason==='REAPPLY_SAME_BACKUP_REQUIRED'?'：请改为重新恢复同一份备份文件。':''),'bad');
+        return;
+      }
+      setStatus('<b class="ok">已解除同步锁定（门禁 completed-after-crash）。</b>未写入任何存档键；快照：'+escapeHtml(r.snapshot)
+        + '。同步仍需家长在游戏内确认一次，才会重新连云端。','ok');
+      renderGateBanner();
+    };
+  }
+
   function invalidateSyncJournal(reason){
     var prev = null;
     try { prev = JSON.parse(localStorage.getItem(SYNC_JOURNAL_KEY) || 'null'); } catch(e){ prev = null; }
@@ -472,7 +551,7 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
       '恢复前校验 '+r.preChecked+' 条一致；写入 '+r.written+' 个键；恢复后逐键读回校验 '+r.written+' 条一致。',
       (r.skipped? '已跳过 '+r.skipped+' 个受保护键（设备绑定/授权/设置），未覆盖。' : '设备绑定 <code>r5_device</code> 未被触碰。'),
       jr.ok ? '<b class="note">同步日志已置为「未接入」（代际 '+jr.generation+'）：下次联网同步前需家长在游戏内重新确认，否则云端存档会把你刚恢复的旧档盖回去。</b>'
-            : '<b class="bad">恢复已写入，但同步门禁未建立（'+escapeHtml(jr.error)+'）：同步已保持锁定，请手动清空站点数据后重试。</b>'
+            : '<b class="bad">恢复已写入，但同步门禁未建立（'+escapeHtml(jr.error)+'）：同步已保持锁定，页面顶部会给出解除办法（以本机存档为准解除锁定，或重新恢复同一份备份文件）；不要清空站点数据。</b>'
     ], 'ok');
     renderAudit();
   };
@@ -510,6 +589,7 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
   } catch(e){}
 
   renderAudit();
+  renderGateBanner();
 })();
 </script>
 </body>

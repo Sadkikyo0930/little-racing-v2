@@ -628,6 +628,95 @@ export function invalidateSyncJournal(storage, reason = 'LOCAL_SAVE_REPLACED') {
   return journal;
 }
 
+/* ---------- 门禁死锁的只读诊断与受限解除（2026-12-13 GATE-RECOVERY） ----------
+ * 真实可达场景：restoreRawBackup 已把备份里的键全部写入、逐键校验通过，随后
+ * invalidateSyncJournal 抛错（配额/存储异常）→ 门禁留在 applying。此后 join/run 一律
+ * 返回 RESTORE_INCOMPLETE，**没有任何代码路径能把 applying 改掉**，而 backup-restore.html
+ * 当时给的建议是「手动清空站点数据后重试」—— 用一个整档丢失去解一个档其实已经写对的锁。
+ *
+ * 本轮只加两件事，都不改存档内容、不碰金币/合并/闸门口径：
+ *   ① assessRestoreGate：只读分类（阻塞否 / APPLIED_UNCOMMITTED / INTERRUPTED）+ 证据。
+ *   ② resolveRestoreGate：仅在「有证据证明替换已实质完成」时才允许解除；解除前先落本机快照，
+ *      解除后 RESTORE_REVIEW_KEY 保留 → 同步仍需家长确认，不会直接放行。
+ * 证据不足（可能半写）时**拒绝解除**，只给「重新恢复同一份备份文件」的指引：
+ * 重恢复幂等且带恢复前/后双校验，而猜一次半写状态不可逆。
+ */
+export const RESTORE_GATE_RESOLVE_LOG_KEY = 'lrv2.sync.restore-gate.resolve.v1';
+
+/** 只读：门禁是否仍阻塞、属哪一类、凭什么这么判 */
+export function assessRestoreGate(storage) {
+  const gate = readRestoreGate(storage);
+  if (!gate || gate.phase !== 'applying') {
+    return {blocking: false, gate, classification: null, resolution: null, evidence: null};
+  }
+  const journal = safeParse(storage.getItem(SYNC_JOURNAL_KEY), null);
+  const review = safeParse(storage.getItem(RESTORE_REVIEW_KEY), null);
+  const generation = readSyncGeneration(storage);
+  const inv = journal && journal.invalidated;
+  const invAt = (inv && typeof inv.at === 'string') ? inv.at : null;
+  const gateAt = (typeof gate.at === 'string') ? gate.at : null;
+  // 日志失效时刻必须**不早于**本次门禁开始时刻，否则那是上一次恢复留下的旧痕迹
+  const newer = Boolean(invAt && gateAt && invAt >= gateAt);
+  const applied = Boolean(newer && journal.joined === false && review &&
+    Number(review.generation) === generation && generation > 0);
+  return {
+    blocking: true,
+    classification: applied ? 'APPLIED_UNCOMMITTED' : 'INTERRUPTED',
+    resolution: applied ? 'RESOLVE_APPLIED' : 'REAPPLY_SAME_BACKUP',
+    evidence: {
+      gate_id: gate.id, gate_at: gateAt, journal_invalidated_at: invAt,
+      journal_joined: journal ? journal.joined : null,
+      review_generation: review ? review.generation : null,
+      generation, newer_than_gate: newer, applies_at: gate.applies_at || null,
+    },
+    gate,
+  };
+}
+
+/**
+ * 受限解除（仅在 APPLIED_UNCOMMITTED 下可用）：
+ *   confirm=true（家长明确确认）+ decision='COMMIT_APPLIED' → 先写本机快照，再把门禁
+ *   从 applying 改成 completed-after-crash（**不写任何存档键**），并记一条审计。
+ *   返回 review_still_required=true 时，调用方必须继续走家长确认，绝不能直接 sync。
+ */
+export function resolveRestoreGate(storage, opts = {}) {
+  if (opts.confirm !== true) {
+    return {ok: false, reason: 'PARENT_CONFIRMATION_REQUIRED', assessment: assessRestoreGate(storage)};
+  }
+  if (opts.decision !== 'COMMIT_APPLIED') {
+    return {ok: false, reason: 'DECISION_NOT_SUPPORTED', decision: opts.decision == null ? null : String(opts.decision)};
+  }
+  const a = assessRestoreGate(storage);
+  if (!a.blocking) return {ok: false, reason: 'NO_APPLYING_GATE'};
+  if (a.classification !== 'APPLIED_UNCOMMITTED') {
+    return {ok: false, reason: 'REAPPLY_SAME_BACKUP_REQUIRED', classification: a.classification, evidence: a.evidence};
+  }
+  const snapKey = 'lrv2.garage.backup.gate-resolve.' + Date.now();
+  const snapshot = {
+    at: Date.now(), tag: 'before-gate-resolve', gate: a.gate, evidence: a.evidence,
+    keys: Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)])),
+  };
+  try { storage.setItem(snapKey, JSON.stringify(snapshot)); }
+  catch (err) { return {ok: false, reason: 'SNAPSHOT_WRITE_FAILED', error: String((err && err.name) || err)}; }
+  if (storage.getItem(snapKey) == null) {
+    return {ok: false, reason: 'SNAPSHOT_WRITE_FAILED', error: 'SNAPSHOT_NOT_READABLE'};
+  }
+  const fin = finishRestoreGate(storage, a.gate.id, 'completed-after-crash',
+    {reason: 'RESOLVE_APPLIED', resolved_at: nowIso(), snapshot: snapKey, classification: a.classification});
+  if (!fin.ok) return {ok: false, reason: 'GATE_RESOLVE_WRITE_FAILED', error: fin.error || null, snapshot: snapKey};
+  const back = readRestoreGate(storage);
+  if (!back || back.id !== a.gate.id || back.phase !== 'completed-after-crash') {
+    return {ok: false, reason: 'GATE_RESOLVE_NOT_PERSISTED', snapshot: snapKey, gate: back};
+  }
+  const log = asArr(safeParse(storage.getItem(RESTORE_GATE_RESOLVE_LOG_KEY), []));
+  log.push({at: nowIso(), decision: 'COMMIT_APPLIED', gate_id: a.gate.id, snapshot: snapKey,
+    generation: readSyncGeneration(storage)});
+  try { storage.setItem(RESTORE_GATE_RESOLVE_LOG_KEY, JSON.stringify(log.slice(-50))); }
+  catch (_) { /* 审计写不进不影响门禁状态 */ }
+  return {ok: true, phase: 'completed-after-crash', gate_id: a.gate.id, snapshot: snapKey,
+    review_still_required: storage.getItem(RESTORE_REVIEW_KEY) != null, audit_entries: log.length};
+}
+
 export function createFamilySync(opts = {}) {
   const base = String(opts.baseUrl || DEFAULT_BASE).replace(/\/$/, '');
   const storage = opts.storage || globalThis.localStorage;

@@ -1,7 +1,7 @@
 import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTxDetailed, buildPatch,
   missingAuthoritativeFields, inspectSave, classifyTx, TX_SKIP_REASONS, SYNC_KEYS, QUEUE_KEY,
   RESTORE_REVIEW_KEY, RESTORE_GATE_KEY, readRestoreGate, readSyncGeneration, diffLocalVsCloud,
-  beginRestoreGate, finishRestoreGate} from './r5-family-sync.mjs';
+  beginRestoreGate, finishRestoreGate, assessRestoreGate} from './r5-family-sync.mjs';
 import {retainRejected, replayRejected, bridgeCloudCoins} from './sync-retry.mjs';
 
 // The production family's ID is not a test fixture. Tests must inject the isolated family.
@@ -142,7 +142,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
     if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
     if (restoreGateBlocked(storage)) return state('RESTORE_INCOMPLETE',
-      {reason: 'RESTORE_GATE_APPLYING', gate: readRestoreGate(storage)});
+      {reason: 'RESTORE_GATE_APPLYING', gate: readRestoreGate(storage), gate_assessment: assessRestoreGate(storage)});
     const genAtStart = readSyncGeneration(storage);
     // 恢复旧档 / 重置之后：日志已置「未接入」，接入前必须家长显式确认，
     // 否则下一次同步会拿云端存档静默覆盖刚恢复的旧档（见 invalidateSyncJournal 段）。
@@ -196,7 +196,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
     if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
     if (restoreGateBlocked(storage)) return state('RESTORE_INCOMPLETE',
-      {reason: 'RESTORE_GATE_APPLYING', gate: readRestoreGate(storage)});
+      {reason: 'RESTORE_GATE_APPLYING', gate: readRestoreGate(storage), gate_assessment: assessRestoreGate(storage)});
     // review 标记优先于一切同步动作：恢复/重置之后未获家长确认前，零请求、零写入。
     const reviewRaw = storage.getItem(RESTORE_REVIEW_KEY);
     if (reviewRaw) return state('LOCAL_SAVE_REVIEW_REQUIRED',
