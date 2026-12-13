@@ -1,0 +1,90 @@
+{
+  "tool": "backup-restore-journal-probe",
+  "version": "1.0",
+  "startedAt": "2026-12-13T05:13:34.136Z",
+  "finishedAt": "2026-12-13T05:13:36.014Z",
+  "candidate": "4636994",
+  "isolation": {
+    "namespace": "iso-journal-probe",
+    "prefix": "r5.isolation.iso-journal-probe."
+  },
+  "pass": 8,
+  "fail": 0,
+  "checks": [
+    {
+      "id": "B1",
+      "name": "页面自身导出的 v2.0 备份可用（含逐键 SHA-256 / manifest）",
+      "pass": true,
+      "detail": {
+        "keys": 14
+      }
+    },
+    {
+      "id": "B2a",
+      "name": "页面上恢复旧档：金币回到备份值（5000 → 500）",
+      "pass": true,
+      "detail": {
+        "coinsBefore": 5000,
+        "coinsAfter": 500
+      }
+    },
+    {
+      "id": "B2b",
+      "name": "恢复成功后同步日志被置「未接入」（joined:false / seen 空 / pending 空）",
+      "pass": true,
+      "detail": {
+        "joined": false,
+        "seen": 0,
+        "pending": 0
+      }
+    },
+    {
+      "id": "B3",
+      "name": "页面明确提示「下次联网同步需家长确认」，并留下复核标记（不静默恢复）",
+      "pass": true,
+      "detail": {
+        "hasReview": true,
+        "statusHead": "恢复成功：恢复前、恢复后两次 SHA-256 校验全部通过。恢复前校验 14 条一致；写入 14 个键；恢复后逐键读回校验 14 条一致。设备绑定 r5_device 未被触碰。同步日志已置为「未接入」：下次联网同步前需"
+      }
+    },
+    {
+      "id": "B4",
+      "name": "失效时保留审计记录（quarantined / excluded 都在）",
+      "pass": true,
+      "detail": {
+        "quarantined": 1,
+        "excluded": 1
+      }
+    },
+    {
+      "id": "B5",
+      "name": "篡改备份 → 恢复被拒、状态说明未写入，同步日志逐字节不变",
+      "pass": true,
+      "detail": {
+        "statusHead": "恢复失败：备份 SHA-256 校验失败（1 项）恢复前校验未通过 → 已中止，未写入任何数据，本机存档保持不变。本次恢复已被阻止；数据保持原样，请核对备份文件或重新导出 v2.0"
+      }
+    },
+    {
+      "id": "B6",
+      "name": "页面上重置存档：同步日志同样置「未接入」+ 复核标记，且确实弹了确认框",
+      "pass": true,
+      "detail": {
+        "joined": false,
+        "review": true,
+        "dialogs": 1,
+        "statusHead": "已清除 14 个赛车进度键；设备绑定等保留键仍在（1 项确认保留）。仅按清单清除，未触碰学习记录 / r5_device / 任何云端数据。游戏刷新后即回到全新进度。同步日志已置为"
+      }
+    },
+    {
+      "id": "B7",
+      "name": "裸产品键零写入（页面只写隔离命名空间）+ 零外网请求",
+      "pass": true,
+      "detail": {
+        "bareKeys": [],
+        "external": []
+      }
+    }
+  ],
+  "port": 54083,
+  "dialogs": 1
+}
