@@ -479,7 +479,38 @@ function writeQueue(storage, events) {
   storage.setItem(QUEUE_KEY, JSON.stringify({ updatedAt: Date.now(), events }));
 }
 
-/* ---------- 主模块 ---------- */
+/* ---------- 存档整体替换（恢复旧档 / 重置）后的同步基线失效 ----------
+ * 为什么必须做：同步日志里的 `joined=true` 断言「本机存档 == 云端基线」，`seen` 是
+ * **当前这份存档**已上送事件的幂等集合。恢复旧档 / 重置会把整份存档换掉，这两条断言
+ * 立刻失效，但旧实现只写 SYNC_KEYS、不碰日志，下一轮 sync() 就以旧基线继续：
+ *   ① 恢复前的 pending 事件继续上传 —— 已经被用户回滚掉的金币又被记到云端；
+ *   ② 云端存档随后覆盖恢复结果，且 state 仍报 SYNCED，用户看不到任何提示。
+ * 本轮隔离实测（tests/_tmp_journal_probe.mjs，零真实网络）：恢复后本机 coins=500，
+ * 一次 sync() 后变 5000（云端旧值）且 status=SYNCED，同时把 tx-new-2(+4400) 推上去。
+ * 处置：整体替换存档后把日志置为「未接入」+ 置 review 标记，下一次接入必须由家长
+ * 显式 confirmReplace 才继续；quarantined / excluded 审计记录原样保留，不静默丢弃。
+ * 边界：只改「接入前的基线校验」，不触碰金币/权益/合并口径，也不改 1800 秒与 80% 闸门。
+ */
+export const SYNC_JOURNAL_KEY = 'lrv2.sync.journal.v1';
+export const RESTORE_REVIEW_KEY = 'lrv2.sync.restore-review.v1';
+
+/** 把同步日志置为「未接入」，并登记待家长复核原因；返回新日志（供调用方回报） */
+export function invalidateSyncJournal(storage, reason = 'LOCAL_SAVE_REPLACED') {
+  let prev = null;
+  try { prev = JSON.parse(storage.getItem(SYNC_JOURNAL_KEY) || 'null'); } catch (_) { prev = null; }
+  const journal = {
+    joined: false, seen: [], pending: [],
+    current: (prev && typeof prev.current === 'string') ? prev.current : 'red',
+    currentDirty: false,
+    // 审计记录保留：这些是「哪条 tx 被判脏」的历史，换存档不改变事实
+    quarantined: asArr(prev && prev.quarantined),
+    excluded: asArr(prev && prev.excluded),
+    invalidated: { reason, at: nowIso() },
+  };
+  storage.setItem(SYNC_JOURNAL_KEY, JSON.stringify(journal));
+  storage.setItem(RESTORE_REVIEW_KEY, JSON.stringify({ reason, at: journal.invalidated.at }));
+  return journal;
+}
 
 export function createFamilySync(opts = {}) {
   const base = String(opts.baseUrl || DEFAULT_BASE).replace(/\/$/, '');
@@ -717,7 +748,11 @@ export function createFamilySync(opts = {}) {
         failed_key: failedKey, error: String(err && err.name || err), rolled_back: rollbackFailed.length === 0,
         rollback_failed: rollbackFailed };
     }
-    return { ok: true, written, device: p.device || null, exportedAt: p.exportedAt || null };
+    // 存档已被整体替换：同步基线与幂等集合不再有效，必须失效（见 invalidateSyncJournal）。
+    const journal = invalidateSyncJournal(storage, 'LOCAL_BACKUP_RESTORED');
+    return { ok: true, written, device: p.device || null, exportedAt: p.exportedAt || null,
+      journal_invalidated: true, journal_reason: journal.invalidated.reason,
+      review_required: true };
   }
 
   const getMigrationReport = () => post('/v1/racing/migration/report', {});

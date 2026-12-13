@@ -157,6 +157,28 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
   var KEEP_KEYS = ['r5_device'];
   var KEEP_PREFIXES = ['r5.'];
   var KEEP_INFO = ['oldSanJuanKart.audio','lrv2.fsHintSeen','littleRacingV2.music','littleRacingV2.voice'];
+  /* 同步日志 / 复核标记：不属于赛车存档，不在导出与恢复范围内，
+     但「存档被整体替换」之后必须失效，否则下一次联网同步会以旧基线继续，
+     把刚恢复的旧档用云端存档静默盖回去（实测 500 → 5000 且无提示）。 */
+  var SYNC_JOURNAL_KEY = 'lrv2.sync.journal.v1';
+  var RESTORE_REVIEW_KEY = 'lrv2.sync.restore-review.v1';
+  function invalidateSyncJournal(reason){
+    var prev = null;
+    try { prev = JSON.parse(localStorage.getItem(SYNC_JOURNAL_KEY) || 'null'); } catch(e){ prev = null; }
+    var journal = {
+      joined:false, seen:[], pending:[],
+      current: (prev && typeof prev.current === 'string') ? prev.current : 'red',
+      currentDirty:false,
+      quarantined: (prev && prev.quarantined) || [],
+      excluded: (prev && prev.excluded) || [],
+      invalidated: { reason: reason, at: new Date().toISOString() }
+    };
+    try {
+      localStorage.setItem(SYNC_JOURNAL_KEY, JSON.stringify(journal));
+      localStorage.setItem(RESTORE_REVIEW_KEY, JSON.stringify({ reason: reason, at: journal.invalidated.at }));
+    } catch(e){ return { ok:false, error:String((e&&e.message)||e) }; }
+    return { ok:true, journal:journal };
+  }
 
   function classify(key){
     if (RESET_KEYS.indexOf(key) >= 0) return 'reset';
@@ -395,10 +417,13 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
       renderAudit();
       return;
     }
+    var jr = invalidateSyncJournal('LOCAL_BACKUP_RESTORED');
     setStatus([
       '<b class="ok">恢复成功：恢复前、恢复后两次 SHA-256 校验全部通过。</b>',
       '恢复前校验 '+r.preChecked+' 条一致；写入 '+r.written+' 个键；恢复后逐键读回校验 '+r.written+' 条一致。',
-      (r.skipped? '已跳过 '+r.skipped+' 个受保护键（设备绑定/授权/设置），未覆盖。' : '设备绑定 <code>r5_device</code> 未被触碰。')
+      (r.skipped? '已跳过 '+r.skipped+' 个受保护键（设备绑定/授权/设置），未覆盖。' : '设备绑定 <code>r5_device</code> 未被触碰。'),
+      jr.ok ? '<b class="note">同步日志已置为「未接入」：下次联网同步前需家长在游戏内重新确认，否则云端存档会把你刚恢复的旧档盖回去。</b>'
+            : '<b class="bad">恢复已写入，但同步日志失效失败（'+escapeHtml(jr.error)+'）：下次联网同步可能直接覆盖本次恢复，请手动清空站点数据后重试。</b>'
     ], 'ok');
     renderAudit();
   };
@@ -410,7 +435,10 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
     if(confirmBox.value.trim() !== 'RESET'){ setStatus('需输入 RESET 才能执行。','bad'); return; }
     if(!confirm('确认在本机清除赛车进度（金币/车辆/成就/剧情章节/比赛奖励）？\n设备绑定与音频设置会保留。此操作可逆——只要之前导出过 v2.0 备份即可恢复。')) return;
     var r = doReset();
-    setStatus('已清除 '+r.cleared+' 个赛车进度键；设备绑定等保留键仍在（'+r.kept+' 项确认保留）。仅按清单清除，未触碰学习记录 / r5_device / 任何云端数据。游戏刷新后即回到全新进度。','ok');
+    var jr = invalidateSyncJournal('LOCAL_SAVE_RESET');
+    setStatus('已清除 '+r.cleared+' 个赛车进度键；设备绑定等保留键仍在（'+r.kept+' 项确认保留）。仅按清单清除，未触碰学习记录 / r5_device / 任何云端数据。游戏刷新后即回到全新进度。'
+      + (jr.ok ? '同步日志已置为「未接入」：下次联网同步前需家长在游戏内重新确认，否则云端存档会把旧进度同步回来。'
+               : '（警告）同步日志失效失败：下次联网同步可能把旧进度同步回来。'),'ok');
     renderAudit();
   };
 
@@ -421,7 +449,8 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
         version:'2.0',
         sha256Hex:sha256Hex, utf8Bytes:utf8Bytes, manifestSha256:manifestSha256,
         buildExport:buildExport, verifyBackup:verifyBackup, restoreFromData:restoreFromData,
-        classify:classify, readAll:readAll, doReset:doReset,
+        classify:classify, readAll:readAll, doReset:doReset, invalidateSyncJournal:invalidateSyncJournal,
+        SYNC_JOURNAL_KEY:SYNC_JOURNAL_KEY, RESTORE_REVIEW_KEY:RESTORE_REVIEW_KEY,
         RESET_KEYS:RESET_KEYS.slice(), RESET_PREFIXES:RESET_PREFIXES.slice(),
         KEEP_KEYS:KEEP_KEYS.slice(), KEEP_PREFIXES:KEEP_PREFIXES.slice()
       }),
