@@ -1,0 +1,42 @@
+{
+  "tool": "racing-product-path-acceptance (real Chromium + isolated gateway)",
+  "at": "2026-12-13T06:40–06:55Z",
+  "candidate": {
+    "sha": "d07b1bb (parent 1fa34da)",
+    "runs": [
+      {
+        "log": "run1",
+        "result": "15/16 PASS",
+        "fails": [
+          "P1.5"
+        ]
+      },
+      {
+        "log": "run2",
+        "result": "14/16 PASS",
+        "fails": [
+          "P1.5",
+          "P2d"
+        ]
+      }
+    ]
+  },
+  "parent_baseline": {
+    "sha": "1fa34da",
+    "runs": [
+      {
+        "log": "run1",
+        "result": "14/16 PASS",
+        "fails": [
+          "P1.5",
+          "P2d"
+        ]
+      }
+    ]
+  },
+  "classification": {
+    "P1.5": "既有口径问题，非本轮改动引入：父版同样 syncs=0（触发器把同步让位给产品自带排程 handedOff），云端仍正确到 5040。",
+    "P2d": "两个版本都时红时绿：断言统计的「pending>=1」取的是同步窗口内的瞬时值，属夹具时序敏感，非产品行为差异。",
+    "candidate_no_new_failure": true
+  }
+}
