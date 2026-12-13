@@ -265,8 +265,14 @@ export function resolveOwned(serverOwned, local, confirmed = []) {
  * 绝不触碰设备私有键，绝不写生日车，不改 meta / tx / driverSkin（仍由本地维护）。
  * 返回值区分「写了什么 / 保留了哪些缺失字段 / 哪些关键权威字段缺失」。
  */
-export function writeLocalSave(storage, save) {
+export function writeLocalSave(storage, save, opts = {}) {
   const s = asObj(save);
+  /* SUPERVISOR-1316 第 5 项：story/study 的「缺失 vs 显式空」尚未裁决，
+   * 先禁止破坏性覆盖——云端显式空而本机该字段有键时不写、不算「服务端已清空」，
+   * 并如实回报 held（held_local_conflict）。items/fragments 仍维持显式空=清空的既有口径。
+   * 口径裁决后可由 allowDestructiveEmptyStory:true 一键恢复旧行为（见 T3b 回归）。 */
+  const allowDestructiveEmptyStory = opts.allowDestructiveEmptyStory === true;
+  const held = [];
   const authoritativeMissing = missingAuthoritativeFields(s);
   if (!Object.keys(s).length) {
     return { written: 0, skipped: true, preserved: [...SYNC_KEYS_PRESERVED_WHEN_EMPTY], missing: [...SYNC_KEYS_PRESERVED_WHEN_EMPTY],
@@ -330,7 +336,12 @@ export function writeLocalSave(storage, save) {
         written += put(key, merged.slice(-60));
       } else if (MONOTONIC[field]) {
         const serverMap = asObj(s[field]);
-        if (!Object.keys(serverMap).length) {
+        const localHasKeys = Object.keys(asObj(local[MONOTONIC[field]])).length > 0;
+        if (!Object.keys(serverMap).length && localHasKeys && !allowDestructiveEmptyStory && (field === 'story' || field === 'study')) {
+          // 未裁决前不清本机独有剧情/学习记录，也不把「没清」伪装成 server 来源
+          sources[field] = 'held_local_conflict';
+          held.push(field); conflicts += 1;
+        } else if (!Object.keys(serverMap).length) {
           sources[field] = 'server';           // 显式空 = 权威清空
           written += put(key, {});
         } else {
@@ -362,7 +373,7 @@ export function writeLocalSave(storage, save) {
   // lrv2.garage.meta / .tx / .driverSkin 保留本地：tx 仅作展示，meta 版本由本地 persist 维护
   return { written, skipped: false, birthday_excluded: true, preserved, missing: preserved.slice(),
     authoritative_missing: authoritativeMissing, authoritative_invalid: invalidAuthoritativeFields(s),
-    owned_dropped: ownedDropped, conflicts, sources };
+    owned_dropped: ownedDropped, conflicts, sources, held, destructive_empty_held: held };
 }
 
 /** 空 save（无任何字段）时本就一律保留的本地字段清单，仅用于回报可读性 */
@@ -434,18 +445,25 @@ export function eventsFromTx(tx) {
  *   服务端该字段**显式空** → 用空（权威清空，绝不上传本地旧键把它复活——与拉取侧口径一致）；
  *   服务端该字段**有值** → 与服务端取单调并集（不覆盖对方新增）。
  *  旧实现 `mapOrEmpty(server空 → 取本地)` 与拉取侧「显式空=权威清空」自相矛盾，本轮删除。 */
-function patchMap(serverSave, field, localValue) {
+function patchMap(serverSave, field, localValue, opts = {}) {
   if (!hasSaveField(serverSave, field)) return asObj(localValue);
   const sv = asObj(serverSave[field]);
+  const lv = asObj(localValue);
+  if (!Object.keys(sv).length && Object.keys(lv).length &&
+      (field === 'story' || field === 'study') && opts.allowDestructiveEmptyStory !== true) {
+    // SUPERVISOR-1316 第 5 项：服务端显式空 + 本机有键 = 破坏性冲突 → 本轮不上送任何一侧
+    return undefined;
+  }
   if (!Object.keys(sv).length) return {};
-  return mergeMonotonicMap(sv, localValue).value;
+  return mergeMonotonicMap(sv, lv).value;
 }
 
 /** 构造单调合并补丁；生日车 ID 在客户端就先剔除。
  *  serverSave 是本次刚 GET 到的服务端状态：patch 必须与它取并集后再上传，
  *  否则落后设备的一次同步就会把另一台设备新写的学习/剧情/认领记录覆盖掉。
  *  owned 不再「本地全量上传」，只上传「目录内 + 有来源证据」的权益（见 resolveOwned）。 */
-export function buildPatch(local, serverSave, confirmed = []) {
+/** 带审计的补丁构造：patch 里被「禁止破坏性覆盖」挡下的字段单独回报（不进 wire 报文） */
+export function buildPatchDetailed(local, serverSave, confirmed = [], opts = {}) {
   const l = asObj(local), s = asObj(serverSave);
   const resolved = resolveOwned(s.owned, l, confirmed);
   let current = asObj(l.current).vehicle || 'red';
@@ -454,20 +472,53 @@ export function buildPatch(local, serverSave, confirmed = []) {
   const lch1 = asObj(l.chapter1).state, lch2 = asObj(l.chapter2).state;
   const s1 = CH_STATE.includes(s.chapter1_state) ? s.chapter1_state : 'idle';
   const s2 = CH_STATE.includes(s.chapter2_state) ? s.chapter2_state : 'idle';
-  return {
+  const built = {
     owned: resolved.owned,
     owned_dropped: resolved.dropped,
     current_vehicle: current,
     chapter1_state: chRank(s1) > chRank(lch1) ? s1 : (CH_STATE.includes(lch1) ? lch1 : 'idle'),
     chapter2_state: chRank(s2) > chRank(lch2) ? s2 : (CH_STATE.includes(lch2) ? lch2 : 'idle'),
-    story: patchMap(s, 'story', l.story),
-    study: patchMap(s, 'study', l.study),
+    story: patchMap(s, 'story', l.story, opts),
+    study: patchMap(s, 'study', l.study, opts),
     achievements: patchMap(s, 'achievements', l.achievements),
     reward_ledger: patchMap(s, 'reward_ledger', l.rewardLedger),
     claims: hasSaveField(s, 'claims')
       ? (asArr(s.claims).length ? unionList(asArr(s.claims), asArr(l.claims)).slice(-60) : [])
       : asArr(l.claims).slice(-60),
     coin_rewards: unionList(asArr(s.coin_rewards), asArr(asObj(l.coins).appliedRewards)),
+  };
+  const patch = built;
+  const held = [];
+  for (const f of ['story', 'study']) if (patch[f] === undefined) { delete patch[f]; held.push(f); }
+  return {patch, held};
+}
+
+export function buildPatch(local, serverSave, confirmed = [], opts = {}) {
+  return buildPatchDetailed(local, serverSave, confirmed, opts).patch;
+}
+
+/** 家长确认前的「本地 vs 云端」只读差异（不写任何 SYNC_KEYS、不发写请求） */
+export function diffLocalVsCloud(local, cloudSave) {
+  const l = asObj(local), c = asObj(cloudSave);
+  const keys = v => Object.keys(asObj(v)).sort();
+  const mapDiff = (field, localMap) => {
+    const lk = keys(localMap), ck = keys(c[field]), sm = asObj(c[field]), lm = asObj(localMap);
+    return {
+      local_keys: lk.length, cloud_keys: ck.length,
+      only_local: lk.filter(k => !ck.includes(k)),
+      only_cloud: ck.filter(k => !lk.includes(k)),
+      same_key_different: lk.filter(k => ck.includes(k) && canonical(lm[k]) !== canonical(sm[k])),
+    };
+  };
+  const lo = keys(l.owned), co = keys(c.owned);
+  return {
+    coins: {local: Number(asObj(l.coins).coins || 0), cloud: Number(c.coins_balance ?? 0)},
+    current_vehicle: {local: asObj(l.current).vehicle || null, cloud: c.current_vehicle ?? null},
+    owned: {only_local: lo.filter(k => !co.includes(k)), only_cloud: co.filter(k => !lo.includes(k))},
+    story: mapDiff('story', l.story), study: mapDiff('study', l.study),
+    claims: {local: asArr(l.claims).length, cloud: asArr(c.claims).length},
+    chapter1: {local: asObj(l.chapter1).state || 'idle', cloud: c.chapter1_state ?? null},
+    chapter2: {local: asObj(l.chapter2).state || 'idle', cloud: c.chapter2_state ?? null},
   };
 }
 
@@ -495,9 +546,67 @@ export const SYNC_JOURNAL_KEY = 'lrv2.sync.journal.v1';
 export const RESTORE_REVIEW_KEY = 'lrv2.sync.restore-review.v1';
 
 /** 把同步日志置为「未接入」，并登记待家长复核原因；返回新日志（供调用方回报） */
+/* ---------- 恢复门禁与代际（SUPERVISOR-1316-7666569595 第 2 项最小修复） ----------
+ * 上一版残留三个可静默覆盖的口子，本轮逐个封住：
+ *   ① `restoreRawBackup` 先写存档、后写日志/标记 —— 若日志或标记写入失败（配额/存储异常/页面被杀），
+ *      存档已换、基线未失效，下一次同步照旧以旧基线继续；且门禁不是「恢复前」持久化的。
+ *   ② 恢复只作用于存储，**挡不住在途请求**：一次 sync() 的 GET/POST 已发出，期间家长点了
+ *      「以云端替换」，响应回来仍会 `writeLocalSave(response.save)` 把刚恢复的存档覆盖掉。
+ *   ③ 换基线时 `pending` 被直接清空 —— 待处理金币事件的审计痕迹（含未上送金额）静默消失。
+ * 处置：恢复前先写 `lrv2.sync.restore-gate.v1`（phase=applying，读回校验），失败即**不开始恢复**；
+ * 换基线时递增 `lrv2.sync.generation.v1` 并把旧 pending 搬进 `pending_audit`（不重放、不丢弃）；
+ * 控制器在每个「写本地」前比对代际与门禁，不一致即 STALE_GENERATION 且不写、不出队。
+ */
+export const SYNC_GENERATION_KEY = 'lrv2.sync.generation.v1';
+export const RESTORE_GATE_KEY = 'lrv2.sync.restore-gate.v1';
+
+export function readSyncGeneration(storage) {
+  const n = Number(storage.getItem(SYNC_GENERATION_KEY) || 0);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
+/** 递增代际；必须能读回新值，否则抛错（调用方按「门禁未建立」fail-closed） */
+export function bumpSyncGeneration(storage) {
+  const next = readSyncGeneration(storage) + 1;
+  storage.setItem(SYNC_GENERATION_KEY, String(next));
+  if (readSyncGeneration(storage) !== next) throw new Error('GENERATION_NOT_PERSISTED');
+  return next;
+}
+
+export function readRestoreGate(storage) {
+  try {
+    const g = JSON.parse(storage.getItem(RESTORE_GATE_KEY) || 'null');
+    return (g && typeof g === 'object') ? g : null;
+  } catch (_) { return null; }
+}
+
+/** 恢复**前**持久化门禁：写不进就返回 ok:false，调用方必须放弃恢复（零写入） */
+export function beginRestoreGate(storage, meta = {}) {
+  const gate = Object.assign({}, meta, {
+    id: 'restore-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
+    at: nowIso(), phase: 'applying',
+  });
+  try { storage.setItem(RESTORE_GATE_KEY, JSON.stringify(gate)); }
+  catch (err) { return {ok: false, reason: 'RESTORE_GATE_WRITE_FAILED', error: String(err && err.name || err), gate}; }
+  const back = readRestoreGate(storage);
+  if (!back || back.id !== gate.id || back.phase !== 'applying')
+    return {ok: false, reason: 'RESTORE_GATE_NOT_PERSISTED', gate};
+  return {ok: true, gate};
+}
+
+export function finishRestoreGate(storage, id, phase, extra = {}) {
+  const prev = readRestoreGate(storage);
+  const gate = Object.assign({}, prev || {}, {id, phase, finished_at: nowIso()}, extra);
+  try { storage.setItem(RESTORE_GATE_KEY, JSON.stringify(gate)); return {ok: true, gate}; }
+  catch (err) { return {ok: false, error: String(err && err.name || err)}; }
+}
+
 export function invalidateSyncJournal(storage, reason = 'LOCAL_SAVE_REPLACED') {
   let prev = null;
   try { prev = JSON.parse(storage.getItem(SYNC_JOURNAL_KEY) || 'null'); } catch (_) { prev = null; }
+  const at = nowIso();
+  // 待处理事件不重放、不丢弃：原样搬进审计数组，交家长决定是否重新提交。
+  const carried = asArr(prev && prev.pending).map(e => ({event: e, reason: 'BASELINE_REPLACED_NOT_REPLAYED', at}));
   const journal = {
     joined: false, seen: [], pending: [],
     current: (prev && typeof prev.current === 'string') ? prev.current : 'red',
@@ -505,10 +614,17 @@ export function invalidateSyncJournal(storage, reason = 'LOCAL_SAVE_REPLACED') {
     // 审计记录保留：这些是「哪条 tx 被判脏」的历史，换存档不改变事实
     quarantined: asArr(prev && prev.quarantined),
     excluded: asArr(prev && prev.excluded),
-    invalidated: { reason, at: nowIso() },
+    pending_audit: [...asArr(prev && prev.pending_audit), ...carried].slice(-200),
+    invalidated: { reason, at },
   };
+  const generation = bumpSyncGeneration(storage);
   storage.setItem(SYNC_JOURNAL_KEY, JSON.stringify(journal));
-  storage.setItem(RESTORE_REVIEW_KEY, JSON.stringify({ reason, at: journal.invalidated.at }));
+  storage.setItem(RESTORE_REVIEW_KEY, JSON.stringify({ reason, at, generation }));
+  // 读回校验：日志/标记任一没落盘，都按「门禁未建立」失败处理，绝不让同步继续
+  const jback = safeParse(storage.getItem(SYNC_JOURNAL_KEY), null);
+  const rback = safeParse(storage.getItem(RESTORE_REVIEW_KEY), null);
+  if (!jback || jback.joined !== false || !rback || readSyncGeneration(storage) !== generation)
+    throw new Error('RESTORE_GATE_NOT_PERSISTED');
   return journal;
 }
 
@@ -720,6 +836,12 @@ export function createFamilySync(opts = {}) {
     const manifest = await hashImpl(keys.map(k => asObj(k).key + ':' + asObj(k).sha256).sort().join('\n'));
     if (manifest !== p.manifestSha256) bad.push({ key: '*', reason: 'MANIFEST_SHA256_MISMATCH' });
     if (bad.length) return { ok: false, reason: 'BACKUP_INTEGRITY_FAILED', written: 0, bad };
+    /* SUPERVISOR-1316 第 1 项：门禁必须在**任何存档写入之前**持久化并读回校验。
+     * 写不进（配额/存储异常）→ 直接失败返回，一个键都不写；否则「存档已换、基线未失效」
+     * 会让下一轮同步以旧基线继续，把恢复结果静默覆盖。 */
+    const begun = beginRestoreGate(storage, {source: 'restoreRawBackup', keys: keys.length, device: p.device || null});
+    if (!begun.ok) return {ok: false, reason: begun.reason, written: 0, data_written: false,
+      gate: begun.gate, gate_phase: 'not_started', error: begun.error || null};
     /* SUPERVISOR-1620 第 5 项：逐键 setItem 遇配额（QuotaExceededError）会**半写**。
      * 因此写前快照每个键的原值，任一键写失败 → 把已写的键逐键回滚到快照，再如实报告。
      * 回滚本身也可能因配额失败，所以回滚结果单独回报（rolled_back / rollback_failed），不吞掉。 */
@@ -744,15 +866,24 @@ export function createFamilySync(opts = {}) {
           else storage.setItem(k, prev);
         } catch (_) { rollbackFailed.push(k); }
       }
+      finishRestoreGate(storage, begun.gate.id, 'aborted', {reason: 'WRITE_FAILED_QUOTA_OR_STORAGE'});
       return { ok: false, reason: 'WRITE_FAILED_QUOTA_OR_STORAGE', written: 0, attempted: written,
         failed_key: failedKey, error: String(err && err.name || err), rolled_back: rollbackFailed.length === 0,
-        rollback_failed: rollbackFailed };
+        rollback_failed: rollbackFailed, gate_id: begun.gate.id, gate_phase: 'aborted' };
     }
     // 存档已被整体替换：同步基线与幂等集合不再有效，必须失效（见 invalidateSyncJournal）。
-    const journal = invalidateSyncJournal(storage, 'LOCAL_BACKUP_RESTORED');
+    let journal = null;
+    try { journal = invalidateSyncJournal(storage, 'LOCAL_BACKUP_RESTORED'); }
+    catch (err) {
+      // 数据已写但门禁没落盘：门禁留在 applying，控制器一律视为「恢复未完成」，不静默继续同步。
+      return { ok: false, reason: 'SYNC_GATE_NOT_PERSISTED', written, data_written: true,
+        review_required: true, gate_id: begun.gate.id, gate_phase: 'applying',
+        error: String(err && err.message || err) };
+    }
+    finishRestoreGate(storage, begun.gate.id, 'completed', {reason: 'LOCAL_BACKUP_RESTORED'});
     return { ok: true, written, device: p.device || null, exportedAt: p.exportedAt || null,
       journal_invalidated: true, journal_reason: journal.invalidated.reason,
-      review_required: true };
+      review_required: true, gate_id: begun.gate.id, gate_phase: 'completed' };
   }
 
   const getMigrationReport = () => post('/v1/racing/migration/report', {});

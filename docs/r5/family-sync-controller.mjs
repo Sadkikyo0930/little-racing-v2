@@ -1,6 +1,7 @@
 import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTxDetailed, buildPatch,
   missingAuthoritativeFields, inspectSave, classifyTx, TX_SKIP_REASONS, SYNC_KEYS, QUEUE_KEY,
-  RESTORE_REVIEW_KEY} from './r5-family-sync.mjs';
+  RESTORE_REVIEW_KEY, RESTORE_GATE_KEY, readRestoreGate, readSyncGeneration, diffLocalVsCloud,
+  beginRestoreGate, finishRestoreGate} from './r5-family-sync.mjs';
 import {retainRejected, replayRejected, bridgeCloudCoins} from './sync-retry.mjs';
 
 // The production family's ID is not a test fixture. Tests must inject the isolated family.
@@ -44,6 +45,16 @@ export function hasOldProgress(storage) {
     Object.keys(l.story).length > 0 || Object.keys(l.study).length > 0 ||
     [l.chapter1.state, l.chapter2.state].some(s => s && s !== 'idle') ||
     !!storage.getItem('lrv2.vehicle') || !!storage.getItem('lrv2.driverSkin');
+}
+
+/* SUPERVISOR-1316：门禁与代际检查点。
+ *  - 门禁 phase=applying 表示「恢复已开始但没走完」（含页面被杀、日志写入失败）：
+ *    此时任何同步都可能把半恢复的存档继续推上去，一律 fail-closed。
+ *  - 代际不一致表示「本次请求发出后，存档被整体替换过」：响应再合法也已过期，
+ *    绝不能拿它 writeLocalSave 覆盖刚恢复的存档。 */
+export function restoreGateBlocked(storage) {
+  const gate = readRestoreGate(storage);
+  return Boolean(gate && gate.phase === 'applying');
 }
 
 // The supplied SDK handles the protocol and retry. This adapter provides durable
@@ -130,6 +141,9 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   async function join({confirmReplace = false} = {}) {
     if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
     if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
+    if (restoreGateBlocked(storage)) return state('RESTORE_INCOMPLETE',
+      {reason: 'RESTORE_GATE_APPLYING', gate: readRestoreGate(storage)});
+    const genAtStart = readSyncGeneration(storage);
     // 恢复旧档 / 重置之后：日志已置「未接入」，接入前必须家长显式确认，
     // 否则下一次同步会拿云端存档静默覆盖刚恢复的旧档（见 invalidateSyncJournal 段）。
     const reviewRaw = storage.getItem(RESTORE_REVIEW_KEY);
@@ -148,6 +162,11 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
         return state(joinCheck.invalid.length ? 'SAVE_INVALID_AUTHORITATIVE' : 'SAVE_INCOMPLETE_AUTHORITATIVE',
           {missing_authoritative: joinCheck.missing, invalid_authoritative: joinCheck.invalid, phase: 'join'});
       }
+      // 在途请求可能在家长点「替换」之后才回来：写任何本地键之前必须确认代际没变、门禁没挂。
+      // 注意：confirmReplace 是唯一被授权清除 review 标记的路径，因此这里只比对代际与门禁，
+      // 不再看 review 标记（否则家长确认永远走不通）。
+      if (readSyncGeneration(storage) !== genAtStart || restoreGateBlocked(storage))
+        return state('STALE_GENERATION', {reason: 'SAVE_REPLACED_AFTER_REQUEST', phase: 'join'});
       // Local immutable safety copy precedes any restore. It never goes to cloud.
       storage.setItem('lrv2.garage.backup.cloud-restore.' + Date.now(), JSON.stringify({at:Date.now(),tag:'before-cloud-restore',keys:Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]))}));
       const before = Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]));
@@ -157,8 +176,12 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
         storage.setItem('lrv2.garage.meta', JSON.stringify({version:4,createdAt:Date.now(),migratedAt:Date.now()}));
         // SDK intentionally preserves .tx; history belongs to the old device,
         // and must never be replayed into the new baseline.
+        // SUPERVISOR-1316 第 3 项：待处理金币事件不重放、不丢弃 —— 搬进 pending_audit 留审计。
+        const carried = copy(journal.pending).map(e => ({event: e, reason: 'BASELINE_REPLACED_NOT_REPLAYED', at: Date.now()}));
         journal = {joined: true, seen: readLocalSave(storage).tx.map(t => t.id), pending: [],
-          current: cloud.save.current_vehicle || 'red', currentDirty: false, quarantined: []};
+          current: cloud.save.current_vehicle || 'red', currentDirty: false,
+          quarantined: copy(journal.quarantined), excluded: copy(journal.excluded || []),
+          pending_audit: [...(journal.pending_audit || []), ...carried].slice(-200)};
         persist();
         // 只有真正以云端为基线重建成功后才撤销 review 标记（失败路径保持 fail-closed）
         storage.removeItem(RESTORE_REVIEW_KEY);
@@ -172,6 +195,8 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   async function run(retryBlocked = false) {
     if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
     if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
+    if (restoreGateBlocked(storage)) return state('RESTORE_INCOMPLETE',
+      {reason: 'RESTORE_GATE_APPLYING', gate: readRestoreGate(storage)});
     // review 标记优先于一切同步动作：恢复/重置之后未获家长确认前，零请求、零写入。
     const reviewRaw = storage.getItem(RESTORE_REVIEW_KEY);
     if (reviewRaw) return state('LOCAL_SAVE_REVIEW_REQUIRED',
@@ -182,6 +207,7 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     for (let batch = 0; batch < 20; batch++) {
       capture();
       if (journal.blocked === 'REVIEW_REQUIRED') return state('REVIEW_REQUIRED', {quarantined:journal.quarantined.length});
+      const genAtStart = readSyncGeneration(storage);
       const frozen = Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]));
       const pending = copy(journal.pending);
       const frozenCurrentDirty = journal.currentDirty;
@@ -240,6 +266,15 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
           invalid_authoritative: saveCheck.invalid, queued: journal.pending.length,
           reason: 'PARTIAL_OR_INVALID_AUTHORITATIVE_SAVE'});
       }
+      /* 代际检查点（在途响应拦截）：GET/POST 期间存档被整体替换 → 本次响应已过期。
+       * 不写本地、不出队、不重置日志（日志以存储中的新日志为准），只如实报 STALE_GENERATION；
+       * 服务端已入账的事件仍留在队列里，靠 event_id 幂等重发，不会丢钱也不会重复加钱。 */
+      if (readSyncGeneration(storage) !== genAtStart || restoreGateBlocked(storage) ||
+          storage.getItem(RESTORE_REVIEW_KEY)) {
+        journal = parse(storage.getItem(JOURNAL), {joined: false, seen: [], pending: [], current: 'red', currentDirty: false});
+        journal.quarantined ||= []; journal.excluded ||= [];
+        return state('STALE_GENERATION', {reason: 'SAVE_REPLACED_DURING_SYNC', queued: (journal.pending || []).length});
+      }
       capture();
       journal.pending = journal.pending.filter(e => !confirmed.has(e.event_id)); persist();
       if (rejected.length || (response.warnings || []).length) {
@@ -277,9 +312,28 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
     });
     return flight;
   }
-  return {join, sync, capture, getState: () => lastStatus, joined: () => journal.joined,
+  /** 家长确认前的差异预览：只读 GET + 只写一份本地安全副本，绝不改 SYNC_KEYS */
+  async function previewJoinDiff() {
+    if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
+    if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
+    const backupKey = 'lrv2.garage.backup.cloud-restore.' + Date.now();
+    try {
+      const cloud = await getCloud();
+      if (cloud.status !== 'OK' || !cloud.save) return state(cloud.status || 'ERROR');
+      const check = inspectSave(cloud.save);
+      const raw = JSON.stringify({at: Date.now(), tag: 'before-cloud-restore', keys: Object.fromEntries(SYNC_KEYS.map(k => [k, storage.getItem(k)]))});
+      let backupOk = true;
+      try { storage.setItem(backupKey, raw); backupOk = storage.getItem(backupKey) === raw; }
+      catch (_) { backupOk = false; }
+      return {...state('REVIEW_DIFF_READY', {revision: cloud.save.revision}),
+        diff: diffLocalVsCloud(readLocalSave(storage), cloud.save),
+        backup_key: backupOk ? backupKey : null, backup_ok: backupOk,
+        cloud_complete: check.ok, missing_authoritative: check.missing, invalid_authoritative: check.invalid};
+    } catch (error) { return state('ERROR', {error: error.message}); }
+  }
+  return {join, sync, previewJoinDiff, capture, getState: () => lastStatus, joined: () => journal.joined,
     blocked: () => journal.blocked || null, pending: () => copy(journal.pending), quarantined: () => copy(journal.quarantined),
-    excluded: () => copy(journal.excluded || []),
+    excluded: () => copy(journal.excluded || []), pendingAudit: () => copy(journal.pending_audit || []),
     replayQuarantined(eventIds, approval) {
       // REWORK-04: real parent-session token required; a bare button string is
       // rejected by replayRejected once a verifier is supplied.

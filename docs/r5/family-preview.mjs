@@ -3,7 +3,7 @@ import {createSyncController, hasOldProgress, TEST_FAMILY} from './family-sync-c
 import {needsMigrationConfirm, confirmIsolatedBaseline, confirmWithReview} from './sync-gate.mjs';
 import {retryDecision} from './sync-retry.mjs';
 import {requestParentApproval, verifyApproval} from './parent-approval.mjs';
-import {SYNC_KEYS} from './r5-family-sync.mjs';
+import {SYNC_KEYS, readLocalSave, diffLocalVsCloud} from './r5-family-sync.mjs';
 
 // REWORK-05 / P0-1: the isolated entry is the ONLY caller of the sync controller.
 // Every gate is explicit: isolated origin + declared namespace + allowlisted
@@ -24,7 +24,9 @@ const labels = {SYNCING:'正在同步', SYNCED:'已同步', RESTORED:'已从云�
   COINS_INSUFFICIENT:'金币不足，本次消费未生效', EVENT_CONFLICT:'奖励事件冲突，需家长检查', REVISION_CONFLICT:'版本冲突，进度仍保存在本机',
   REVIEW_REQUIRED:'同步需检查，保留本机进度', LOCAL_SAVE_REVIEW_REQUIRED:'发现旧存档，需家长检查',
   SYNC_DISABLED_PROD:'隔离保护：禁止正式家庭', MIGRATION_NOT_CONFIRMED:'测试家庭尚未建立基线',
-  PARENT_AUTH_REQUIRED:'需家长认证', PARENT_AUTH_FAILED:'家长认证失败'};
+  PARENT_AUTH_REQUIRED:'需家长认证', PARENT_AUTH_FAILED:'家长认证失败',
+  RESTORE_INCOMPLETE:'存档替换未完成，同步已锁定', STALE_GENERATION:'存档刚被替换，本次同步结果已作废',
+  REVIEW_DIFF_READY:'已列出本机与云端差异'};
 
 function notify(state) {
   for (const fn of statusSubscribers) { try { fn(state); } catch {} }
@@ -197,7 +199,58 @@ function backupOldSave(store) {
     const v = store.getItem(k);
     if (v != null && store.getItem(prefix + k) !== v) verified = false;
   }
-  return {ok: verified, at, keyCount: Object.keys(keys).length};
+  return {ok: verified, at, prefix, keyCount: Object.keys(keys).length};
+}
+
+/* SUPERVISOR-1316 第 4 项：家长确认「以云端替换」之前，必须先看到本地/云端差异。
+ * 只读：一次 GET，不写任何 SYNC_KEYS；云端取不到就如实失败，不拿猜测顶替。 */
+async function previewCloudDiff() {
+  if (!gatewayAllowed(ISOLATED_BASE)) return {ok: false, reason: 'GATEWAY_NOT_ALLOWLISTED'};
+  const deviceToken = isolatedDevice();
+  if (!deviceToken) return {ok: false, reason: 'ISOLATED_DEVICE_REQUIRED'};
+  try {
+    const res = await fetch(String(ISOLATED_BASE).replace(/\/$/, '') + '/v1/racing/save/get', {
+      method: 'POST', headers: {'content-type': 'application/json', 'x-r5-device': deviceToken}, body: '{}'});
+    const body = await res.json();
+    if (!res.ok || body.status !== 'OK' || !body.save) return {ok: false, reason: body.error || ('HTTP_' + res.status)};
+    if (body.save.family_id !== FAMILY_ID) return {ok: false, reason: 'ISOLATION_FAMILY_DENIED'};
+    return {ok: true, diff: diffLocalVsCloud(readLocalSave(storage), body.save), revision: body.save.revision};
+  } catch (error) { return {ok: false, reason: String(error && error.message || error)}; }
+}
+
+function diffRow(label, text) {
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid #ffffff22;padding:4px 0';
+  const k = document.createElement('span'); k.textContent = label; k.style.opacity = '0.75';
+  const v = document.createElement('span'); v.textContent = text;
+  row.append(k, v); return row;
+}
+
+function showReplaceDiff(preview, backup, onConfirm) {
+  const box = document.createElement('div');
+  box.id = 'r5-replace-diff';
+  box.style.cssText = 'position:fixed;inset:0;z-index:2147483605;background:#102841f2;color:white;padding:24px;font:15px/1.6 system-ui;overflow:auto';
+  const d = preview.diff;
+  const list = v => v.length ? v.join('、') : '无';
+  const panel = document.createElement('div'); panel.style.maxWidth = '520px'; panel.style.margin = '0 auto';
+  const h = document.createElement('h2'); h.textContent = '替换前确认：本机与云端差异';
+  const note = document.createElement('p');
+  note.textContent = '本机副本已备份（' + backup.prefix + '…，共 ' + backup.keyCount + ' 个键）。确认后本机存档将以云端为基线，' +
+    '差异项不会自动合并；不同意请点「取消」，本机存档保持不变。';
+  panel.append(h, note,
+    diffRow('金币', '本机 ' + d.coins.local + ' / 云端 ' + d.coins.cloud),
+    diffRow('当前车辆', String(d.current_vehicle.local) + ' / ' + String(d.current_vehicle.cloud)),
+    diffRow('车辆权益（仅云端有）', list(d.owned.only_cloud)),
+    diffRow('剧情（仅本机有）', list(d.story.only_local)),
+    diffRow('剧情（仅云端有）', list(d.story.only_cloud)),
+    diffRow('剧情（同名不同值）', list(d.story.same_key_different)),
+    diffRow('学习记录（仅本机有）', list(d.study.only_local)),
+    diffRow('学习记录（仅云端有）', list(d.study.only_cloud)),
+    diffRow('领取记录（条）', d.claims.local + ' / ' + d.claims.cloud),
+    diffRow('章节状态', d.chapter1.local + '·' + d.chapter2.local + ' / ' + d.chapter1.cloud + '·' + d.chapter2.cloud),
+    button('r5-diff-confirm', '确认以云端替换（已认证）', () => { box.remove(); onConfirm(); }),
+    button('r5-diff-cancel', '取消，保留本机存档', () => { box.remove(); render({status: 'LOCAL_SAVE_REVIEW_REQUIRED'}); }));
+  box.append(panel); document.body.appendChild(box);
 }
 
 /** Old-save replace may NEVER proceed on an unauthenticated button click. */
@@ -221,9 +274,14 @@ function showOldSaveReview() {
       if (!verified.ok) { render({status:'PARENT_AUTH_FAILED', error: verified.reason}); return; }
       const backup = backupOldSave(storage);
       if (!backup.ok) { render({status:'ERROR', error:'BACKUP_VERIFY_FAILED'}); return; }
-      approval.token.used = true;
-      const decision = confirmWithReview(storage, 'replace-with-cloud');
-      parentReplaceApproved = decision.ok; box.remove(); await prepareFamilyPreview();
+      const preview = await previewCloudDiff();
+      if (!preview.ok) { render({status:'ERROR', error:'DIFF_UNAVAILABLE:' + preview.reason}); return; }
+      // 差异必须先让家长看到并二次确认，才允许替换（不在未展示差异时直接改本机存档）
+      showReplaceDiff(preview, backup, async () => {
+        approval.token.used = true;
+        const decision = confirmWithReview(storage, 'replace-with-cloud');
+        parentReplaceApproved = decision.ok; box.remove(); await prepareFamilyPreview();
+      });
     }),
     button('r5-review-keep','保留本机旧档并退出隔离测试',()=>{
       confirmWithReview(storage, 'keep-local'); box.remove(); render({status:'LOCAL_SAVE_REVIEW_REQUIRED'});

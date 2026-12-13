@@ -1,14 +1,14 @@
 {
   "tool": "backup-restore-journal-probe",
   "version": "1.0",
-  "startedAt": "2026-12-13T05:13:34.136Z",
-  "finishedAt": "2026-12-13T05:13:36.014Z",
-  "candidate": "4636994",
+  "startedAt": "2026-12-13T06:20:02.364Z",
+  "finishedAt": "2026-12-13T06:20:04.318Z",
+  "candidate": null,
   "isolation": {
     "namespace": "iso-journal-probe",
     "prefix": "r5.isolation.iso-journal-probe."
   },
-  "pass": 8,
+  "pass": 10,
   "fail": 0,
   "checks": [
     {
@@ -44,7 +44,7 @@
       "pass": true,
       "detail": {
         "hasReview": true,
-        "statusHead": "恢复成功：恢复前、恢复后两次 SHA-256 校验全部通过。恢复前校验 14 条一致；写入 14 个键；恢复后逐键读回校验 14 条一致。设备绑定 r5_device 未被触碰。同步日志已置为「未接入」：下次联网同步前需"
+        "statusHead": "恢复成功：恢复前、恢复后两次 SHA-256 校验全部通过。恢复前校验 14 条一致；写入 14 个键；恢复后逐键读回校验 14 条一致。设备绑定 r5_device 未被触碰。同步日志已置为「未接入」（代际 1）：下次"
       }
     },
     {
@@ -54,6 +54,16 @@
       "detail": {
         "quarantined": 1,
         "excluded": 1
+      }
+    },
+    {
+      "id": "B8",
+      "name": "页面恢复后：门禁 completed + 代际递增 + pending 事件进审计（不重放/不丢弃）",
+      "pass": true,
+      "detail": {
+        "gate": "completed",
+        "gen": 1,
+        "audit": 1
       }
     },
     {
@@ -76,6 +86,16 @@
       }
     },
     {
+      "id": "B9",
+      "name": "页面重置后：门禁再次 completed，代际单调 +1（不复用旧代际）",
+      "pass": true,
+      "detail": {
+        "gate": "completed",
+        "gen": 2,
+        "source": "doReset"
+      }
+    },
+    {
       "id": "B7",
       "name": "裸产品键零写入（页面只写隔离命名空间）+ 零外网请求",
       "pass": true,
@@ -85,6 +105,6 @@
       }
     }
   ],
-  "port": 54083,
+  "port": 56470,
   "dialogs": 1
 }

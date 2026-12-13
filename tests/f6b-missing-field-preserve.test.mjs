@@ -77,9 +77,16 @@ function stubFetch(script) {
   return impl;
 }
 
-function newSync(storage, fetchImpl) {
+function newSync(storage, fetchImpl, opts = {}) {
   return createFamilySync({ baseUrl: 'https://stub.local/r5', storage, fetchImpl, deviceToken: 'dev-A',
     hashImpl: async () => 'x'.repeat(64) });
+}
+
+/* SUPERVISOR-1316-7666569595 第 5 项：story/study「缺失 vs 显式空」未裁决前，
+ * 云端显式空不得抹掉本机独有的剧情/学习记录（writeLocalSave 第三参 allowDestructiveEmptyStory）。
+ * 这里直接调用 writeLocalSave 验证两种口径，避免把 createFamilySync 的默认参数改成隐藏开关。 */
+function writeStory(storage, save, opts) {
+  return writeLocalSave(storage, save, opts);
 }
 
 /* 既有隔离网关实际返回的 6 键存档（docs/r5/isolated-shared-gateway.mjs） */
@@ -129,21 +136,39 @@ test('T2 网关只回 6 键时，剧情/学习记录/碎片/成就/账本/章节
   }
 });
 
-/* ---------------- T3：显式空 = 服务端真的清空，必须照写 ---------------- */
-test('T3 服务端显式返回空剧情/空领取时不回填本地（区分「缺失」与「删除」）', async () => {
+/* ---------------- T3：显式空 vs 本机独有键——未裁决前禁止破坏性覆盖 ----------------
+ * SUPERVISOR-1316-7666569595 第 5 项明确要求：「story/study 缺失与显式空冲突先禁止破坏性覆盖」。
+ * 因此 T3 的口径由「显式空必须照写为空」改为「本机有键时先不清，并如实回报 held」；
+ * 旧的「显式空=权威清空」并未删除，改由 T3b 用 allowDestructiveEmptyStory:true 显式验证（可一键回退）。 */
+test('T3 story/study 显式空而本机有键：保留本机、如实回报 held，其余字段照旧', async () => {
   const storage = seedDevice();
+  const before = readLocalSave(storage);
   const full = { ...GATEWAY_SAVE, story: {}, study: {}, claims: [], achievements: {}, reward_ledger: {},
     chapter1_state: 'done', chapter2_state: 'idle', items: {}, fragments: {}, coin_rewards: ['reward-1'] };
-  const f = stubFetch(route => route.endsWith('/save/get') ? getJson(full) : appliedJson(full));
-  const st = await newSync(storage, f).sync();
+  const res = writeLocalSave(storage, full);
   const after = readLocalSave(storage);
 
-  assert.equal(st.status, 'SYNCED');
-  assert.deepEqual(after.story, {}, '显式空对象必须照写（服务端已确认清空）');
+  assert.deepEqual(after.story, before.story, '本机独有剧情不得被一次空 patch 抹掉');
+  assert.deepEqual(after.study, before.study, '本机独有学习记录不得被一次空 patch 抹掉');
+  assert.deepEqual(res.held, ['story', 'study'], 'held 必须如实列出被挡下的字段');
+  assert.deepEqual(res.destructive_empty_held, ['story', 'study']);
+  assert.equal(res.sources.story, 'held_local_conflict', '来源不得伪报成 server');
+  assert.ok(res.conflicts >= 2, '冲突计数必须体现');
+  assert.deepEqual(after.claims, [], 'claims 仍按显式空照写');
+  assert.equal(after.chapter1.state, 'done', '章节只前进不后退');
+  assert.deepEqual(after.items, {}, 'items 仍维持显式空=清空');
+});
+
+/* T3b：口径裁决后的一键回退路径（旧行为仍在，可验证可回退） */
+test('T3b allowDestructiveEmptyStory:true 时恢复旧口径：显式空照写为空', async () => {
+  const storage = seedDevice();
+  const full = { ...GATEWAY_SAVE, story: {}, study: {}, claims: [], achievements: {}, reward_ledger: {},
+    chapter1_state: 'done', chapter2_state: 'idle', items: {}, fragments: {} };
+  const res = writeLocalSave(storage, full, {allowDestructiveEmptyStory: true});
+  const after = readLocalSave(storage);
+  assert.deepEqual(after.story, {}, '显式空照写为空');
   assert.deepEqual(after.study, {});
-  assert.deepEqual(after.claims, []);
-  assert.equal(after.chapter1.state, 'done');
-  assert.ok(!st.preserved_fields.includes('story'), '显式空不算「保留」');
+  assert.deepEqual(res.held, []);
 });
 
 /* ---------------- T4：缺关键权威字段 → 不伪报 SYNCED + 一次安全重读 ---------------- */

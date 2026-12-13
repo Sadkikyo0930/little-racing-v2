@@ -1,10 +1,10 @@
 {
-  "at": "2026-12-09T04:11:51.366Z",
+  "at": "2026-12-13T06:21:25.053Z",
   "mode": "run",
-  "origin": "http://127.0.0.1:59824",
+  "origin": "http://127.0.0.1:56509",
   "gatewayDelayMs": 1500,
   "initialCoins": 5000,
-  "passed": 16,
+  "passed": 15,
   "total": 16,
   "results": [
     {
@@ -34,19 +34,19 @@
       "id": "P1.4 普通 Storage（localStorage.setItem）拦截在真实浏览器确实收到写入",
       "ok": true,
       "detail": {
-        "globalWrites": 15,
+        "globalWrites": 21,
         "viewWrites": 0,
-        "watchedWrites": 6
+        "watchedWrites": 11
       }
     },
     {
       "id": "P1.5 事务后自动上云（无刷新、无手动 sync；时延含网关 1500ms 注入延迟）",
-      "ok": true,
+      "ok": false,
       "detail": {
         "cloud": 5040,
         "expect": 5040,
-        "latencyMs": 5497,
-        "syncs": 1,
+        "latencyMs": 8737,
+        "syncs": 0,
         "lastSyncStatus": null
       }
     },
@@ -76,8 +76,8 @@
         "cloud": 3565,
         "expect": 3565,
         "inflight": {
-          "syncsBefore": 2,
-          "inflightAt": 3,
+          "syncsBefore": 1,
+          "inflightAt": 2,
           "secondCommitCoins": 3565
         }
       }
@@ -121,7 +121,7 @@
       "detail": {
         "beforeClose": 3576,
         "after": 3583,
-        "recoveryMs": 3284,
+        "recoveryMs": 3273,
         "ledger": 6,
         "expect": 3583
       }

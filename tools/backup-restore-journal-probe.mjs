@@ -35,6 +35,8 @@ const NS = 'iso-journal-probe';
 const PREFIX = 'r5.isolation.' + NS + '.';
 const KEY_JOURNAL = PREFIX + 'lrv2.sync.journal.v1';
 const KEY_REVIEW = PREFIX + 'lrv2.sync.restore-review.v1';
+const KEY_GATE = PREFIX + 'lrv2.sync.restore-gate.v1';
+const KEY_GEN = PREFIX + 'lrv2.sync.generation.v1';
 
 const CHROME = process.env.RACING_CHROME ||
   'C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe';
@@ -194,6 +196,18 @@ async function main() {
     Array.isArray(j1.excluded) && j1.excluded.length === 1,
     j1 && { quarantined: (j1.quarantined || []).length, excluded: (j1.excluded || []).length });
 
+  /* B8（SUPERVISOR-1316 第 1/2/3 项，页面路径）：恢复后门禁 completed、代际 +1、
+     pending 事件进 pending_audit（不重放、不丢弃）。 */
+  const gate1 = await readIsolated(KEY_GATE);
+  const gen1 = await readIsolated(KEY_GEN);
+  check('B8', '页面恢复后：门禁 completed + 代际递增 + pending 事件进审计（不重放/不丢弃）',
+    !!gate1 && gate1.phase === 'completed' && String(gen1) === '1' &&
+    !!j1 && Array.isArray(j1.pending_audit) && j1.pending_audit.length === 1 &&
+    j1.pending_audit[0].event && j1.pending_audit[0].event.event_id === 'tx-new-2' &&
+    j1.pending_audit[0].reason === 'BASELINE_REPLACED_NOT_REPLAYED' &&
+    Array.isArray(j1.pending) && j1.pending.length === 0,
+    { gate: gate1 && gate1.phase, gen: gen1, audit: j1 && (j1.pending_audit || []).length });
+
   // B5：篡改备份 → 失败且日志/标记不动
   const jBeforeTamper = JSON.stringify(await readIsolated(KEY_JOURNAL));
   const tampered = JSON.parse(JSON.stringify(backup));
@@ -225,6 +239,13 @@ async function main() {
     /已清除/.test(statusReset) && /下次联网同步/.test(statusReset) && dialogs.length >= 1,
     { joined: j2 && j2.joined, review: !!review2, dialogs: dialogs.length,
       statusHead: statusReset.replace(/\s+/g, ' ').slice(0, 90) });
+
+  /* B9：重置路径同样走门禁，代际继续单调递增（不倒退、不复用旧值） */
+  const gate2 = await readIsolated(KEY_GATE);
+  const gen2 = await readIsolated(KEY_GEN);
+  check('B9', '页面重置后：门禁再次 completed，代际单调 +1（不复用旧代际）',
+    !!gate2 && gate2.phase === 'completed' && String(gen2) === '2' && gate2.source === 'doReset',
+    { gate: gate2 && gate2.phase, gen: gen2, source: gate2 && gate2.source });
 
   // B7：写入全部落在隔离前缀内；零外网
   const bare = await page.evaluate(() => Object.keys(localStorage).filter(k => !k.startsWith('r5.isolation.')));

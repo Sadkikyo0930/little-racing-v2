@@ -11,7 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createFamilySync, readLocalSave, writeLocalSave, buildPatch,
+  createFamilySync, readLocalSave, writeLocalSave, buildPatch, buildPatchDetailed,
   mergeMonotonicMap, unionList, resolveOwned, readConfirmedOwned,
 } from '../docs/r5/r5-family-sync.mjs';
 import { createSyncController, TEST_FAMILY } from '../docs/r5/family-sync-controller.mjs';
@@ -77,10 +77,21 @@ test('I-3 服务端显式空 items → 权威清空', () => {
 
 /* ---------------- ③ 上传侧同口径（SUPERVISOR-1620 第 3 点） ---------------- */
 
-test('I-17 上传：服务端显式空 story → patch 也必须是空（不得用本地旧键复活）', () => {
+/* SUPERVISOR-1316-7666569595 第 5 项：显式空与「本机有键」冲突时，先禁止破坏性覆盖。
+ * 上传侧由 patchMap 返回 undefined → 字段不进 wire；旧口径（上传 {}）保留为显式开关可回退。 */
+test('I-17 上传：服务端显式空 story 且本机有键 → 不上送（禁止破坏性覆盖）', () => {
   const st = seedDevice();
-  const p = buildPatch(readLocalSave(st), { revision: 9, owned: { red: true }, story: {}, claims: [] }, []);
-  assert.deepEqual(p.story, {}, '上传侧不得与拉取侧的权威清空矛盾');
+  const d = buildPatchDetailed(readLocalSave(st), { revision: 9, owned: { red: true }, story: {}, claims: [] }, []);
+  assert.equal('story' in d.patch, false, '破坏性冲突时 story 不上送，也不上传本地旧键替代');
+  assert.deepEqual(d.held, ['story']);
+  assert.deepEqual(d.patch.claims, [], 'claims 显式空仍照写');
+});
+
+test('I-17b 回退开关：allowDestructiveEmptyStory:true 时恢复「上传 {}��旧口径', () => {
+  const st = seedDevice();
+  const p = buildPatch(readLocalSave(st), { revision: 9, owned: { red: true }, story: {}, claims: [] }, [],
+    { allowDestructiveEmptyStory: true });
+  assert.deepEqual(p.story, {});
   assert.deepEqual(p.claims, []);
 });
 
