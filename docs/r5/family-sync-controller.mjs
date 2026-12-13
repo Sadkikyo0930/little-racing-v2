@@ -1,5 +1,6 @@
 import {createFamilySync, readLocalSave, writeLocalSave, eventsFromTxDetailed, buildPatch,
-  missingAuthoritativeFields, inspectSave, classifyTx, TX_SKIP_REASONS, SYNC_KEYS, QUEUE_KEY} from './r5-family-sync.mjs';
+  missingAuthoritativeFields, inspectSave, classifyTx, TX_SKIP_REASONS, SYNC_KEYS, QUEUE_KEY,
+  RESTORE_REVIEW_KEY} from './r5-family-sync.mjs';
 import {retainRejected, replayRejected, bridgeCloudCoins} from './sync-retry.mjs';
 
 // The production family's ID is not a test fixture. Tests must inject the isolated family.
@@ -129,7 +130,14 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   async function join({confirmReplace = false} = {}) {
     if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
     if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
-    if (journal.joined) return sync();
+    // 恢复旧档 / 重置之后：日志已置「未接入」，接入前必须家长显式确认，
+    // 否则下一次同步会拿云端存档静默覆盖刚恢复的旧档（见 invalidateSyncJournal 段）。
+    const reviewRaw = storage.getItem(RESTORE_REVIEW_KEY);
+    if (reviewRaw && !confirmReplace) return state('LOCAL_SAVE_REVIEW_REQUIRED',
+      {reason: 'LOCAL_BACKUP_RESTORED', restore_review: parse(reviewRaw, null)});
+    // confirmReplace 时同样要真的重新走一次 GET→写入（不能因为内存里 journal.joined 还是 true 就跳过），
+    // 否则「确认」只是把标记清掉、恢复结果仍被旧基线绕过。
+    if (journal.joined && !reviewRaw) return sync();
     if (hasOldProgress(storage) && !confirmReplace) return state('LOCAL_SAVE_REVIEW_REQUIRED');
     try {
       const cloud = await getCloud();
@@ -152,6 +160,8 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
         journal = {joined: true, seen: readLocalSave(storage).tx.map(t => t.id), pending: [],
           current: cloud.save.current_vehicle || 'red', currentDirty: false, quarantined: []};
         persist();
+        // 只有真正以云端为基线重建成功后才撤销 review 标记（失败路径保持 fail-closed）
+        storage.removeItem(RESTORE_REVIEW_KEY);
       } catch (error) {
         for (const [k,v] of Object.entries(before)) v == null ? storage.removeItem(k) : storage.setItem(k,v);
         throw error;
@@ -162,6 +172,10 @@ export function createSyncController({storage, fetchImpl = globalThis.fetch.bind
   async function run(retryBlocked = false) {
     if (productionBlocked()) return state('SYNC_DISABLED_PROD', {family: expectedFamily});
     if (gatewayBlocked()) return state('SYNC_DISABLED_PROD', {reason: 'REAL_GATEWAY_FALLBACK_BLOCKED'});
+    // review 标记优先于一切同步动作：恢复/重置之后未获家长确认前，零请求、零写入。
+    const reviewRaw = storage.getItem(RESTORE_REVIEW_KEY);
+    if (reviewRaw) return state('LOCAL_SAVE_REVIEW_REQUIRED',
+      {reason: 'LOCAL_BACKUP_RESTORED', restore_review: parse(reviewRaw, null)});
     if (!journal.joined) return join();
     if (journal.blocked && (!retryBlocked || ['REVIEW_REQUIRED','EVENT_CONFLICT'].includes(journal.blocked))) return state(journal.blocked, {queued:journal.pending.length, authoritative_coins:journal.authoritativeCoins});
     // Serialize one browser's calls, including periodic refresh and reconnect.
