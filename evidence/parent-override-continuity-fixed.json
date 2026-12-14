@@ -1,0 +1,51 @@
+{
+  "mode": "fixed",
+  "at": "2026-12-14T03:09:52.231Z",
+  "results": [
+    {
+      "name": "S1 家长放行后进入游戏（守卫放行、HUD 计时启动、无拒绝遮罩）",
+      "ok": true,
+      "detail": "hud=true veil=\"\" prod=4"
+    },
+    {
+      "name": "S1b 首局按剩余额度开始计时（非 0 扣减）",
+      "ok": true,
+      "detail": "used_ms=0 active=true"
+    },
+    {
+      "name": "S2 同一家长放行会话内重新进入（换地图后）不被学习闸门拦截",
+      "ok": true,
+      "detail": "hud=true veil=\"\""
+    },
+    {
+      "name": "S3 重新进入不重复扣时间（增量 < 3s）",
+      "ok": true,
+      "detail": "Δused_ms=2072"
+    },
+    {
+      "name": "S4 拒绝遮罩内「再试一次」（= location.reload）在同一会话内可恢复",
+      "ok": true,
+      "detail": "hud=true veil=\"\""
+    },
+    {
+      "name": "S5 显式退出后重新进入仍锁（退出规则保留）",
+      "ok": true,
+      "detail": "veil=\"📚 先去学习再来赛车 今天的两个学习任务还没做完（每科要答对 80% 哦），先去学习吧～ 去学习（V6 学习平台）\""
+    },
+    {
+      "name": "S6 当日时间用完后不放行（时间闸门不受修复影响）",
+      "ok": true,
+      "detail": "veil=\"🌙 今天的 30 分钟用完啦 今天的 30 分钟用完啦，存档都给你留着。明天学习完再来！ 去学习（V6 学习平台）\""
+    },
+    {
+      "name": "S7 无放行票据直接开游戏页仍被退回通行证（防深链未放宽）",
+      "ok": true,
+      "detail": "url=gate.html?r5=NO_GRANT"
+    },
+    {
+      "name": "S8 全程生产网关零命中（隔离边界）",
+      "ok": true,
+      "detail": "all gateway calls served by local mirror"
+    }
+  ]
+}

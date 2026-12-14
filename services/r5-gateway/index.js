@@ -467,11 +467,19 @@ async function gameAction({ headers, body, path }) {
   if (!action) action = /\/game\/tick$|\/game\/beat$/.test(path) ? 'tick' : '';
   action = String(action || '').toLowerCase();
   if (!ACTIONS.has(action)) throw httpErr(400, 'R5_INVALID_ACTION');
+  /* 结束原因（仅 stop 有意义，默认 exit = 旧行为）：
+       navigate —— 换页 / PWA 被系统回收前离开，服务端把家长放行会话窗口限时保留；
+       exit     —— 显式退出 / 时间用完，立刻失效。
+     白名单外的一律按 exit 处理，不接受客户端自定义语义。 */
+  const rawReason = pick(body, 'reason', 'stop_reason');
+  const stopReason = (String(rawReason || '').toLowerCase() === 'navigate') ? 'navigate' : 'exit';
   // 会话绑定版引擎：_v2 函数在数据库侧强制校验 session_id，
   // 旧的无标识函数只是 fail-closed 委托，客户端不能再绕过。
   const fn = MD_FAMILIES.has(family) ? 'r5_game_action_md_v2' : 'r5_game_action_v2';
   const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
-    `public.${fn}(${lit(family)}, ${lit(action)}, ${litOrNull(sessionId)})`));
+    action === 'stop'
+      ? `public.${fn}(${lit(family)}, ${lit(action)}, ${litOrNull(sessionId)}, ${lit(stopReason)})`
+      : `public.${fn}(${lit(family)}, ${lit(action)}, ${litOrNull(sessionId)})`));
   const engine = MD_FAMILIES.has(family) ? 'bound-md-1' : 'bound-1';
   return {
     ...out,
