@@ -1,0 +1,258 @@
+{
+  "tool": "playwright (本机既有) + chromium-1148 (本机既有)",
+  "url": "http://127.0.0.1:53933/docs/ice-gameplay-lab/index.html?tier=low",
+  "startedAt": "2026-12-15T12:13:17.314Z",
+  "checks": [
+    {
+      "name": "E1 页面就绪 + 复用冻结 A 区（248.46m，expansionApproved=false）",
+      "pass": true,
+      "detail": {
+        "trackLength": 248.5,
+        "tier": "low"
+      }
+    },
+    {
+      "name": "E2 画布铺满手机视口（非 300×150 默认）与无页面错误",
+      "pass": true,
+      "detail": {
+        "w": 390,
+        "h": 844,
+        "cw": 390,
+        "ch": 844,
+        "errors": 0
+      }
+    },
+    {
+      "name": "E3 真实键盘 W 前进：s 增加、v>0、雪球在雪面增长",
+      "pass": true,
+      "detail": {
+        "s0": 8,
+        "s1": 12.87,
+        "v": 7.44,
+        "r0": 0.55,
+        "r1": 0.5609
+      }
+    },
+    {
+      "name": "E4 撞雪人发奖一次；同圈再次经过同雪人不重复发（score 不增）",
+      "pass": true,
+      "detail": {
+        "ev1": 1,
+        "ev2": 1,
+        "score": 1
+      }
+    },
+    {
+      "name": "E5 冰锥：1.6s 预警 → 命中保留 62% 速度（slowT=0.8）且之后恢复、未卡死",
+      "pass": true,
+      "detail": {
+        "warnAt": 4.467,
+        "distAtWarn": 8.785,
+        "hitT": 4.467,
+        "vBefore": 5.284,
+        "vAfter": 3.276,
+        "maxSlow": 0.767,
+        "slowEnd": {
+          "t": 5.3,
+          "s": 100.49,
+          "v": 4.55
+        }
+      }
+    },
+    {
+      "name": "E6 冰锥：横向避开落点 → icicle-miss 且无 hit",
+      "pass": true,
+      "detail": {
+        "miss": true,
+        "hit": false,
+        "s": 106.11
+      }
+    },
+    {
+      "name": "E7 完成整圈并进入下一圈；阶段循环 暴风雪 → 冰川改道",
+      "pass": true,
+      "detail": {
+        "lap": 4,
+        "phasesSeen": [
+          "blizzard",
+          "glacier",
+          "normal"
+        ],
+        "lapEvents": [
+          {
+            "lap": 1,
+            "next": "blizzard"
+          },
+          {
+            "lap": 2,
+            "next": "glacier"
+          },
+          {
+            "lap": 3,
+            "next": "normal"
+          }
+        ]
+      }
+    },
+    {
+      "name": "E8 冰川改道与暴风雪参数生效（同几何仅表面/环境变化）",
+      "pass": true,
+      "detail": {
+        "glacierAt84_lap1": "packed",
+        "glacierAt84_lap3": "ice",
+        "glacierPatch_lap3": true,
+        "glacierGrip_lap3": 0.34,
+        "blizzardWind_lap2": 0.55,
+        "blizzardFogMul_lap2": 2.4,
+        "normalIceGrip": 0.34
+      }
+    },
+    {
+      "name": "E9 冰锥预警帧截图捕获（HUD 预警 + 地面预警圈可见帧）",
+      "pass": true,
+      "detail": {
+        "warnCaptured": true
+      }
+    },
+    {
+      "name": "E12 暴风雪帧：第 2 圈 phase=blizzard、雾密度 ×2.4、横风>0",
+      "pass": true,
+      "detail": {
+        "phase": "blizzard",
+        "lap": 2,
+        "fogDensity": 0.00192,
+        "wind": 0.55
+      }
+    },
+    {
+      "name": "E13 冰川改道帧：第 3 圈 phase=glacier、s=84 显示冰川封冻",
+      "pass": true,
+      "detail": {
+        "phase": "glacier",
+        "lap": 3,
+        "s": 84,
+        "surface": "S 弯压实雪（冰川封冻）"
+      }
+    },
+    {
+      "name": "E10 性能采样可读（低档 draw/tri 有限）",
+      "pass": true,
+      "detail": {
+        "frames": 30,
+        "avgFrameMs": 134.73,
+        "fps": 7.4,
+        "drawCalls": 55,
+        "triangles": 37296,
+        "geometries": 62,
+        "textures": 8,
+        "tier": "low",
+        "dpr": 1
+      }
+    },
+    {
+      "name": "E11 无外发请求、无页面错误",
+      "pass": true,
+      "detail": {
+        "requests": 13,
+        "external": [],
+        "pageErrors": [],
+        "inPage": []
+      }
+    }
+  ],
+  "shots": [
+    {
+      "file": "evidence/ice-gameplay/ice-gp-01-entrance-normal.png",
+      "bytes": 622970
+    },
+    {
+      "file": "evidence/ice-gameplay/ice-gp-02-icicle-warning.png",
+      "bytes": 566114,
+      "warn": [
+        {
+          "id": "slit-1",
+          "remain": 1.6,
+          "s": 97,
+          "lateral": -1.6
+        }
+      ]
+    },
+    {
+      "file": "evidence/ice-gameplay/ice-gp-03-blizzard-lap2.png",
+      "bytes": 581462,
+      "phase": "blizzard",
+      "lap": 2,
+      "fogDensity": 0.00192
+    },
+    {
+      "file": "evidence/ice-gameplay/ice-gp-04-glacier-lap3.png",
+      "bytes": 578178,
+      "phase": "glacier",
+      "s": 84,
+      "surface": "S 弯压实雪（冰川封冻）"
+    }
+  ],
+  "requests": [
+    "http://127.0.0.1:53933/docs/ice-gameplay-lab/index.html?tier=low",
+    "http://127.0.0.1:53933/docs/ice-gameplay-lab/js/main.mjs",
+    "http://127.0.0.1:53933/docs/assets/vendor/three.module.js",
+    "http://127.0.0.1:53933/docs/ice-v1/js/config.mjs",
+    "http://127.0.0.1:53933/docs/ice-v1/js/track.mjs",
+    "http://127.0.0.1:53933/docs/ice-v1/js/terrain.mjs",
+    "http://127.0.0.1:53933/docs/ice-v1/js/materials.mjs",
+    "http://127.0.0.1:53933/docs/ice-v1/js/decor.mjs",
+    "http://127.0.0.1:53933/docs/ice-v1/js/fx.mjs",
+    "http://127.0.0.1:53933/docs/ice-v1/js/vehicle.mjs",
+    "http://127.0.0.1:53933/docs/ice-v1/js/camera.mjs",
+    "http://127.0.0.1:53933/docs/ice-gameplay-lab/js/gameplay.mjs",
+    "http://127.0.0.1:53933/docs/assets/vendor/three.core.js"
+  ],
+  "errors": [],
+  "info": {
+    "tag": "ice-gp-v0.1.0",
+    "three": "180",
+    "tier": "low",
+    "dpr": 1,
+    "trackLength": 248.5,
+    "zone": "A",
+    "expansionApproved": false,
+    "seed": 20261210,
+    "gp": {
+      "baseRadius": 0.55,
+      "maxRadius": 1,
+      "gripFloor": 0.34,
+      "slowKeep": 0.62,
+      "slowTime": 0.8,
+      "icicleLead": 1.6
+    },
+    "surfaces": 248.46,
+    "icicles": 6,
+    "snowmen": 4,
+    "features": {
+      "sRGB": true,
+      "aces": true,
+      "pmrem": true,
+      "shadows": false
+    },
+    "model": "procedural-snowball",
+    "reusedEngine": "docs/ice-v1 (frozen, read-only import)",
+    "network": false
+  },
+  "warnLead": 1.6,
+  "perf": {
+    "frames": 30,
+    "avgFrameMs": 134.73,
+    "fps": 7.4,
+    "drawCalls": 55,
+    "triangles": 37296,
+    "geometries": 62,
+    "textures": 8,
+    "tier": "low",
+    "dpr": 1
+  },
+  "endedAt": "2026-12-15T12:13:34.421Z",
+  "summary": {
+    "pass": 13,
+    "total": 13
+  }
+}

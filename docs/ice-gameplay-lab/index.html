@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>冰雪大冒险 · 隔离玩法原型 ICE-GP v0.1（A 区 248 m 样板，不扩图）</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b1d2b;color:#eef8ff;
+  font-family:system-ui,-apple-system,"PingFang SC",sans-serif;-webkit-user-select:none;user-select:none;
+  overscroll-behavior:none;touch-action:none}
+canvas#scene{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;background:#081827cc;
+  border:1px solid #35688c;border-radius:12px;padding:8px 11px;font-size:12px;line-height:1.65;
+  max-width:min(78vw,330px);backdrop-filter:blur(4px)}
+#hud b{color:#9fe6ff}#hud .k{color:#ffd9a0}#hud .g{color:#b7f7c9}
+#warn{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);right:10px;background:#7a2a12e6;
+  border:1px solid #ffcf6b;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600;color:#fff3d6;
+  display:none;max-width:72vw;text-align:center;box-shadow:0 0 18px #ffb03a66;z-index:3}
+#driveTip{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);left:50%;transform:translateX(-50%);
+  background:#081827cc;border:1px solid #35688c;border-radius:14px;padding:7px 13px;font-size:12px;line-height:1.5;
+  max-width:92vw;text-align:center}
+#err{position:fixed;inset:0;display:none;place-items:center;background:#081827;text-align:center;padding:24px;font-size:15px}
+</style>
+<script type="importmap">{"imports":{"three":"../assets/vendor/three.module.js"}}</script>
+</head><body>
+<canvas id="scene"></canvas>
+<div id="hud">
+  冰雪大冒险 · 隔离玩法原型 <b>ICE-GP v0.1</b><br>
+  <b id="fps">-- FPS</b> · <span id="draw">--</span> draw · <span id="tri">--</span> tri · 车速 <b id="spd">0</b> km/h<br>
+  第 <b id="lap">1</b> 圈 · <span class="k" id="phase">晴朗雪道</span> · 抓地 <span class="g" id="grip">1.00</span><br>
+  雪球半径 <b id="rad">0.55</b> m · 雪人奖励 <b id="score">0</b><br>
+  路面：<span id="surf">入口雪原</span><br>
+  <span style="opacity:.72">A 区 248 m 冻结样板 · 未扩图 · 未部署 · 不接正式家庭</span>
+</div>
+<div id="warn">⚠ 冰锥预警</div>
+<div id="driveTip">↑/W 油门 · ↓/S 刹车 · ←→/A D 转向 ｜ 手机：按住左半屏=左转、右半屏=右转（同时给油）｜ 预警后 1.6 s 冰锥落下，横向避开落点</div>
+<div id="err"></div>
+<script type="module">
+import './js/main.mjs';
+</script>
+</body></html>
