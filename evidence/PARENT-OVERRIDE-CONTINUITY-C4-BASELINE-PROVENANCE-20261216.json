@@ -1,0 +1,65 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_id": "7765005625",
+  "item": "parent-override-continuity-c4-production-1.9.3-baseline-provenance",
+  "generated_at_utc": "2026-12-16T10:08:14.713Z",
+  "production_writes": 0,
+  "source_provenance": {
+    "method": "CloudBase MCP queryFunctions(action=getFunctionDownloadUrl, functionName=r5-gateway) read-only download (signed URL not persisted)",
+    "function_name": "r5-gateway",
+    "function_id": "lam-ie8suyaz",
+    "env_id": "normal-goose-d5g4qyzr8bb389a4a",
+    "downloaded_zip_bytes": 3590128,
+    "downloaded_zip_sha256_equals_codeSha256": true,
+    "code_sha256": "dc07b4f83b9590d4c52ffdf4952b5c411342f14b7a7041a2da0e29950e3079fd",
+    "index_js_bytes": 46904,
+    "index_js_sha256": "2e758967bdbe2b478e756c6130c26e4c79de84affb618616c3d67805fd7c6398",
+    "package_json_sha256": "5b5a66f3837e63b385de52a3203fba3724bb59e1386ed660af2921101e0c0b29",
+    "version_string_in_source": "1.9.3-weekly-tzfix-prod",
+    "http_health_version_at_discovery": "1.9.3-weekly-tzfix-prod"
+  },
+  "patched_gateway_sha256": "3cad4cf25148ade807fb30a74fd23f8df9bcdfa6ce236c1d81e9a000ac407f99",
+  "patched_gateway_bytes": 47935,
+  "summary": {
+    "result_line": "RESULT 6/6 ALL_OK",
+    "pass": true
+  },
+  "checks": [
+    {
+      "id": "B1 生产基线 index.js sha256 与下载解包一致（46904B / 2e758967...）",
+      "pass": true,
+      "detail": {
+        "bytes": 46904,
+        "sha256": "2e758967bdbe2b478e756c6130c26e4c79de84affb618616c3d67805fd7c6398"
+      }
+    },
+    {
+      "id": "B2 生产基线 version 字符串为 1.9.3-weekly-tzfix-prod",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "B3 生产基线保留周测/时区/MD/认证/碎片/存档等既有能力标识",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "B4 补丁仅替换 gameAction 一处：还原补丁块后与生产基线逐字节一致",
+      "pass": true,
+      "detail": {
+        "patchedBytes": 47935,
+        "patchedSha256": "3cad4cf25148ade807fb30a74fd23f8df9bcdfa6ce236c1d81e9a000ac407f99"
+      }
+    },
+    {
+      "id": "B5 补丁含 reason 白名单（仅 navigate 保留，其余 exit）与普通/MD 统一四参调用",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "B6 补丁未引入 3 参数调用残留（原三参调用已被替换）",
+      "pass": true,
+      "detail": null
+    }
+  ]
+}

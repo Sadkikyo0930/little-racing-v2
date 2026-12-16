@@ -1,0 +1,868 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_id": "7765005625",
+  "item": "parent-override-continuity-c4-prod-gateway-1.9.3-route",
+  "generated_at_utc": "2026-12-16T10:08:04.792Z",
+  "engine": "PGlite (isolated PostgreSQL WASM, zero production connection) + real gateway exports.main route",
+  "production_writes": 0,
+  "merged": false,
+  "deployed": false,
+  "summary": {
+    "result_line": "RESULT 61/61 ALL_OK",
+    "pass": true
+  },
+  "fixtures_declared": [
+    "pg_catalog.clock_timestamp() overridden only inside isolated DB for second-level/day-boundary timing",
+    "r5_assert_member / r5_status / r5_gate_status_core (configurable weekday/study-allowed stub) are minimal stubs (not under test)",
+    "gateway source = actual production 1.9.3-weekly-tzfix-prod index.js (CloudBase getFunctionDownloadUrl, codeSha256 dc07b4f8...) + only reason whitelist & 4-arg call patch; PGlite injected via gateway.__internals.setSqlDriver; gateway exports.main routing/validation/result handling is real code",
+    "override/session/action functions are verbatim from repo migrations 20261113101500 / 20261113110500 / 20261113111500 and candidate SQL"
+  ],
+  "checks": [
+    {
+      "id": "G-N1a 网关 start 消费票据建立会话（engine=bound-1）",
+      "pass": true,
+      "detail": {
+        "st": 200,
+        "allowed": true,
+        "engine": "bound-1",
+        "origin": "parent_override",
+        "sid": "e0d1ad8c"
+      }
+    },
+    {
+      "id": "G-N1b 网关 stop(navigate) 匹配存活会话：关闭会话并封顶保留窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "sr": "navigate",
+        "ov": {
+          "bound": "e0d1ad8c1d3e458496a623866c9f1e3e",
+          "consumed": true,
+          "closed": false,
+          "rem": "120.000000",
+          "entry": true,
+          "runtime": false
+        },
+        "sess": null
+      }
+    },
+    {
+      "id": "G-N1c 换图续接成功：新 sid B 且 override 绑定 B、窗口存活",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "resumed": true,
+        "sidB": "486846f2",
+        "ov": {
+          "bound": "486846f2d68d4156b9f9c80fadb3e58f",
+          "consumed": true,
+          "closed": false,
+          "rem": "119.000000",
+          "entry": true,
+          "runtime": true
+        },
+        "ses": {
+          "session_id": "486846f2d68d4156b9f9c80fadb3e58f",
+          "origin": "parent_override",
+          "fresh": true
+        }
+      }
+    },
+    {
+      "id": "G-N1d 新 sid B 存活时旧 sid A 的 stop(exit) 被拒且不关闭 B / 不关闭续接窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "overview": {
+          "ses": {
+            "session_id": "486846f2d68d4156b9f9c80fadb3e58f",
+            "origin": "parent_override",
+            "fresh": true
+          },
+          "ov": {
+            "bound": "486846f2d68d4156b9f9c80fadb3e58f",
+            "consumed": true,
+            "closed": false,
+            "rem": "118.000000",
+            "entry": true,
+            "runtime": true
+          }
+        }
+      }
+    },
+    {
+      "id": "G-N1e 新 sid B 存活时旧 sid A 的 stop(navigate) 被拒且 B/窗口均不变",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ov": {
+          "bound": "486846f2d68d4156b9f9c80fadb3e58f",
+          "consumed": true,
+          "closed": false,
+          "rem": "118.000000",
+          "entry": true,
+          "runtime": true
+        }
+      }
+    },
+    {
+      "id": "G-N1f 新 sid B 存活时空 session_id 的 stop 被拒且 B/窗口均不变",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ov": {
+          "bound": "486846f2d68d4156b9f9c80fadb3e58f",
+          "consumed": true,
+          "closed": false,
+          "rem": "118.000000",
+          "entry": true,
+          "runtime": true
+        }
+      }
+    },
+    {
+      "id": "G-N1g 迟到旧 stop 之后当前 sid B 的 tick 仍正常放行",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "active": true,
+        "sid": "486846f2"
+      }
+    },
+    {
+      "id": "G-N2a 新 sid B 存活时旧 sid A 的 tick 被拒且不关闭 B / 不关闭 override",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "SESSION_REQUIRED",
+        "ov": {
+          "bound": "ea397e12b8084d7d8b01574f3024ffac",
+          "consumed": true,
+          "closed": false,
+          "rem": "118.000000",
+          "entry": true,
+          "runtime": true
+        },
+        "ses": {
+          "session_id": "ea397e12b8084d7d8b01574f3024ffac",
+          "origin": "parent_override",
+          "fresh": true
+        }
+      }
+    },
+    {
+      "id": "G-N2b 新 sid B 存活时空 session_id 的 tick 被拒且 B/override 不变",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ov": {
+          "bound": "ea397e12b8084d7d8b01574f3024ffac",
+          "consumed": true,
+          "closed": false,
+          "rem": "118.000000",
+          "entry": true,
+          "runtime": true
+        }
+      }
+    },
+    {
+      "id": "G-N2c 迟到旧/空 tick 之后当前 sid B 的 tick 仍正常放行",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "active": true
+      }
+    },
+    {
+      "id": "G-N3a 重复 stop(navigate)（同 sid，会话已关）幂等：暂停窗口保持存活且未延长",
+      "pass": true,
+      "detail": {
+        "afterNav": {
+          "bound": "74abfa39b3a347279e0c52da6ae65d66",
+          "consumed": true,
+          "closed": false,
+          "rem": "120.000000",
+          "entry": true,
+          "runtime": false
+        },
+        "dup": {
+          "bound": "74abfa39b3a347279e0c52da6ae65d66",
+          "consumed": true,
+          "closed": false,
+          "rem": "119.000000",
+          "entry": true,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-N3b 重复 stop(exit)（同 sid，会话已关）不得关闭已暂停的续接窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ov": {
+          "bound": "74abfa39b3a347279e0c52da6ae65d66",
+          "consumed": true,
+          "closed": false,
+          "rem": "119.000000",
+          "entry": true,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-N3c 重复 stop 之后仍可通过续接窗口重新进入（resumed）",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "resumed": true
+      }
+    },
+    {
+      "id": "G-N3d 当前存活 sid B 的 stop(exit) 匹配：立即关闭窗口",
+      "pass": true,
+      "detail": {
+        "sr": "exit",
+        "ov": {
+          "bound": "6975a22c878348deb591504b1a549228",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-N3e exit 关闭后重复 stop(exit/navigate) 不复活窗口",
+      "pass": true,
+      "detail": {
+        "ov": {
+          "bound": "6975a22c878348deb591504b1a549228",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-N3f exit 后无票据 start 被拒（非 parent_override）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "origin": null,
+        "reason": "STUDY_INCOMPLETE"
+      }
+    },
+    {
+      "id": "G-N4a 跨日后昨日 sid 的迟到 stop/tick 被拒，今日未消费票据完好（entry 仍放行）",
+      "pass": true,
+      "detail": {
+        "stopAllowed": false,
+        "tickAllowed": false,
+        "ov": {
+          "bound": null,
+          "consumed": false,
+          "closed": true,
+          "rem": null,
+          "entry": true,
+          "runtime": false
+        },
+        "day": "2026-12-17"
+      }
+    },
+    {
+      "id": "G-N4b 跨日后今日票据仍可正常 start 消费并建立会话",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "consumed": true,
+        "sid": "5ab0082e"
+      }
+    },
+    {
+      "id": "G-N4c 跨日后今日新会话 C 存活时昨日 sid 的迟到 stop/tick 不影响今日会话与窗口",
+      "pass": true,
+      "detail": {
+        "stopAllowed": false,
+        "tickAllowed": false,
+        "ov": {
+          "bound": "5ab0082eba5f490aa1d4ef7a97594a5d",
+          "consumed": true,
+          "closed": false,
+          "rem": "149.000000",
+          "entry": true,
+          "runtime": true
+        },
+        "ses": {
+          "session_id": "5ab0082eba5f490aa1d4ef7a97594a5d",
+          "origin": "parent_override",
+          "fresh": true
+        }
+      }
+    },
+    {
+      "id": "G-N4d 跨日后今日 sid C 的 tick 仍正常放行",
+      "pass": true,
+      "detail": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "G-N5a 另一设备持当前 sid 的 stop/tick 被拒，当前设备会话与 override 窗口不受影响",
+      "pass": true,
+      "detail": {
+        "stop": false,
+        "nullStop": false,
+        "tick": false,
+        "ov": {
+          "bound": "4a5414324cec43c6aab18b9bb1719fe2",
+          "consumed": true,
+          "closed": false,
+          "rem": "149.000000",
+          "entry": true,
+          "runtime": true
+        },
+        "ses": {
+          "session_id": "4a5414324cec43c6aab18b9bb1719fe2",
+          "origin": "parent_override",
+          "fresh": true
+        }
+      }
+    },
+    {
+      "id": "G-N5b 另一设备迟到请求之后当前设备 sid 的 tick 仍正常放行",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "active": true
+      }
+    },
+    {
+      "id": "G-N6a 额度用尽且带错 sid 的迟到 tick：仍由硬闸门关闭窗口并返回 TIME_LIMIT_REACHED",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "TIME_LIMIT_REACHED",
+        "ov": {
+          "bound": "cc9ad50b781d476e9976d0e43939c04f",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-N6b 额度用尽后无票据 start 被拒",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "TIME_LIMIT_REACHED"
+      }
+    },
+    {
+      "id": "G-N6c 额度用尽时当前 sid 的 tick 返回 TIME_LIMIT_REACHED 并强制关闭窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "TIME_LIMIT_REACHED",
+        "ov": {
+          "bound": "c8b7eb68b26e4d03a09714466c7f6e48",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-N7 网关 stop 非 navigate 原因按 exit 关闭窗口（白名单生效）",
+      "pass": true,
+      "detail": {
+        "sr": "exit",
+        "ov": {
+          "bound": "40a9a2d3a5e04ae68ccab80ce061491a",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-M1a 网关 start 消费票据建立会话（engine=bound-md-1）",
+      "pass": true,
+      "detail": {
+        "st": 200,
+        "allowed": true,
+        "engine": "bound-md-1",
+        "origin": "parent_override",
+        "sid": "5331def2"
+      }
+    },
+    {
+      "id": "G-M1b 网关 stop(navigate) 匹配存活会话：关闭会话并封顶保留窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "sr": "navigate",
+        "ov": {
+          "bound": "5331def2a40849dd87cdcf2948e6727b",
+          "consumed": true,
+          "closed": false,
+          "rem": "120.000000",
+          "entry": true,
+          "runtime": false
+        },
+        "sess": null
+      }
+    },
+    {
+      "id": "G-M1c 换图续接成功：新 sid B 且 override 绑定 B、窗口存活",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "resumed": true,
+        "sidB": "2bfba318",
+        "ov": {
+          "bound": "2bfba31883a84b1ea033d5f701ed86a0",
+          "consumed": true,
+          "closed": false,
+          "rem": "119.000000",
+          "entry": true,
+          "runtime": true
+        },
+        "ses": {
+          "session_id": "2bfba31883a84b1ea033d5f701ed86a0",
+          "origin": "parent_override",
+          "fresh": true
+        }
+      }
+    },
+    {
+      "id": "G-M1d 新 sid B 存活时旧 sid A 的 stop(exit) 被拒且不关闭 B / 不关闭续接窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "overview": {
+          "ses": {
+            "session_id": "2bfba31883a84b1ea033d5f701ed86a0",
+            "origin": "parent_override",
+            "fresh": true
+          },
+          "ov": {
+            "bound": "2bfba31883a84b1ea033d5f701ed86a0",
+            "consumed": true,
+            "closed": false,
+            "rem": "118.000000",
+            "entry": true,
+            "runtime": true
+          }
+        }
+      }
+    },
+    {
+      "id": "G-M1e 新 sid B 存活时旧 sid A 的 stop(navigate) 被拒且 B/窗口均不变",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ov": {
+          "bound": "2bfba31883a84b1ea033d5f701ed86a0",
+          "consumed": true,
+          "closed": false,
+          "rem": "118.000000",
+          "entry": true,
+          "runtime": true
+        }
+      }
+    },
+    {
+      "id": "G-M1f 新 sid B 存活时空 session_id 的 stop 被拒且 B/窗口均不变",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ov": {
+          "bound": "2bfba31883a84b1ea033d5f701ed86a0",
+          "consumed": true,
+          "closed": false,
+          "rem": "118.000000",
+          "entry": true,
+          "runtime": true
+        }
+      }
+    },
+    {
+      "id": "G-M1g 迟到旧 stop 之后当前 sid B 的 tick 仍正常放行",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "active": true,
+        "sid": "2bfba318"
+      }
+    },
+    {
+      "id": "G-M2a 新 sid B 存活时旧 sid A 的 tick 被拒且不关闭 B / 不关闭 override",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "SESSION_REQUIRED",
+        "ov": {
+          "bound": "da37fea8fd644fbe83c0f80669b74351",
+          "consumed": true,
+          "closed": false,
+          "rem": "118.000000",
+          "entry": true,
+          "runtime": true
+        },
+        "ses": {
+          "session_id": "da37fea8fd644fbe83c0f80669b74351",
+          "origin": "parent_override",
+          "fresh": true
+        }
+      }
+    },
+    {
+      "id": "G-M2b 新 sid B 存活时空 session_id 的 tick 被拒且 B/override 不变",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ov": {
+          "bound": "da37fea8fd644fbe83c0f80669b74351",
+          "consumed": true,
+          "closed": false,
+          "rem": "118.000000",
+          "entry": true,
+          "runtime": true
+        }
+      }
+    },
+    {
+      "id": "G-M2c 迟到旧/空 tick 之后当前 sid B 的 tick 仍正常放行",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "active": true
+      }
+    },
+    {
+      "id": "G-M3a 重复 stop(navigate)（同 sid，会话已关）幂等：暂停窗口保持存活且未延长",
+      "pass": true,
+      "detail": {
+        "afterNav": {
+          "bound": "50b44648a0084d66ae32e42b5eaf1a94",
+          "consumed": true,
+          "closed": false,
+          "rem": "120.000000",
+          "entry": true,
+          "runtime": false
+        },
+        "dup": {
+          "bound": "50b44648a0084d66ae32e42b5eaf1a94",
+          "consumed": true,
+          "closed": false,
+          "rem": "119.000000",
+          "entry": true,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-M3b 重复 stop(exit)（同 sid，会话已关）不得关闭已暂停的续接窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ov": {
+          "bound": "50b44648a0084d66ae32e42b5eaf1a94",
+          "consumed": true,
+          "closed": false,
+          "rem": "119.000000",
+          "entry": true,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-M3c 重复 stop 之后仍可通过续接窗口重新进入（resumed）",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "resumed": true
+      }
+    },
+    {
+      "id": "G-M3d 当前存活 sid B 的 stop(exit) 匹配：立即关闭窗口",
+      "pass": true,
+      "detail": {
+        "sr": "exit",
+        "ov": {
+          "bound": "4db842b07935406786dde3582bf9bc08",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-M3e exit 关闭后重复 stop(exit/navigate) 不复活窗口",
+      "pass": true,
+      "detail": {
+        "ov": {
+          "bound": "4db842b07935406786dde3582bf9bc08",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-M3f exit 后无票据 start 被拒（非 parent_override）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "origin": null,
+        "reason": "STUDY_INCOMPLETE"
+      }
+    },
+    {
+      "id": "G-M4a 跨日后昨日 sid 的迟到 stop/tick 被拒，今日未消费票据完好（entry 仍放行）",
+      "pass": true,
+      "detail": {
+        "stopAllowed": false,
+        "tickAllowed": false,
+        "ov": {
+          "bound": null,
+          "consumed": false,
+          "closed": true,
+          "rem": null,
+          "entry": true,
+          "runtime": false
+        },
+        "day": "2026-12-17"
+      }
+    },
+    {
+      "id": "G-M4b 跨日后今日票据仍可正常 start 消费并建立会话",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "consumed": true,
+        "sid": "1de4047d"
+      }
+    },
+    {
+      "id": "G-M4c 跨日后今日新会话 C 存活时昨日 sid 的迟到 stop/tick 不影响今日会话与窗口",
+      "pass": true,
+      "detail": {
+        "stopAllowed": false,
+        "tickAllowed": false,
+        "ov": {
+          "bound": "1de4047db05e4044b1b5f914e39caa5d",
+          "consumed": true,
+          "closed": false,
+          "rem": "149.000000",
+          "entry": true,
+          "runtime": true
+        },
+        "ses": {
+          "session_id": "1de4047db05e4044b1b5f914e39caa5d",
+          "origin": "parent_override",
+          "fresh": true
+        }
+      }
+    },
+    {
+      "id": "G-M4d 跨日后今日 sid C 的 tick 仍正常放行",
+      "pass": true,
+      "detail": {
+        "allowed": true
+      }
+    },
+    {
+      "id": "G-M5a 另一设备持当前 sid 的 stop/tick 被拒，当前设备会话与 override 窗口不受影响",
+      "pass": true,
+      "detail": {
+        "stop": false,
+        "nullStop": false,
+        "tick": false,
+        "ov": {
+          "bound": "ebc1ee1a9df047daaaf47aaf65b7c19c",
+          "consumed": true,
+          "closed": false,
+          "rem": "149.000000",
+          "entry": true,
+          "runtime": true
+        },
+        "ses": {
+          "session_id": "ebc1ee1a9df047daaaf47aaf65b7c19c",
+          "origin": "parent_override",
+          "fresh": true
+        }
+      }
+    },
+    {
+      "id": "G-M5b 另一设备迟到请求之后当前设备 sid 的 tick 仍正常放行",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "active": true
+      }
+    },
+    {
+      "id": "G-M6a 额度用尽且带错 sid 的迟到 tick：仍由硬闸门关闭窗口并返回 TIME_LIMIT_REACHED",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "TIME_LIMIT_REACHED",
+        "ov": {
+          "bound": "04e531feba0c44b09d018b8c83efbfa1",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-M6b 额度用尽后无票据 start 被拒",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "TIME_LIMIT_REACHED"
+      }
+    },
+    {
+      "id": "G-M6c 额度用尽时当前 sid 的 tick 返回 TIME_LIMIT_REACHED 并强制关闭窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "TIME_LIMIT_REACHED",
+        "ov": {
+          "bound": "85c1029c1b634a75ab7777c75bf1b263",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "G-M7 网关 stop 非 navigate 原因按 exit 关闭窗口（白名单生效）",
+      "pass": true,
+      "detail": {
+        "sr": "exit",
+        "ov": {
+          "bound": "6fc6f4225e7b4dfe99eb966b94ff0a5b",
+          "consumed": true,
+          "closed": true,
+          "rem": null,
+          "entry": false,
+          "runtime": false
+        }
+      }
+    },
+    {
+      "id": "P0a 生产基线 health 保留 1.9.3-weekly-tzfix-prod 与全部能力标识",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "version": "1.9.3-weekly-tzfix-prod",
+        "keys": [
+          "ok",
+          "service",
+          "version",
+          "weekly_assessment_families",
+          "fragment_endpoints",
+          "parent_override_endpoint",
+          "parent_override_endpoint_path",
+          "parent_override_ttl_seconds",
+          "parent_auth",
+          "parent_override_single_use",
+          "parent_secret_retired",
+          "strict_round_upload"
+        ]
+      }
+    },
+    {
+      "id": "P0b 既有路由表完整保留（周测/时区/MD/认证/碎片/存档/家长会话）",
+      "pass": true,
+      "detail": {
+        "total": 26,
+        "missing": []
+      }
+    },
+    {
+      "id": "P0c 未知路由仍 404 R5_NOT_FOUND",
+      "pass": true,
+      "detail": {
+        "error": "R5_NOT_FOUND",
+        "path": "/r5/not-a-route"
+      }
+    },
+    {
+      "id": "P1a 正常学习放行：非周日学习闸门允许时 start 建 study 会话（无需家长票据）",
+      "pass": true,
+      "detail": {
+        "st": 200,
+        "allowed": true,
+        "origin": "study",
+        "reason": "STUDY_PASSED"
+      }
+    },
+    {
+      "id": "P1b 正常学习放行：同日 tick 正常计费/放行",
+      "pass": true,
+      "detail": {
+        "allowed": true,
+        "active": true,
+        "charged": 2000
+      }
+    },
+    {
+      "id": "P1c 正常学习放行：stop(exit) 关闭 study 会话",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "ses": null
+      }
+    },
+    {
+      "id": "P2a 周日闸门：周日无票据 start 被拒绝（周测优先于普通学习，reason=WEEKLY_ASSESSMENT_REQUIRED）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "WEEKLY_ASSESSMENT_REQUIRED",
+        "origin": null
+      }
+    },
+    {
+      "id": "P2b 周日闸门：周日错 sid tick 同样拒绝且 reason=WEEKLY_ASSESSMENT_REQUIRED",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "WEEKLY_ASSESSMENT_REQUIRED"
+      }
+    },
+    {
+      "id": "P2c 周日闸门：家长票据 override start 仍放行，当前 sid 正常 tick，旧 sid 被拒不关闭当前会话",
+      "pass": true,
+      "detail": {
+        "sunStart": true,
+        "tick": true,
+        "old": false,
+        "reason": "SESSION_REQUIRED"
+      }
+    }
+  ]
+}

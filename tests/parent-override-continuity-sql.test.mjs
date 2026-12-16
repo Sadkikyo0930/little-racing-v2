@@ -64,7 +64,7 @@ ok('C11 普通版与 MD 版都定义 4 参数重载，且 p_reason 无 DEFAULT�
   !/p_reason text\s+DEFAULT/i.test(sql));
 
 ok('C12 网关对普通/MD 统一传 4 参数，不再存在 3/4 分支式调用',
-  /public\.\$\{fn\}\(\$\{lit\(family\)\}, \$\{lit\(action\)\}, \$\{litOrNull\(sessionId\)\}, \$\{lit\(action === 'stop' \? stopReason : 'exit'\)\}\)/.test(GW) &&
+  /(?:public|\$\{DB\})\.\$\{fn\}\(\$\{lit\(family\)\}, \$\{lit\(action\)\}, \$\{litOrNull\(sessionId\)\}, \$\{lit\(action === 'stop' \? stopReason : 'exit'\)\}\)/.test(GW) &&
   !/action === 'stop'\s*\?\s*`public\.\$\{fn\}\([^`]*\)`\s*:\s*`public\.\$\{fn\}\([^`]*\)`/.test(GW));
 
 ok('C13 pause 只作用于仍存活窗口且只封顶不延长（不复活 closed/expired）',

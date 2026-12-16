@@ -32,6 +32,9 @@ const crypto = require('crypto');
 const CFG = {
   envId: process.env.R5_ENV_ID || 'normal-goose-d5g4qyzr8bb389a4a',
   region: process.env.R5_REGION || 'ap-shanghai',
+  /* 数据库 schema：默认 public（正式）。设为 r5iso 即整套网关跑在隔离库上，
+     同一份代码、同一套路由、同一条鉴权链，只是换 schema —— 隔离试玩用这个开关。 */
+  schema: (process.env.R5_DB_SCHEMA || 'public').trim(),
   internalSecret: process.env.R5_INTERNAL_SECRET || '',
   parentUid: process.env.R5_PARENT_UID || '',
   parentSecret: process.env.R5_PARENT_SECRET || '',
@@ -45,12 +48,25 @@ const CFG = {
   ),
 };
 
+/* schema 只允许标识符，避免被当成注入点；调用方一律写 `${DB}.` 而不是硬编码 public. */
+if (!/^[a-z_][a-z0-9_]{0,62}$/.test(CFG.schema)) {
+  throw new Error('R5_INVALID_SCHEMA: ' + CFG.schema);
+}
+const DB = CFG.schema;
+
 // 多设备计时引擎开关：只有列在白名单里的家庭改用 r5_game_action_md。
 // 默认空字符串 = 所有家庭继续走原来的 r5_game_action，上线后行为零变化。
 // 逐步放量示例：R5_MD_FAMILIES=r5-selftest-family
 // 正式放量示例：R5_MD_FAMILIES=little-growth-family-001,r5-selftest-family
 const MD_FAMILIES = new Set(
   (process.env.R5_MD_FAMILIES || '').split(',').map(s => s.trim()).filter(Boolean)
+);
+
+/* 周日 WEEKLY_ASSESSMENT 闸门：默认不启用任何家庭，生产保持原行为。
+   隔离试玩设 R5_WEEKLY_ASSESSMENT_FAMILIES=r5-selftest-family；
+   正式发布必须经用户授权后再把 little-growth-family-001 加进来。 */
+const WEEKLY_FAMILIES = new Set(
+  (process.env.R5_WEEKLY_ASSESSMENT_FAMILIES || '').split(',').map(s => s.trim()).filter(Boolean)
 );
 
 const FAMILY_RE = /^[A-Za-z0-9_-]{3,80}$/;
@@ -106,7 +122,16 @@ function sqlAs(claims, expr) {
        + `SELECT ${expr} AS r FROM c`;
 }
 
+/* 本地隔离试玩的 SQL 驱动挂钩。
+ * 云端永远不设置它（走下面的 ExecutePGSql 正式通道）；只有 tools/serve-trial.mjs
+ * 在本机把驱动换成「经 CloudBase CLI 打 r5iso」时才会进这条分支。
+ * 存在的意义：让隔离试玩跑的是**同一份网关代码、同一套路由、同一条鉴权链**，
+ * 而不是另写一个演示服务。 */
+let sqlDriver = null;
+function setSqlDriver(fn) { sqlDriver = fn; }
+
 async function runSql(sql) {
+  if (sqlDriver) return sqlDriver(sql);
   const rsp = await getClient().ExecutePGSql({ EnvId: CFG.envId, Sql: sql });
   const R = (rsp && rsp.Response) || rsp || {};
   if (R.Error) throw new Error(JSON.stringify(R.Error));
@@ -177,14 +202,46 @@ function deviceOf(src, headers) {
   return String(d);
 }
 
-function requireParent(headers, src) {
-  if (!CFG.parentSecret) throw httpErr(503, 'R5_PARENT_SECRET_NOT_CONFIGURED');
-  const given = headers['x-r5-parent'] || pick(src, 'parent_secret', 'parentSecret') || '';
-  const a = Buffer.from(String(given));
-  const b = Buffer.from(CFG.parentSecret);
-  const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
-  if (!ok) throw httpErr(401, 'R5_PARENT_AUTH_FAILED');
-  if (!CFG.parentUid) throw httpErr(503, 'R5_PARENT_UID_NOT_CONFIGURED');
+/* ------------------------------------------------------------------
+ * 家长身份统一（v1.6.0-identity-unified）
+ *
+ * 唯一入口：家长账号 + 自己的密码（复用 CloudBase Auth 三个家庭账号）。
+ * 返回值是**真实 uid**，后续 SQL 一律以该 uid 构造 claims —— 不再有
+ * 「一个固定家长 uid 代表所有家长」这层间接身份。
+ *
+ * 共享口令 x-r5-parent 已从所有用户路径移除：
+ *   · 用户请求带 x-r5-parent 不报错，但**不产生任何身份**，会被当成未登录；
+ *   · 仅保留 x-r5-internal（服务端到服务端，等于 R5_INTERNAL_SECRET）用于自动化。
+ * ------------------------------------------------------------------ */
+function isInternalCall(headers) {
+  const given = String(headers['x-r5-internal'] || '');
+  if (!given || !CFG.internalSecret) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(CFG.internalSecret);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * 解析调用者身份：家长账号密码 → 真实 uid。
+ * 只做身份解析，不碰数据库；便于单测。
+ */
+async function resolveParentIdentity(headers, body) {
+  // 服务端到服务端：只认内部密钥，不认任何用户口令
+  if (isInternalCall(headers)) {
+    if (!CFG.parentUid) throw httpErr(503, 'R5_PARENT_UID_NOT_CONFIGURED');
+    return { uid: CFG.parentUid, account: 'internal', via: 'internal' };
+  }
+
+  const account = String(pick(body, 'account', 'username') || '').trim().toLowerCase();
+  const password = String(pick(body, 'password') || '');
+  if (!ACCOUNT_RE.test(account) || !password) {
+    throw httpErr(401, 'R5_PARENT_CREDENTIALS_REQUIRED');
+  }
+  if (password.length > 200) throw httpErr(400, 'R5_PARENT_CREDENTIALS_INVALID');
+
+  const verified = await verifyAccountPassword(account, password);
+  if (!verified) throw httpErr(401, 'R5_PARENT_AUTH_FAILED');
+  return { uid: verified.uid, account, via: 'account' };
 }
 
 function httpErr(status, code) {
@@ -216,12 +273,12 @@ async function deviceFamilyFromServer(device) {
 
   // ① 真实 family_id 只来自服务端设备绑定表，绝不采信请求体
   const familyId = await runSql(sqlAs(claims,
-    `COALESCE((SELECT d.family_id FROM public.r5_device d ` +
-    `WHERE d.device_uid = ${lit(device)} AND revoked_at IS NULL LIMIT 1), '')`));
+    `COALESCE((SELECT d.family_id FROM ${DB}.r5_device d ` +
+    `WHERE d.device_uid = ${lit(device)} AND d.revoked_at IS NULL LIMIT 1), '')`));
   if (typeof familyId !== 'string' || !familyId) return '';
 
   // ② 交给原有统一鉴权函数正式校验：无效 / 已撤销 / 非本家庭 -> R5_MEMBER_DENIED
-  await runSql(sqlAs(claims, `public.r5_assert_member(${lit(familyId)}, false)`));
+  await runSql(sqlAs(claims, `${DB}.r5_assert_member(${lit(familyId)}, false)`));
   return familyId;
 }
 
@@ -351,6 +408,9 @@ const racingMigrationConfirm = ctx => racingSaveCall('migration.confirm', ctx);
  * 只多放行 learning_record_id / vehicle_id 两个字段，绝对不采信客户端自报家庭或余额。 */
 const racingFragmentClaim = ctx => racingSaveCall('fragment.claim', ctx);
 const racingFragmentAssemble = ctx => racingSaveCall('fragment.assemble', ctx);
+/* V6 最终收尾：设备身份每周徽章 / 当天待处理对账 */
+const racingFragmentWeeklyClaim = ctx => racingSaveCall('fragment.weekly-claim', ctx);
+const racingFragmentPending = ctx => racingSaveCall('fragment.pending-list', ctx);
 
 /* ---------- 路由 ---------- */
 
@@ -365,6 +425,12 @@ const ROUTES = [
   { method: 'POST', re: /\/parent\/session$/, fn: parentSession },
   { method: 'POST', re: /\/parent\/game-override$/, fn: parentGameOverrideDeprecated },
   { method: 'POST', re: /\/device\/whoami$/, fn: deviceWhoami },
+  { method: 'POST', re: /\/child\/attempt-upload$/, fn: childAttemptUpload },
+  { method: 'POST', re: /\/child\/round-upload$/, fn: childRoundUpload },
+  { method: 'POST', re: /\/child\/weekly-assessment-upload$/, fn: childWeeklyAssessmentUpload },
+  { method: 'POST', re: /\/child\/weekly-assessment$/, fn: childWeeklyAssessmentStatus },
+  { method: 'POST', re: /\/parent\/weekly-assessment$/, fn: parentWeeklyAssessment },
+  { method: 'POST', re: /\/child\/complete-course$/, fn: childCompleteCourse },
   { method: 'POST', re: /\/birthday\/claim$/, fn: birthdayClaim },
   { method: 'POST', re: /\/racing\/save\/get$/, fn: racingGet },
   { method: 'POST', re: /\/racing\/save\/sync$/, fn: racingSync },
@@ -373,13 +439,16 @@ const ROUTES = [
   { method: 'POST', re: /\/racing\/migration\/confirm$/, fn: racingMigrationConfirm },
   { method: 'POST', re: /\/racing\/fragment\/claim$/, fn: racingFragmentClaim },
   { method: 'POST', re: /\/racing\/fragment\/assemble$/, fn: racingFragmentAssemble },
+  { method: 'POST', re: /\/racing\/fragment\/weekly-claim$/, fn: racingFragmentWeeklyClaim },
+  { method: 'POST', re: /\/racing\/fragment\/pending-list$/, fn: racingFragmentPending },
 ];
 
 function health() {
   return {
     ok: true,
     service: 'r5-gateway',
-    version: '1.5.0-session-bound',
+    version: '1.9.3-weekly-tzfix-prod',
+    weekly_assessment_families: [...WEEKLY_FAMILIES],
     fragment_endpoints: true,
     parent_override_endpoint: true,
     parent_override_endpoint_path: '/v1/parent/session',
@@ -387,9 +456,29 @@ function health() {
     parent_auth: 'cloudbase-account-password',
     parent_override_single_use: true,
     parent_secret_retired: true,
+    strict_round_upload: true,
+    completion_evidence: 'server-derived-strict-round',
+    /* rc3：同一天同一学科允许第二次合法作答；防覆盖改为 attempt_id 内容一致性校验 */
+    retake_same_day_allowed: true,
+    round_dedupe: 'attempt_id-content-hash',
+    round_conflict_code: 'R5_ATTEMPT_CONFLICT',
+    round_reject_code_retired: 'R5_ROUND_ALREADY_RECORDED',
     session_binding: true,
     session_idle_seconds: 45,
     session_required_for_override: true,
+    /* rc5：三处判定（上传 / 闸门 / 每日结算）同源于一个统一评分函数 */
+    db_schema: DB,
+    scoring_policy: 'R5_SAFE_ROUND_V5',
+    scoring_entry: 'r5_round_score_unified',
+    scoring_legacy_before_cutover: 'R5_SAFE_ROUND_V4',
+    verdict_sources: {
+      upload: 'r5_child_upload_attempts | r5_child_upload_rounds_v2',
+      gate: 'r5_gate_status_core_legacy -> r5_round_score_unified',
+      settle: 'r5_daily_settle_all -> r5_rollover_core -> r5_day_passed -> r5_round_score_unified',
+    },
+    upload_channels: ['/child/attempt-upload', '/child/round-upload'],
+    cross_channel_dedupe: 'trigger r5_dedupe_by_attempt (family, attempt_id, 题号)',
+    complete_course_derived: true,
     env: CFG.envId,
     region: CFG.region,
     families: [...CFG.allowedFamilies],
@@ -420,7 +509,7 @@ async function deviceWhoami({ headers, body }) {
   const device = deviceOf(body, headers);
   try {
     const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
-      `public.r5_status(${lit(family)})`));
+      `${DB}.r5_status(${lit(family)})`));
     return {
       ok: true, bound: true, device, family_id: family,
       allowed: out.allowed === true, reason: out.reason,
@@ -436,12 +525,25 @@ async function deviceWhoami({ headers, body }) {
   }
 }
 
+function shanghaiDate() {
+  // 不依赖 Intl/en-CA：Node 18 旧 ICU 会把 en-CA 输出成非 ISO 格式（如 11/22/2026），
+  // 导致 Date.parse 得 NaN、周日判断恒 false。用固定 UTC+8 偏移稳定产出 YYYY-MM-DD。
+  const sh = new Date(Date.now() + 8 * 3600 * 1000);
+  return sh.getUTCFullYear() + '-' + String(sh.getUTCMonth() + 1).padStart(2, '0') + '-' + String(sh.getUTCDate()).padStart(2, '0');
+}
+function isSundayInShanghai(dateText = shanghaiDate()) {
+  const t = Date.parse(dateText + 'T12:00:00Z');
+  return Number.isFinite(t) && new Date(t).getUTCDay() === 0;
+}
+
 async function childEntry({ headers, body }) {
   const family = familyOf(body);
   const device = deviceOf(body, headers);
-  const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
-    `public.r5_child_entry(${lit(family)})`));
-  return { ...out, device, family_id: family };
+  const fn = WEEKLY_FAMILIES.has(family) && isSundayInShanghai()
+    ? `${DB}.r5_weekly_gate_status(${lit(family)}, true, false)`
+    : `${DB}.r5_child_entry(${lit(family)})`;
+  const out = await runSql(sqlAs({ sub: device, role: 'authenticated' }, fn));
+  return { ...out, device, family_id: family, weekly_gate: fn.includes('weekly') };
 }
 
 /**
@@ -467,20 +569,22 @@ async function gameAction({ headers, body, path }) {
   if (!action) action = /\/game\/tick$|\/game\/beat$/.test(path) ? 'tick' : '';
   action = String(action || '').toLowerCase();
   if (!ACTIONS.has(action)) throw httpErr(400, 'R5_INVALID_ACTION');
+  // 会话绑定版引擎：_v2 函数在数据库侧强制校验 session_id，
+  // 旧的无标识函数只是 fail-closed 委托，客户端不能再绕过。
   /* 结束原因（仅 stop 有意义，默认 exit = 旧行为）：
        navigate —— 换页 / PWA 被系统回收前离开，服务端把家长放行会话窗口限时保留；
        exit     —— 显式退出 / 时间用完，立刻失效。
      白名单外的一律按 exit 处理，不接受客户端自定义语义。 */
   const rawReason = pick(body, 'reason', 'stop_reason');
   const stopReason = (String(rawReason || '').toLowerCase() === 'navigate') ? 'navigate' : 'exit';
-  // 会话绑定版引擎：_v2 函数在数据库侧强制校验 session_id，
-  // 旧的无标识函数只是 fail-closed 委托，客户端不能再绕过。
   const fn = MD_FAMILIES.has(family) ? 'r5_game_action_md_v2' : 'r5_game_action_v2';
-  /* 2026-12-16 指令 7761876330 复审修正：
-     普通版与 MD 版都提供 4 参数重载 (family, action, session_id, reason)（无 DEFAULT，3 参数旧版保留）；
-     start/tick/stop 一律传 4 参数，避免 3/4 参数重载解析歧义与 MD 停服缺函数。 */
+  /* 2026-12-16 指令 7761876330 / 7765005625：
+     在真实生产 1.9.3-weekly-tzfix-prod 基线上，仅合入本处 reason 白名单与四参调用：
+     普通版与 MD 版都调用 4 参数重载 (family, action, session_id, reason)（无 DEFAULT，3 参数旧版保留）；
+     start/tick/stop 一律传 4 参数，避免 3/4 参数重载解析歧义与 MD 停服缺函数。
+     其余周测/时区/MD/认证与全部既有路由保持生产基线原样。 */
   const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
-    `public.${fn}(${lit(family)}, ${lit(action)}, ${litOrNull(sessionId)}, ${lit(action === 'stop' ? stopReason : 'exit')})`));
+    `${DB}.${fn}(${lit(family)}, ${lit(action)}, ${litOrNull(sessionId)}, ${lit(action === 'stop' ? stopReason : 'exit')})`));
   const engine = MD_FAMILIES.has(family) ? 'bound-md-1' : 'bound-1';
   return {
     ...out,
@@ -494,44 +598,157 @@ async function gameAction({ headers, body, path }) {
 }
 
 async function parentBind({ headers, body }) {
-  requireParent(headers, body);
+  const who = await resolveParentIdentity(headers, body);
   const family = familyOf(body);
   const device = deviceOf(body, headers);
   const label = String(pick(body, 'label', 'device_name') || '孩子设备').slice(0, 40);
-  const out = await runSql(sqlAs({ sub: CFG.parentUid, role: 'authenticated' },
-    `public.r5_bind_device(${lit(family)}, ${lit(device)}, ${lit(label)})`));
-  return { ...out, device_uid: device, family_id: family, label };
+  const out = await runSql(sqlAs({ sub: who.uid, role: 'authenticated' },
+    `${DB}.r5_bind_device(${lit(family)}, ${lit(device)}, ${lit(label)})`));
+  return { ...out, device_uid: device, family_id: family, label, actor_account: who.account };
 }
 
 async function parentRevoke({ headers, body }) {
-  requireParent(headers, body);
+  const who = await resolveParentIdentity(headers, body);
   const family = familyOf(body);
   const device = deviceOf(body, headers);
-  const out = await runSql(sqlAs({ sub: CFG.parentUid, role: 'authenticated' },
-    `public.r5_revoke_device(${lit(family)}, ${lit(device)})`));
-  return { ...out, device_uid: device, family_id: family };
+  const out = await runSql(sqlAs({ sub: who.uid, role: 'authenticated' },
+    `${DB}.r5_revoke_device(${lit(family)}, ${lit(device)})`));
+  return { ...out, device_uid: device, family_id: family, actor_account: who.account };
 }
 
 async function parentDevices({ headers, body }) {
-  requireParent(headers, body);
+  const who = await resolveParentIdentity(headers, body);
   const family = familyOf(body);
-  const out = await runSql(sqlAs({ sub: CFG.parentUid, role: 'authenticated' },
-    `public.r5_list_devices(${lit(family)})`));
-  return { devices: out };
+  const out = await runSql(sqlAs({ sub: who.uid, role: 'authenticated' },
+    `${DB}.r5_list_devices(${lit(family)})`));
+  return { devices: out, actor_account: who.account };
 }
 
 async function parentStatus({ headers, body }) {
-  requireParent(headers, body);
+  const who = await resolveParentIdentity(headers, body);
   const family = familyOf(body);
-  const out = await runSql(sqlAs({ sub: CFG.parentUid, role: 'authenticated' },
-    `public.r5_status(${lit(family)})`));
-  return { ...out, family_id: family };
+  const out = await runSql(sqlAs({ sub: who.uid, role: 'authenticated' },
+    `${DB}.r5_status(${lit(family)})`));
+  return { ...out, family_id: family, actor_account: who.account };
+}
+
+/* ------------------------------------------------------------------
+ * 孩子设备自动上传（v1.6.0-identity-unified 新增）
+ *
+ * 身份链：x-r5-device -> claims{sub=device} -> r5_assert_member(family,false)
+ *        -> 服务端 SECURITY DEFINER 函数写入
+ * 设备只能传答题记录；「学完」由服务端按真实答题派生，客户端不能直接断言。
+ * 家长登录不再是上传的前提。
+ * ------------------------------------------------------------------ */
+async function childAttemptUpload({ headers, body }) {
+  const family = familyOf(body);
+  const device = deviceOf(body, headers);
+  const rows = pick(body, 'rows', 'records', 'items') || [];
+  if (!Array.isArray(rows)) throw httpErr(400, 'R5_INVALID_PAYLOAD');
+  if (rows.length > 200) throw httpErr(413, 'R5_PAYLOAD_TOO_LARGE');
+  const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
+    `${DB}.r5_child_upload_attempts(${lit(family)}, ${lit(JSON.stringify(rows))}::jsonb)`));
+  return { ...out, family_id: family, device };
+}
+
+/* ------------------------------------------------------------------
+ * 整轮上传（rc5 新增，对应 V5 统一评分引擎的新同步器）
+ *
+ * 与上面 /child/attempt-upload 的区别只在**粒度**：
+ *   attempt-upload 收「已经展开好的行」（旧同步器，客户端逐行拼 record_id）；
+ *   round-upload   收「整轮」（新同步器，只交 attempt_id + 逐题对错），
+ *                  record_id 由服务端 r5_attempt_record_id 派生。
+ *
+ * 两条通道写进同一张表、同一套行形状，并由 BEFORE 触发器按
+ * (family, attempt_id, 题号) 收敛 —— 所以谁先谁后都不会重复。
+ * 这里不做任何去重判断，去重只在数据库里做一次。
+ * ------------------------------------------------------------------ */
+async function childRoundUpload({ headers, body }) {
+  const family = familyOf(body);
+  const device = deviceOf(body, headers);
+  const rounds = pick(body, 'rounds', 'items') || [];
+  if (!Array.isArray(rounds)) throw httpErr(400, 'R5_INVALID_PAYLOAD');
+  if (rounds.length > 50) throw httpErr(413, 'R5_PAYLOAD_TOO_LARGE');
+  const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
+    `${DB}.r5_child_upload_rounds_v2(${lit(family)}, ${lit(JSON.stringify(rounds))}::jsonb)`));
+  return { ...out, family_id: family, device, channel: 'round-v2' };
+}
+
+/* ------------------------------------------------------------------
+ * 周日四科综合测评（2026-11-22）
+ *
+ * 不新增表：复用 growth_learning_records 的 weekly-assessment / weekly-assessment-answer。
+ * 客户端只交 attempt_id + 逐题对错 + 题库日期/考试日期；correct/passed 全部由服务端重算。
+ * 默认只有 WEEKLY_FAMILIES 中的家庭可用，正式家庭需显式授权后才会启用。
+ * ------------------------------------------------------------------ */
+async function childWeeklyAssessmentUpload({ headers, body }) {
+  const family = familyOf(body);
+  if (!WEEKLY_FAMILIES.has(family)) throw httpErr(403, 'R5_WEEKLY_DISABLED');
+  const device = deviceOf(body, headers);
+  const rounds = pick(body, 'rounds') || [];
+  if (!Array.isArray(rounds) || rounds.length !== 4) throw httpErr(400, 'R5_WEEKLY_FOUR_SUBJECTS_REQUIRED');
+  const payload = {
+    attempt_id: pick(body, 'attempt_id'),
+    exam_date: pick(body, 'exam_date'),
+    paper_week: pick(body, 'paper_week'),
+    at: pick(body, 'at') || new Date().toISOString(),
+    device_id: device,
+    candidate_role: pick(body, 'candidate_role') || 'child',
+    rounds,
+  };
+  const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
+    `${DB}.r5_weekly_assessment_upload(${lit(family)}, ${lit(JSON.stringify(payload))}::jsonb)`));
+  return { ...out, api: 'r5_weekly_assessment_upload', family_id: family, device };
+}
+
+async function weeklyStatusFor(family, claims, dateText) {
+  await runSql(sqlAs(claims, `${DB}.r5_assert_member(${lit(family)}, false)`));
+  const date = String(dateText || shanghaiDate()).slice(0, 10);
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(date)) throw httpErr(400, 'R5_INVALID_DATE');
+  const out = await runSql(sqlAs(claims,
+    `${DB}.r5_weekly_assessment_status(${lit(family)}, ${lit(date)}::date)`));
+  return out;
+}
+
+async function childWeeklyAssessmentStatus({ headers, body }) {
+  const family = familyOf(body);
+  if (!WEEKLY_FAMILIES.has(family)) throw httpErr(403, 'R5_WEEKLY_DISABLED');
+  const device = deviceOf(body, headers);
+  const out = await weeklyStatusFor(family, { sub: device, role: 'authenticated' }, pick(body, 'exam_date'));
+  return { ...out, api: 'r5_weekly_assessment_status', family_id: family, device };
+}
+
+async function parentWeeklyAssessment({ headers, body }) {
+  const who = await resolveParentIdentity(headers, body);
+  const family = familyOf(body);
+  if (!WEEKLY_FAMILIES.has(family)) throw httpErr(403, 'R5_WEEKLY_DISABLED');
+  const out = await weeklyStatusFor(family, { sub: who.uid, role: 'authenticated' }, pick(body, 'exam_date'));
+  return { ...out, api: 'r5_weekly_assessment_status', family_id: family, actor_account: who.account };
+}
+
+async function childCompleteCourse({ headers, body }) {
+  const family = familyOf(body);
+  const device = deviceOf(body, headers);
+  const subject = String(pick(body, 'subject') || '').trim();
+  const day = Number(pick(body, 'day', 'learning_day') || 0);
+  const attemptId = String(pick(body, 'attempt_id', 'attemptId') || '').trim();
+  if (!subject || !(day >= 1 && day <= 60)) throw httpErr(400, 'R5_INVALID_RECORD');
+  if (attemptId && !/^[A-Za-z0-9._:-]{1,80}$/.test(attemptId)) throw httpErr(400, 'R5_INVALID_RECORD');
+  /* rc5：完成态必须由一次可复核的答题轮次派生。没有 attempt_id 的「学完」= 客户端自报，
+     直接拒在网关这一层，不下沉到数据库再报错。 */
+  if (!attemptId) throw httpErr(400, 'R5_ATTEMPT_REQUIRED');
+  /* 完成态由数据库按「同一次完整 attempt」派生；这里只透传 attempt_id，
+   * 绝不接受客户端自报的 correct / total / completed_at。 */
+  const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
+    `${DB}.r5_child_complete_course(${lit(family)}, ${lit(subject)}, ${day}, ${litOrNull(attemptId)})`));
+  return { ...out, family_id: family, device };
 }
 
 /* ---------- 家长免学习快捷授权（2026-11-13 最小增量新增） ----------
  * 唯一新增路由 POST /r5/v1/parent/game-override。
- * 身份链：x-r5-parent 口令（复用既有家长口令，长度恒定时间比较）
- *        -> 服务端固定家长 uid 换 claims -> public.r5_parent_game_override()
+ * 身份链（v1.6.0 起已统一，不再有共享口令）：
+ *        resolveParentIdentity(): 家长账号 + 该账号自己的密码 -> 真实 uid
+ *        -> public.r5_parent_game_override()
  *        -> 数据库侧 r5_assert_member(family,true) 校验家长身份
  *        -> r5_device 校验「已绑定且未撤销」，r5_parent_settings 校验游戏开关
  *        -> 只读核对当天剩余秒数，额度为 0 直接拒绝（绝不重置已用时长）
@@ -567,7 +784,7 @@ function overrideThrottle(key) {
 
 async function overrideAudit(family, action, detail) {
   try {
-    await runSql(`SELECT public.r5_parent_game_override_audit(${lit(family)}, ${lit(action)}, ` +
+    await runSql(`SELECT ${DB}.r5_parent_game_override_audit(${lit(family)}, ${lit(action)}, ` +
       `${lit(JSON.stringify(detail || {}))}::jsonb)`);
   } catch (e) {
     // 审计写失败绝不能变成放行，也不会泄漏口令
@@ -674,7 +891,7 @@ async function parentSession({ headers, body }) {
   let recentFails = 0;
   try {
     recentFails = Number(await runSql(
-      `SELECT count(*)::int FROM public.r5_parent_audit WHERE family_id = ${lit(family)} ` +
+      `SELECT count(*)::int FROM ${DB}.r5_parent_audit WHERE family_id = ${lit(family)} ` +
       `AND action = 'game_override_failed_auth' ` +
       `AND detail->>'account' = ${lit(account)} ` +
       `AND created_at > clock_timestamp() - interval '10 minutes'`)) || 0;
@@ -698,7 +915,7 @@ async function parentSession({ headers, body }) {
   let out;
   try {
     out = await runSql(sqlAs({ sub: verified.uid, role: 'authenticated' },
-      `public.r5_parent_override_issue(${lit(family)}, ${lit(device)}, ${lit(account)}, ` +
+      `${DB}.r5_parent_override_issue(${lit(family)}, ${lit(device)}, ${lit(account)}, ` +
       `${OVERRIDE_TTL_SECONDS})`));
   } catch (e) {
     const raw = String((e && e.message) || e);
@@ -766,4 +983,4 @@ exports.main = async function main(event, context) {
 };
 
 // 供本地单测使用（不影响云端运行）
-exports.__internals = { sqlAs, lit, litOrNull, parseCtx, CFG, MD_FAMILIES, ROUTES, health, CORS, deviceWhoami, parentSession, verifyAccountPassword, sessionOf, gameAction };
+exports.__internals = { setSqlDriver, sqlAs, lit, litOrNull, parseCtx, CFG, MD_FAMILIES, WEEKLY_FAMILIES, ROUTES, health, CORS, deviceWhoami, parentSession, parentBind, parentDevices, childAttemptUpload, childRoundUpload, childWeeklyAssessmentUpload, childWeeklyAssessmentStatus, parentWeeklyAssessment, childCompleteCourse, verifyAccountPassword, resolveParentIdentity, isInternalCall, sessionOf, gameAction, shanghaiDate, isSundayInShanghai };
