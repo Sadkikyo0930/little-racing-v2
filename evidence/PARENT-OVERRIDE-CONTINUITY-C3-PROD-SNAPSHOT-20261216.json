@@ -1,0 +1,58 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_id": "7763224522",
+  "item": "parent-override-continuity-c3-production-baseline-readonly",
+  "checked_at_utc": "2026-12-16T08:12:17Z",
+  "checked_at_shanghai": "2026-12-16 16:12:17",
+  "production_writes": 0,
+  "method": "read-only SQL via existing queryPgDatabase(role=readonly) SELECT pg_get_functiondef/pg_proc; read-only HTTP GET /r5/health",
+  "gateway_health_production": {
+    "ok": true,
+    "service": "r5-gateway",
+    "version": "1.9.3-weekly-tzfix-prod",
+    "weekly_assessment_families": ["little-growth-family-001"],
+    "parent_override_endpoint": true,
+    "session_binding": true,
+    "session_idle_seconds": 45,
+    "session_required_for_override": true
+  },
+  "gateway_source_repo_main": {
+    "file": "services/r5-gateway/index.js",
+    "base_commit": "3b57b7ec021798e37074305031560c3b0635bb7b",
+    "health_version_string_in_source": "1.5.0-session-bound",
+    "note": "repo main gateway source is older than deployed production gateway 1.9.3-weekly-tzfix-prod; do NOT overwrite production with repo main gateway file; gateway 4-arg/reason patch must be reconciled onto actual deployed source"
+  },
+  "production_functions_readonly": [
+    { "name": "r5_game_action_v2", "pronargs": 3, "args": "p_family_id text, p_action text, p_session_id text" },
+    { "name": "r5_game_action_md_v2", "pronargs": 3, "args": "p_family_id text, p_action text, p_session_id text" },
+    { "name": "r5_override_active", "pronargs": 3, "args": "p_family_id text, p_device text, p_entry boolean" },
+    { "name": "r5_session_live", "pronargs": 3 },
+    { "name": "r5_session_open", "pronargs": 3 },
+    { "name": "r5_session_beat", "pronargs": 3 },
+    { "name": "r5_session_close", "pronargs": 3 },
+    { "name": "r5_override_consume", "pronargs": 2 },
+    { "name": "r5_override_touch", "pronargs": 2 },
+    { "name": "r5_override_close", "pronargs": 2 },
+    { "name": "r5_override_internal_only", "pronargs": 0 },
+    { "name": "r5_override_bind_session", "pronargs": 3 },
+    { "name": "r5_weekly_gate_status", "pronargs": 3 },
+    { "name": "r5_gate_status_core", "pronargs": 3 }
+  ],
+  "absent_on_production": [
+    "r5_override_pause",
+    "r5_game_action_v2(text,text,text,text)",
+    "r5_game_action_md_v2(text,text,text,text)"
+  ],
+  "production_vs_repo_migration_diff": {
+    "identical_body": [
+      "r5_override_active", "r5_override_consume", "r5_override_touch", "r5_override_close",
+      "r5_override_internal_only", "r5_override_bind_session",
+      "r5_session_live", "r5_session_open", "r5_session_beat", "r5_session_close"
+    ],
+    "differs_from_repo_old_migration": {
+      "r5_game_action_v2": "production uses r5_weekly_gate_status(p_family_id,false,true), reason fallback WEEKLY_ASSESSMENT_PASSED, engine 'bound-weekly-1'; repo main migration 20261113111500 used r5_gate_status_core / bound-1",
+      "r5_game_action_md_v2": "production uses r5_weekly_gate_status(...), known flag + session_id CASE WHEN known, reason fallback COALESCE(study_s->>'reason','SESSION_REQUIRED'); repo main migration is older"
+    },
+    "candidate_rebuild_action": "C3 candidate 4-arg functions were rebuilt verbatim from production pg_get_functiondef bodies plus parent-override resume/reason/session-binding fixes, preserving r5_weekly_gate_status and production return fields"
+  }
+}

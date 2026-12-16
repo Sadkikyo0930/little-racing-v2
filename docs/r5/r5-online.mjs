@@ -124,8 +124,12 @@ export function createR5Gate(options = {}) {
       return st;
     },
     tick: () => post('/v1/game/action', { action: 'tick' }),
-    stop: async () => {
-      const st = await post('/v1/game/action', { action: 'stop' });
+    /* reason：'navigate' = 换页/进后台被回收前离开（家长放行会话内允许限时续接）；
+       'exit' = 显式退出 / 时间用完（服务端立刻失效，必须重新家长验证）。
+       不带 reason 时服务端按 'exit' 处理，保持旧行为。 */
+    stop: async (reason) => {
+      const st = await post('/v1/game/action',
+        reason ? { action: 'stop', reason } : { action: 'stop' });
       sessionId = '';
       return st;
     },
@@ -248,7 +252,11 @@ export class R5Session {
     if (this._pendingStop) return this._pendingStop;
     const starting = this._pendingStart;
     if (!starting && this.state?.active === false) return this.state;
-    this._pendingStop = Promise.resolve(starting).catch(() => {}).then(() => this.gate.stop()).then(st => {
+    /* 结束原因决定服务端是否保留「家长放行会话窗口」：
+       pagehide / PAUSED（换页、进后台被系统回收）→ navigate，窗口限时保留；
+       ENDED / END（时间用完、心跳失败、显式退出）→ exit，立刻失效。 */
+    const stopReason = (reason === 'pagehide' || reason === 'PAUSED') ? 'navigate' : 'exit';
+    this._pendingStop = Promise.resolve(starting).catch(() => {}).then(() => this.gate.stop(stopReason)).then(st => {
       this._emit(st);
       return st;
     }).catch(error => {
