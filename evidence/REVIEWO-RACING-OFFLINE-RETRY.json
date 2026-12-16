@@ -1,0 +1,86 @@
+{
+  "tool": "playwright + chromium-1148",
+  "startedAt": "2026-12-09T02:24:51.877Z",
+  "finishedAt": "2026-12-09T02:25:20.274Z",
+  "stateFile": "E:\\塔防\\.workbuddy\\tmp\\r24_racing\\evidence\\gateway-state-serve.json",
+  "checks": [
+    {
+      "name": "R0-ENTRY",
+      "pass": true,
+      "detail": {
+        "coins": 5000,
+        "cloud": 5000
+      }
+    },
+    {
+      "name": "R1-ONLINE-PURCHASE-AUTO-SYNC-NO-REFRESH",
+      "pass": true,
+      "detail": {
+        "buy": {
+          "idx": 4,
+          "actionText": "1,500 金币购买",
+          "confirm": null
+        },
+        "cloud": 3500,
+        "waitedMs": 0,
+        "local": 3500
+      }
+    },
+    {
+      "name": "R2-OFFLINE-PURCHASE-PENDING-CLOUD-UNCHANGED",
+      "pass": true,
+      "detail": {
+        "buy": {
+          "idx": 0,
+          "actionText": "2,000 金币购买",
+          "confirm": "确认购买"
+        },
+        "aborted": 1,
+        "local": 1500,
+        "cloud": 3500,
+        "pending": 1
+      }
+    },
+    {
+      "name": "R3-RECOVERY-CHARGE-ONCE",
+      "pass": true,
+      "detail": {
+        "cloud": 1500,
+        "waitedMs": 365,
+        "tigerKartAppliedEvents": 1,
+        "owned": [
+          "moto",
+          "tiger-kart"
+        ],
+        "pending": 0
+      }
+    },
+    {
+      "name": "R4-REPEAT-COMPENSATION-NO-DOUBLE-CHARGE",
+      "pass": true,
+      "detail": {
+        "cloud": 1500
+      }
+    },
+    {
+      "name": "R5-ZERO-PRODUCTION-AND-NO-ERRORS",
+      "pass": true,
+      "detail": {
+        "prodAttempts": [],
+        "pageErrors": [],
+        "trigger": {
+          "writes": 292,
+          "watchedWrites": 184,
+          "flushes": 8,
+          "syncs": 4,
+          "suppressed": 4,
+          "errors": 0,
+          "lastError": null,
+          "lastFlushAt": 1796783117692,
+          "lastSyncAt": 1796783117325,
+          "lastSyncStatus": "SYNCED"
+        }
+      }
+    }
+  ]
+}

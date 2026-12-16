@@ -1,0 +1,218 @@
+{
+  "at": "2026-12-09T05:23:18.805Z",
+  "mode": "ui",
+  "origin": "http://127.0.0.1:62604",
+  "gatewayDelayMs": 1500,
+  "initialCoins": 5000,
+  "passed": 18,
+  "total": 18,
+  "results": [
+    {
+      "id": "Q1.1 真实产品路径加载真实游戏 UI（开始按钮/我的车库可见）",
+      "ok": true,
+      "detail": {
+        "play": true,
+        "garage": true,
+        "gameStarted": true
+      }
+    },
+    {
+      "id": "Q1.2 触发器由产品路径安装且未走 official-entry-isolated",
+      "ok": true,
+      "detail": {
+        "trigger": {
+          "installSite": "family-preview.prepareFamilyPreview",
+          "ok": true
+        },
+        "isolatedEntryUsed": false
+      }
+    },
+    {
+      "id": "Q2.1 真实点击选道 + 选车手进入比赛流程",
+      "ok": true,
+      "detail": {
+        "courseCount": 3,
+        "picked": "🏛️ 老城海滨赛道 历史街区 石板路、海堤和古老炮台。 共 3 圈",
+        "charCount": 8
+      }
+    },
+    {
+      "id": "Q2.2 正式比赛已开始（HUD 显示速度与圈数）",
+      "ok": true,
+      "detail": {
+        "snippet": "♪ 第 1 名 第 1 圈 / 共 3 圈 0'00\"000 1 勇敢小绿 2 闪电小红 3 海风小蓝 4 阳光小黄 5 火焰小橙 6 冠军小紫 7 可可小棕 8 浪花小靛 0 公里/时 🔊 方向反啦！ 快掉头哦！ 道具 刹车 油门 ↺ "
+      }
+    },
+    {
+      "id": "Q3.1 真实对局跑完并结算（结算页出现）",
+      "ok": true,
+      "detail": {
+        "resultSeen": true,
+        "lapSeen": 1,
+        "resets": 4,
+        "steers": 88,
+        "seconds": 322,
+        "resultText": "♪ 比赛结束 完成比赛啦！ 你获得 第 8 名 +40 共 5,040 第1 火焰小橙 3'40\"500 第2 浪花小靛 3'49\"966 第3 可可小棕 4'04\"616 第4 闪电小红 4'14\"500 第5 冠军小紫 4'16\"483 第6 海风小蓝 4'25\"100 第7 阳光小黄 4'26\"783 第8 勇敢",
+        "localCoins": 5040
+      }
+    },
+    {
+      "id": "Q4.1 完赛奖励在不刷新的情况下上云（云端余额＝本地，账本 +1）",
+      "ok": true,
+      "detail": {
+        "cloud": 5040,
+        "local": 5040,
+        "waitedMs": 1515,
+        "syncRequestsTotal": 24
+      }
+    },
+    {
+      "id": "Q4.2 上云发生在完赛结算窗口内（结果页出现前后 15s 内确有 /save/sync，非等刷新）",
+      "ok": true,
+      "detail": {
+        "nearFinishMsRelativeToResult": [
+          -3233,
+          -211
+        ],
+        "allSyncRequestsMsRelativeToResult": [
+          -93226,
+          -78234,
+          -63239,
+          -48234,
+          -33236,
+          -18242,
+          -3233,
+          -211
+        ]
+      }
+    },
+    {
+      "id": "Q4.3 触发器自身计数如实记录（syncs/suppressed，不把轮询算成触发）",
+      "ok": true,
+      "detail": {
+        "triggerSyncs": 0,
+        "suppressed": 24,
+        "flushes": 24,
+        "globalWrites": 463,
+        "watchedWrites": 277,
+        "note": "完赛奖励可能先被产品既有 15s 轮询 capture 掉，故触发器 flush 判 gained=false 而 suppressed；触发器路径的独立证据见 Q6.1（购买后 syncs 递增且云端追上）。"
+      }
+    },
+    {
+      "id": "Q4.4 云端账本按完赛奖励记且仅一条（不重复入账）",
+      "ok": true,
+      "detail": {
+        "ledger": 1,
+        "revision": 25
+      }
+    },
+    {
+      "id": "Q5.1 真实 UI 点击购买：本地金币−1,500 且权益含 moto",
+      "ok": true,
+      "detail": {
+        "cardIdx": 4,
+        "confirmClicked": null,
+        "before": 5040,
+        "after": 3540,
+        "owned": [
+          "moto"
+        ]
+      }
+    },
+    {
+      "id": "Q6.1 购买事务由触发器自动上云（云端余额＝本地、服务端 owned.moto、trigger syncs 递增）",
+      "ok": true,
+      "detail": {
+        "cloud": 3540,
+        "local": 3540,
+        "cloudOwned": [
+          "moto"
+        ],
+        "waitedMs": 1510,
+        "syncs": 2
+      }
+    },
+    {
+      "id": "Q6.2 云端账本 = 2 条（完赛奖励 + 购车各一次，无重复扣款）",
+      "ok": true,
+      "detail": {
+        "ledger": 2
+      }
+    },
+    {
+      "id": "Q7.1 同事件重复 flush 幂等（余额/账本/不发生重复入账）",
+      "ok": true,
+      "detail": {
+        "before": {
+          "coins": 3540,
+          "ledger": 2,
+          "revision": 27
+        },
+        "after": {
+          "coins": 3540,
+          "ledger": 2,
+          "revision": 29
+        }
+      }
+    },
+    {
+      "id": "Q8.1 外婆手机 / iPad 独立上下文读回真实 UI 产生的余额与车辆",
+      "ok": true,
+      "detail": {
+        "iso-device-grandma": {
+          "coins": 3540,
+          "owned": [
+            "moto"
+          ],
+          "pending": 0
+        },
+        "iso-device-ipad": {
+          "coins": 3540,
+          "owned": [
+            "moto"
+          ],
+          "pending": 0
+        }
+      }
+    },
+    {
+      "id": "Q9.1 断网时真实 UI 购车仍成功写本地，事件留 pending、云端不变",
+      "ok": true,
+      "detail": {
+        "failBuyOK": true,
+        "beforeCoins": 3540,
+        "localCoins": 1540,
+        "pending": 1,
+        "cloud": 3540
+      }
+    },
+    {
+      "id": "Q9.2 恢复后只入账一次（云端＝本地，账本 3 条）",
+      "ok": true,
+      "detail": {
+        "cloud": 1540,
+        "local": 1540,
+        "ledger": 3,
+        "waitedMs": 3282
+      }
+    },
+    {
+      "id": "Q10.1 零直连生产请求、零外网字节",
+      "ok": true,
+      "detail": {
+        "prodRerouted": 40,
+        "externalBlocked": 0,
+        "prodPathHits": 0
+      }
+    },
+    {
+      "id": "Q10.2 全流程无页面脚本错误",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "limits": {
+    "realDevice": null,
+    "note": "本机 headless Chromium，脚本无视觉反馈驾驶；真机 Safari/PWA 未验。服务端为本机隔离网关子进程。"
+  }
+}

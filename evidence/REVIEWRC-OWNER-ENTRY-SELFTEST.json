@@ -1,0 +1,111 @@
+{
+  "tool": "tools/racing-owner-acceptance.mjs (CLI) + tools/racing-owner-entry-evidence.mjs",
+  "purpose": "SUPERVISOR 7546370734 — 老板可操作隔离验收入口自检",
+  "startedAt": "2026-12-09T10:05:18.950Z",
+  "node": "v22.23.4",
+  "platform": "win32 10.0.19045",
+  "checks": [
+    {
+      "id": "E1",
+      "name": "--check 退出码 0（环境/资源/生产代码零改动全部通过）",
+      "pass": true,
+      "detail": {
+        "exit": 0,
+        "summary": "22 PASS / 0 FAIL / 0 WARN"
+      }
+    },
+    {
+      "id": "E2",
+      "name": "--check 报告 0 FAIL",
+      "pass": true,
+      "detail": "22 PASS / 0 FAIL / 0 WARN"
+    },
+    {
+      "id": "E3",
+      "name": "生产代码 5 个文件指纹逐字节一致（自检内置 git blob 比对）",
+      "pass": true,
+      "detail": {
+        "matched": 5
+      }
+    },
+    {
+      "id": "E4",
+      "name": "--serve 打印三条设备 URL 且网关端口就绪",
+      "pass": true,
+      "detail": {
+        "port": 18397,
+        "gatewayPort": 56957
+      }
+    },
+    {
+      "id": "E5.iso-device-mom",
+      "name": "妈妈手机 URL 200 且隔离配置已注入（设备令牌在页内）",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "bytes": 11005
+      }
+    },
+    {
+      "id": "E5.iso-device-grandma",
+      "name": "外婆手机 URL 200 且隔离配置已注入（设备令牌在页内）",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "bytes": 11005
+      }
+    },
+    {
+      "id": "E5.iso-device-ipad",
+      "name": "iPad URL 200 且隔离配置已注入（设备令牌在页内）",
+      "pass": true,
+      "detail": {
+        "status": 200,
+        "bytes": 11005
+      }
+    },
+    {
+      "id": "E6",
+      "name": "隔离网关真实应答存档（初始金币 5000、revision 1）",
+      "pass": true,
+      "detail": {
+        "status": "OK",
+        "coins": 5000
+      }
+    },
+    {
+      "id": "E7",
+      "name": "闸门桩只应答白名单端点（allowed=true, active=true），生产数据不被返回",
+      "pass": true,
+      "detail": {
+        "api": "r5_status",
+        "status": "OK",
+        "allowed": true,
+        "active": true,
+        "remaining_seconds": 1800,
+        "heartbeat_seconds": 10,
+        "session_id": "iso-session-1",
+        "family_id": "r5-selftest-family"
+      }
+    },
+    {
+      "id": "E8",
+      "name": "真实游戏主包可取（离线可跑，不依赖公网）",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    }
+  ],
+  "limitations": [
+    "只测回环 127.0.0.1；未开 --lan，手机可达性未验证",
+    "未在真机 Safari / PWA 安装态验证",
+    "隔离网关与固定测试家庭，非真实公网后端",
+    "浏览器内渲染未在本脚本内断言（由既有 Playwright 证据覆盖）"
+  ],
+  "origin": "http://127.0.0.1:18397",
+  "durationMs": 1624,
+  "passed": 10,
+  "total": 10,
+  "finishedAt": "2026-12-09T10:05:20.574Z"
+}

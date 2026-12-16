@@ -1,0 +1,70 @@
+{
+  "tool": "playwright (本机既有) + chromium-1148 (本机既有)",
+  "executable": "C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe",
+  "pageUrl": "http://127.0.0.1:55193/ice-canyon-lab/index.html?tier=low",
+  "tierRequested": "low",
+  "startedAt": "2026-12-08T01:33:53.491Z",
+  "webgl": {
+    "context": "webgl2",
+    "canvasPixels": [
+      390,
+      844
+    ],
+    "errorOverlay": "none",
+    "labTier": "low",
+    "budget": {
+      "dpr": 1,
+      "shadow": false,
+      "iceSeg": 24,
+      "crackSize": 256,
+      "snow": 900,
+      "refl": false
+    },
+    "features": [
+      "transmissive-ice-wall",
+      "crack-normal-map",
+      "pbr-environment",
+      "snow",
+      "ice-lake-approx-reflection",
+      "warm-cold-lighting",
+      "mobile-tiering",
+      "perf-hud"
+    ],
+    "isolated": true,
+    "deployed": false,
+    "productionDataTouched": false,
+    "vendor": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "WebKit WebGL"
+  },
+  "render": null,
+  "interaction": {
+    "dragChangedFrame": true,
+    "zoomChangedFrame": true,
+    "screenshotBytes": [
+      191223,
+      202872,
+      200354
+    ],
+    "pageErrors": 0
+  },
+  "performance": {
+    "fps": "9 FPS",
+    "draw": "8",
+    "tri": "62064",
+    "tier": "low (dpr≤1, shadow=false)"
+  },
+  "screenshots": [
+    "E:\\塔防\\.workbuddy\\tmp\\r20_racing\\evidence\\ice-canyon-low-01.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r20_racing\\evidence\\ice-canyon-low-02-drag.png",
+    "E:\\塔防\\.workbuddy\\tmp\\r20_racing\\evidence\\ice-canyon-low-03-zoom.png"
+  ],
+  "video": "E:\\塔防\\.workbuddy\\tmp\\r20_racing\\evidence\\ice-canyon-low.webm",
+  "errors": [],
+  "performanceAfter": {
+    "fps": "8 FPS",
+    "draw": "8",
+    "tri": "62064",
+    "tier": "low (dpr≤1, shadow=false)"
+  },
+  "finishedAt": "2026-12-08T01:34:01.133Z"
+}

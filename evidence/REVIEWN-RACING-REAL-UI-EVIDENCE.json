@@ -1,0 +1,157 @@
+{
+  "tool": "playwright + chromium-1148（本机既有）",
+  "mode": "真实游戏 UI 操作（鼠标按住油门/键盘转向/车库点击购买），非存档注入",
+  "urls": {
+    "device1": "http://127.0.0.1:53634/acceptance-3device.html?device=iso-device-mom",
+    "device2": "http://127.0.0.1:53634/acceptance-3device.html?device=iso-device-ipad"
+  },
+  "stateFile": "E:\\塔防\\.workbuddy\\tmp\\r27_racing\\evidence\\gateway-state-serve.json",
+  "startedAt": "2026-12-09T00:55:27.645Z",
+  "finishedAt": "2026-12-09T01:01:19.960Z",
+  "checks": [
+    {
+      "name": "U1-ENTRY-LOADED-REAL-GAME-UI",
+      "pass": true,
+      "detail": {
+        "coinsText": "5,000",
+        "cloud": 5000,
+        "deviceToken": "iso-device-mom"
+      }
+    },
+    {
+      "name": "U2-TRACK-SELECT-SCREEN",
+      "pass": true,
+      "detail": {
+        "courseCount": 3
+      }
+    },
+    {
+      "name": "U3-TRACK-PICKED-CITY-3-LAPS",
+      "pass": true,
+      "detail": {
+        "picked": " 🏛️ 老城海滨赛道 历史街区 石板路、海堤和古老炮台。 共 3 圈 ",
+        "charCount": 8,
+        "courses": [
+          "🏛️ 老城海滨赛道 历史街区 石板路、海堤和古老炮",
+          "🛣️ 海滨高速公路 古堡 → 新城 六车道高速，小",
+          "🏖️ 贝壳湾海滨环线 阳光沙滩大冒险 金色沙滩、礁"
+        ]
+      }
+    },
+    {
+      "name": "U4-RACE-STARTED-IN-GAME",
+      "pass": true,
+      "detail": {
+        "snippet": "♪ 第 1 名 第 1 圈 / 共 3 圈 0'00\"000 1 勇敢小绿 2 闪电小红 3 海风小蓝 4 阳光小黄 5 火焰小橙 6 冠军小紫 7 可可小棕 8 浪花小靛 0 公里/时 🔊 方向反啦！ 快掉头哦！ 道具 刹车 油门 ↺ "
+      }
+    },
+    {
+      "name": "U5-THROTTLE-REAL-INPUT",
+      "pass": true,
+      "detail": {
+        "mode": "mouse-hold",
+        "kbSpeed": 0,
+        "gasSpeed": 0,
+        "lap": "第 1 圈 / 共 3 圈",
+        "note": "HUD 速度读数为 0，但已进入正式比赛（后续以完赛判定油门有效）"
+      }
+    },
+    {
+      "name": "U6-RACE-SETTLED-IN-GAME",
+      "pass": true,
+      "detail": {
+        "resultSeen": true,
+        "lapSeen": 1,
+        "resets": 0,
+        "steers": 85,
+        "seconds": 311,
+        "resultText": "♪ 比赛结束 完成比赛啦！ 你获得 第 8 名 +40 共 5,040 第1 火焰小橙 3'29\"466 第2 浪花小靛 3'41\"216 第3 可可小棕 3'53\"833 第4 冠军小紫 4'07\"916 第5 闪电小红 4'12\"266 第6 阳光小黄 4'16\"966 第7 海风小蓝 4'19\"450 第8 勇敢小绿 5'04\"466 最快单圈 1'06\"216 再来一局 返回首页 30:0",
+        "coinsLocal": 5040,
+        "coinsText": "5,040",
+        "cloud": 5000
+      }
+    },
+    {
+      "name": "U7-VEHICLE-PURCHASE-BY-REAL-UI-CLICK",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "cardIdx": 4,
+        "actionText": "1,500 金币购买",
+        "confirmClicked": null,
+        "coinsBefore": 5040,
+        "coinsAfter": 3540,
+        "coinsText": "3,540",
+        "ownedKeys": [
+          "moto"
+        ],
+        "cloudBalance": 5000,
+        "cloudOwned": [],
+        "note": "本地金币按标价扣减 + 权益写入（真实 UI 点击，非存档注入）"
+      }
+    },
+    {
+      "name": "U8-NO-AUTO-SYNC-AFTER-IN-GAME-TX",
+      "pass": true,
+      "detail": {
+        "syncCallsDuringPurchase": 0,
+        "localCoins": 3540,
+        "cloudCoins": 5000,
+        "cloudOwned": [],
+        "note": "本地已扣款/已得车，云端未变 → 游戏内事务未自动同步（缺口复现）"
+      }
+    },
+    {
+      "name": "U9-BOOT-SYNC-APPLIES-LOCAL-TX-TO-CLOUD",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "syncCallsOnBoot": 2,
+        "localCoins": 3540,
+        "cloudCoins": 3540,
+        "cloudOwned": [
+          "moto"
+        ],
+        "revision": 5
+      }
+    },
+    {
+      "name": "U9-NO-PAGE-ERRORS",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "U10-CROSS-CONTEXT-SYNC-VISIBLE-IN-SECOND-DEVICE",
+      "pass": true,
+      "detail": {
+        "ipadCoins": 3540,
+        "ipadCoinsText": "3,540",
+        "ipadOwned": [
+          "moto"
+        ],
+        "cloudBalance": 3540,
+        "cloudOwned": [
+          "moto"
+        ],
+        "note": "同一 serve 实例、紧接端到端运行的独立探针（iPad 设备上下文、另一命名空间）：读回 3,540 + 闪电小摩托，与云端权威一致",
+        "probeScript": "Temp/r30/ipadprobe.cjs",
+        "probedAt": "2026-12-09T01:01:33Z"
+      }
+    }
+  ],
+  "errors": [],
+  "summary": {
+    "total": 11,
+    "pass": 11,
+    "fail": 0
+  },
+  "limits": {
+    "realDevice": null,
+    "note": "本机 headless Chromium；比赛由脚本无视觉反馈驾驶，名次/耗时如实记录；真机复跑未做",
+    "knownFindings": [
+      "游戏内比赛结算与车库购买都不自动触发 /save/sync：本次购买窗口内 sync 调用数=0，云端仍是 5000；刷新（重新进入）后 boot 同步 2 次，云端变 3,540 + owned moto（revision 5）。即：同步机制能算对，但触发点缺失（只在启动与 online 事件同步）。",
+      "2 圈「有车流」赛道（海滨高速公路）在隔离环境点选后直接落到「这台设备还没绑定」闸门，未进入车手选择；3 圈老城赛道正常。该现象在早前一次同题运行中复现并留有日志，未做根因断言。",
+      "U6 的 HUD 圈数读数为第 1 圈（采样时点问题），结果页显示完赛 3 圈、本车 5'04\"466、第 8 名；以结果页为准。"
+    ]
+  }
+}

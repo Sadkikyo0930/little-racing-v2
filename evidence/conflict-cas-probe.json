@@ -1,0 +1,254 @@
+{
+  "tool": "racing-conflict-cas-probe",
+  "at": "2026-12-12T10:10:20.385Z",
+  "origin": "http://127.0.0.1:57515",
+  "chromium": "C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe",
+  "mode": "隔离副本(真实 docs/index.html 原文 + 注入隔离配置) + 真实 controller/SDK + 独立网关子进程",
+  "gateway": {
+    "cas": "strict",
+    "patch": "S1=union / S2,S3=off",
+    "delay": "S1=200ms / 其余 0"
+  },
+  "checks": [
+    {
+      "id": "K1",
+      "name": "S1 妈妈手机与 iPad 均以真实入口 join=RESTORED（云端 5000）",
+      "pass": true,
+      "detail": {
+        "mom": "RESTORED",
+        "ipad": "RESTORED"
+      }
+    },
+    {
+      "id": "K2",
+      "name": "S1 真实并发下服务端确实拒绝过一次过期 expected_revision（CAS 生效）",
+      "pass": true,
+      "detail": {
+        "conflictRejections": 2,
+        "mom": {
+          "ok": false,
+          "status": "REVISION_CONFLICT",
+          "queued": 0,
+          "rejected": [],
+          "conflicts": 0
+        },
+        "ipad": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        }
+      }
+    },
+    {
+      "id": "K2b",
+      "name": "S1 起手两端本地各有一份不同剧情进度（夹具前提，先证明写入生效）",
+      "pass": true,
+      "detail": {
+        "preMom": {
+          "ch1": "done"
+        },
+        "preIpad": {
+          "ch2": "done"
+        }
+      }
+    },
+    {
+      "id": "K3",
+      "name": "S1 并发冲突后两端最终同步成功（非假报）",
+      "pass": true,
+      "detail": {
+        "mom": "SYNCED",
+        "ipad": "SYNCED"
+      }
+    },
+    {
+      "id": "K4",
+      "name": "S1 云端余额 = 5030，金币事件只入账一次（不重复加）",
+      "pass": true,
+      "detail": {
+        "balance": 5030,
+        "appliedCount": 1
+      }
+    },
+    {
+      "id": "K5",
+      "name": "S1 冲突方补丁被服务端保留：云端 story 同时含 seed+ch1+ch2（并发无丢更新）",
+      "pass": true,
+      "detail": {
+        "serverStory": {
+          "seed": "v0",
+          "ch1": "done",
+          "ch2": "done"
+        }
+      }
+    },
+    {
+      "id": "K6",
+      "name": "S1 两端本地剧情最终一致（各含 ch1+ch2），且两端金币均为云端权威 5030",
+      "pass": true,
+      "detail": {
+        "storyMom": {
+          "seed": "v0",
+          "ch1": "done",
+          "ch2": "done"
+        },
+        "storyIpad": {
+          "seed": "v0",
+          "ch1": "done",
+          "ch2": "done"
+        },
+        "coinsMom": 5030,
+        "coinsIpad": 5030
+      }
+    },
+    {
+      "id": "K6b",
+      "name": "S1 服务端返回的空 story/study 不会抹掉本地（拉取侧口径与上传侧一致）",
+      "pass": true,
+      "detail": {
+        "serverStory": {
+          "seed": "v0",
+          "ch1": "done",
+          "ch2": "done"
+        }
+      }
+    },
+    {
+      "id": "K7",
+      "name": "S1 全程零外网：生产域名改写计数 > 0 且无一真正到达生产（隔离路由生效）",
+      "pass": true,
+      "detail": {
+        "momRerouted": 3,
+        "momBlocked": 0,
+        "ipadBlocked": 0
+      }
+    },
+    {
+      "id": "K8",
+      "name": "S2 外婆手机 join=RESTORED（云端 5000）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "reason": "OFFICIAL_STARTUP",
+        "joinStatus": "RESTORED",
+        "joinReason": "RESTORED",
+        "syncOk": true,
+        "syncStatus": "SYNCED"
+      }
+    },
+    {
+      "id": "K9",
+      "name": "S2 响应丢失：客户端明确失败（不假报 SYNCED）、事件仍在队列",
+      "pass": true,
+      "detail": {
+        "ctl": "OK",
+        "sync": {
+          "ok": false,
+          "status": "ERROR",
+          "queued": 1,
+          "rejected": [],
+          "conflicts": 0
+        },
+        "queued": 1
+      }
+    },
+    {
+      "id": "K10",
+      "name": "S2 但服务端其实已提交（云端已 5030）——这正是「最危险」的不对称状态",
+      "pass": true,
+      "detail": {
+        "balance": 5030
+      }
+    },
+    {
+      "id": "K11",
+      "name": "S2 重试同 event_id → duplicate 幂等确认，云端仍 5030（未变 5060）",
+      "pass": true,
+      "detail": {
+        "balance": 5030,
+        "sync": "SYNCED"
+      }
+    },
+    {
+      "id": "K12",
+      "name": "S2 重试后队列清空、本地金币落到云端权威 5030",
+      "pass": true,
+      "detail": {
+        "queued": 0,
+        "coins": 5030
+      }
+    },
+    {
+      "id": "K13",
+      "name": "S2 服务端账本里该 event_id 只有一条 applied（无重复入账痕迹）",
+      "pass": true,
+      "detail": {
+        "appliedCount": 1
+      }
+    },
+    {
+      "id": "K14",
+      "name": "S3 新上下文妈妈手机 join=RESTORED（云端 5000，独立命名空间新档）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "reason": "OFFICIAL_STARTUP",
+        "joinStatus": "RESTORED",
+        "joinReason": "RESTORED",
+        "syncOk": true,
+        "syncStatus": "SYNCED"
+      }
+    },
+    {
+      "id": "K15",
+      "name": "S3 两次冲突用尽重试上限 → 如实报 REVISION_CONFLICT（不假报成功、不写本地、不出队）",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": false,
+          "status": "REVISION_CONFLICT",
+          "queued": 1,
+          "rejected": [],
+          "conflicts": 0
+        },
+        "queued": 1,
+        "localCoins": 5000,
+        "cloud": 5000
+      }
+    },
+    {
+      "id": "K16",
+      "name": "S3 干扰消失后一次同步即收敛，云端 5030、账本仅 1 条、队列清空",
+      "pass": true,
+      "detail": {
+        "sync": "SYNCED",
+        "balance": 5030,
+        "queued": 0
+      }
+    },
+    {
+      "id": "K17",
+      "name": "S3 冲突被真实记录（≥2 次），证明不是靠“服务端放行”蒙过去的",
+      "pass": true,
+      "detail": {
+        "conflictRejections": 2
+      }
+    }
+  ],
+  "passed": 19,
+  "total": 19,
+  "pageErrors": [
+    {
+      "device": "iso-device-grandma",
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    }
+  ],
+  "note": [
+    "S1 的「另一台设备在 GET 与 POST 之间提交」是真实并发（两端 Promise.all 同时 sync）；",
+    "S3 的「连续两次冲突」由网关测试控制面 advance_before_cas 确定性复现（真实并发下不可控，故用注入），",
+    "S2 的「已提交但响应丢失」由网关在落盘后 destroy socket 复现，不是客户端伪造失败。",
+    "真机 Safari/PWA 三设备仍为 null：本机只有 Chromium 1148，无法代表 iOS Safari 行为。"
+  ]
+}

@@ -1,0 +1,744 @@
+{
+  "tool": "playwright(本机既有) + chromium-1148(本机既有) + 真实 docs/index.html + 独立网关子进程",
+  "startedAt": "2026-12-10T07:07:13.351Z",
+  "origin": "http://127.0.0.1:50737",
+  "initialCoins": 5000,
+  "checks": [
+    {
+      "id": "T1",
+      "name": "妈妈手机真实入口加载并 join=RESTORED，余额取云端权威 5000",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "reason": "OFFICIAL_STARTUP",
+        "joinStatus": "RESTORED",
+        "joinReason": "RESTORED",
+        "syncOk": true,
+        "syncStatus": "SYNCED"
+      }
+    },
+    {
+      "id": "T2",
+      "name": "外婆手机独立命名空间 join=RESTORED，同为 5000（未串档）",
+      "pass": true,
+      "detail": {
+        "device": "iso-device-grandma",
+        "namespace": "grandma-phone-01",
+        "label": "外婆手机",
+        "coins": 5000,
+        "owned": [],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      }
+    },
+    {
+      "id": "T3",
+      "name": "iPad 独立命名空间 join=RESTORED，同为 5000",
+      "pass": true,
+      "detail": {
+        "device": "iso-device-ipad",
+        "namespace": "ipad-tablet-01",
+        "label": "iPad",
+        "coins": 5000,
+        "owned": [],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      }
+    },
+    {
+      "id": "T4",
+      "name": "妈妈手机比赛奖励 +30 同步入账（云端 5030，服务端权威）",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        },
+        "cloud": {
+          "balance": 5030,
+          "revision": 6,
+          "owned": [],
+          "applied": 1,
+          "ledger": 1,
+          "conflicts": 0,
+          "adjudications": 1,
+          "stableAdjudications": 0
+        }
+      }
+    },
+    {
+      "id": "T5",
+      "name": "外婆手机同步读回 5030（金币跨设备一致，非本地取最大）",
+      "pass": true,
+      "detail": {
+        "coins": 5030,
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        }
+      }
+    },
+    {
+      "id": "T6",
+      "name": "妈妈手机购买 moto 扣 1500 入权益（云端 3530 + owned）",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        },
+        "cloud": {
+          "balance": 3530,
+          "revision": 8,
+          "owned": [
+            "moto"
+          ],
+          "applied": 2,
+          "ledger": 2,
+          "conflicts": 0,
+          "adjudications": 2,
+          "stableAdjudications": 0
+        }
+      }
+    },
+    {
+      "id": "T7",
+      "name": "iPad 同步后权益一致（owned 含 moto、余额 3530）",
+      "pass": true,
+      "detail": {
+        "device": "iso-device-ipad",
+        "namespace": "ipad-tablet-01",
+        "label": "iPad",
+        "coins": 3530,
+        "owned": [
+          "moto"
+        ],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 3,
+        "externalBlocked": 0,
+        "localRequests": 5
+      }
+    },
+    {
+      "id": "T8",
+      "name": "iPad 本地旧档 9999 被拦为 LOCAL_SAVE_REVIEW_REQUIRED，云端未被覆盖仍 3530",
+      "pass": true,
+      "detail": {
+        "join": "LOCAL_SAVE_REVIEW_REQUIRED",
+        "cloud": 3530
+      }
+    },
+    {
+      "id": "T9",
+      "name": "拦下时本地旧档未被静默丢弃（本地 9999 原样保留、云端未被改写）",
+      "pass": true,
+      "detail": {
+        "coins": 9999,
+        "txCount": 1
+      }
+    },
+    {
+      "id": "T10",
+      "name": "确认后 join=RESTORED 到云端 3530（不取最大 9999、不覆盖云端）",
+      "pass": true,
+      "detail": {
+        "join": {
+          "status": "RESTORED",
+          "synced": false,
+          "revision": 9
+        },
+        "local": 3530,
+        "cloud": 3530
+      }
+    },
+    {
+      "id": "T11",
+      "name": "网关进程重启 + 页面重载后余额/权益不变（3530 + moto），无重复入账",
+      "pass": true,
+      "detail": {
+        "snap": {
+          "device": "iso-device-mom",
+          "namespace": "mom-phone-01",
+          "label": "妈妈手机",
+          "coins": 3530,
+          "owned": [
+            "moto"
+          ],
+          "txCount": 2,
+          "queued": 0,
+          "journalBlocked": null,
+          "backups": 1,
+          "startup": {
+            "ok": true,
+            "reason": "OFFICIAL_STARTUP",
+            "joinStatus": "SYNCED",
+            "joinReason": "SYNCED",
+            "syncOk": true,
+            "syncStatus": "SYNCED"
+          },
+          "prodRerouted": 2,
+          "externalBlocked": 0,
+          "localRequests": 4
+        },
+        "before": {
+          "balance": 3530,
+          "revision": 9,
+          "owned": [
+            "moto"
+          ],
+          "applied": 2,
+          "ledger": 2,
+          "conflicts": 0,
+          "adjudications": 2,
+          "stableAdjudications": 0
+        },
+        "after": {
+          "balance": 3530,
+          "revision": 11,
+          "owned": [
+            "moto"
+          ],
+          "applied": 2,
+          "ledger": 2,
+          "conflicts": 0,
+          "adjudications": 2,
+          "stableAdjudications": 0
+        }
+      }
+    },
+    {
+      "id": "T12",
+      "name": "外婆手机重放同一购买事件 → duplicate 幂等，不重复扣款（仍 3530）",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        },
+        "cloud": 3530
+      }
+    },
+    {
+      "id": "T13",
+      "name": "同 event_id 改 payload → 永久拒绝、零入账（云端仍 3530）、设备转阻断态",
+      "pass": true,
+      "detail": {
+        "status": "REVIEW_REQUIRED",
+        "cloud": 3530
+      }
+    },
+    {
+      "id": "T14",
+      "name": "网关不可达时同步失败但队列保留（queued>=1），不丢事件",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": false,
+          "status": "ERROR",
+          "queued": 1,
+          "rejected": [],
+          "conflicts": 0
+        },
+        "queued": 1
+      }
+    },
+    {
+      "id": "T15",
+      "name": "恢复后重试只入账一次（3530 → 3580），队列清空",
+      "pass": true,
+      "detail": {
+        "sync": {
+          "ok": true,
+          "status": "SYNCED",
+          "queued": 0,
+          "rejected": null
+        },
+        "cloud": {
+          "balance": 3580,
+          "revision": 14,
+          "owned": [
+            "moto"
+          ],
+          "applied": 3,
+          "ledger": 3,
+          "conflicts": 1,
+          "adjudications": 3,
+          "stableAdjudications": 1
+        },
+        "queued": 0,
+        "coins": 3580
+      }
+    },
+    {
+      "id": "T16",
+      "name": "妈妈手机与 iPad 最终金币/权益一致（= 云端权威 3580，owned 含 moto）",
+      "pass": true,
+      "detail": {
+        "mom": 3580,
+        "ipad": 3580,
+        "cloud": 3580,
+        "owned": [
+          "moto"
+        ]
+      }
+    },
+    {
+      "id": "T17",
+      "name": "全程零生产外网字节：生产域名请求全部被本机路由拦截改写",
+      "pass": true,
+      "detail": {
+        "iso-device-mom": {
+          "prod": 3,
+          "ext": 0
+        },
+        "iso-device-grandma": {
+          "prod": 4,
+          "ext": 0
+        },
+        "iso-device-ipad": {
+          "prod": 2,
+          "ext": 0
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "step": "S1 mom join",
+      "snap": {
+        "device": "iso-device-mom",
+        "namespace": "mom-phone-01",
+        "label": "妈妈手机",
+        "coins": 5000,
+        "owned": [],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      }
+    },
+    {
+      "step": "S1 grandma join",
+      "snap": {
+        "device": "iso-device-grandma",
+        "namespace": "grandma-phone-01",
+        "label": "外婆手机",
+        "coins": 5000,
+        "owned": [],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      }
+    },
+    {
+      "step": "S1 ipad join",
+      "snap": {
+        "device": "iso-device-ipad",
+        "namespace": "ipad-tablet-01",
+        "label": "iPad",
+        "coins": 5000,
+        "owned": [],
+        "txCount": 0,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      }
+    },
+    {
+      "step": "S4 old-save guard",
+      "snap": {
+        "device": "iso-device-ipad",
+        "namespace": "ipad-tablet-01",
+        "label": "iPad",
+        "coins": 9999,
+        "owned": [],
+        "txCount": 1,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 0,
+        "startup": {
+          "ok": false,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "LOCAL_SAVE_REVIEW_REQUIRED",
+          "joinReason": "LOCAL_SAVE_REVIEW_REQUIRED",
+          "syncOk": false,
+          "syncStatus": "LOCAL_SAVE_REVIEW_REQUIRED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 0
+      },
+      "cloud": {
+        "balance": 3530,
+        "revision": 9,
+        "owned": [
+          "moto"
+        ],
+        "applied": 2,
+        "ledger": 2,
+        "conflicts": 0,
+        "adjudications": 2,
+        "stableAdjudications": 0
+      }
+    },
+    {
+      "step": "S5 gateway process restart + page reload",
+      "before": {
+        "balance": 3530,
+        "revision": 9,
+        "owned": [
+          "moto"
+        ],
+        "applied": 2,
+        "ledger": 2,
+        "conflicts": 0,
+        "adjudications": 2,
+        "stableAdjudications": 0
+      },
+      "after": {
+        "balance": 3530,
+        "revision": 11,
+        "owned": [
+          "moto"
+        ],
+        "applied": 2,
+        "ledger": 2,
+        "conflicts": 0,
+        "adjudications": 2,
+        "stableAdjudications": 0
+      },
+      "snap": {
+        "device": "iso-device-mom",
+        "namespace": "mom-phone-01",
+        "label": "妈妈手机",
+        "coins": 3530,
+        "owned": [
+          "moto"
+        ],
+        "txCount": 2,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "SYNCED",
+          "joinReason": "SYNCED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 4
+      }
+    },
+    {
+      "step": "S7 same-id tampered payload",
+      "sync": {
+        "ok": false,
+        "status": "REVIEW_REQUIRED",
+        "rejected": [
+          {
+            "event_id": "tx-mom-race-1",
+            "reason": "EVENT_CONFLICT"
+          }
+        ]
+      },
+      "snap": {
+        "device": "iso-device-grandma",
+        "namespace": "grandma-phone-01",
+        "label": "外婆手机",
+        "coins": 3530,
+        "owned": [
+          "moto"
+        ],
+        "txCount": 2,
+        "queued": 0,
+        "journalBlocked": "REVIEW_REQUIRED",
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 3,
+        "externalBlocked": 0,
+        "localRequests": 9
+      },
+      "cloud": {
+        "balance": 3530,
+        "revision": 13,
+        "owned": [
+          "moto"
+        ],
+        "applied": 2,
+        "ledger": 2,
+        "conflicts": 1,
+        "adjudications": 2,
+        "stableAdjudications": 1
+      }
+    },
+    {
+      "step": "S9 final iso-device-mom",
+      "snap": {
+        "device": "iso-device-mom",
+        "namespace": "mom-phone-01",
+        "label": "妈妈手机",
+        "coins": 3580,
+        "owned": [
+          "moto"
+        ],
+        "txCount": 3,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "SYNCED",
+          "joinReason": "SYNCED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 3,
+        "externalBlocked": 0,
+        "localRequests": 11
+      },
+      "png": "REVIEWL-3DEVICE-iso-device-mom.png"
+    },
+    {
+      "step": "S9 final iso-device-grandma",
+      "snap": {
+        "device": "iso-device-grandma",
+        "namespace": "grandma-phone-01",
+        "label": "外婆手机",
+        "coins": 3530,
+        "owned": [
+          "moto"
+        ],
+        "txCount": 2,
+        "queued": 0,
+        "journalBlocked": "REVIEW_REQUIRED",
+        "backups": 1,
+        "startup": {
+          "ok": true,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "RESTORED",
+          "joinReason": "RESTORED",
+          "syncOk": true,
+          "syncStatus": "SYNCED"
+        },
+        "prodRerouted": 4,
+        "externalBlocked": 0,
+        "localRequests": 9
+      },
+      "png": "REVIEWL-3DEVICE-iso-device-grandma.png"
+    },
+    {
+      "step": "S9 final iso-device-ipad",
+      "snap": {
+        "device": "iso-device-ipad",
+        "namespace": "ipad-tablet-01",
+        "label": "iPad",
+        "coins": 3580,
+        "owned": [
+          "moto"
+        ],
+        "txCount": 1,
+        "queued": 0,
+        "journalBlocked": null,
+        "backups": 1,
+        "startup": {
+          "ok": false,
+          "reason": "OFFICIAL_STARTUP",
+          "joinStatus": "LOCAL_SAVE_REVIEW_REQUIRED",
+          "joinReason": "LOCAL_SAVE_REVIEW_REQUIRED",
+          "syncOk": false,
+          "syncStatus": "LOCAL_SAVE_REVIEW_REQUIRED"
+        },
+        "prodRerouted": 2,
+        "externalBlocked": 0,
+        "localRequests": 3
+      },
+      "png": "REVIEWL-3DEVICE-iso-device-ipad.png"
+    }
+  ],
+  "errors": [
+    {
+      "device": "iso-device-mom",
+      "type": "console",
+      "message": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    }
+  ],
+  "finalCloud": {
+    "balance": 3580,
+    "revision": 17,
+    "owned": [
+      "moto"
+    ],
+    "applied": 3,
+    "ledger": 3,
+    "conflicts": 1,
+    "adjudications": 3,
+    "stableAdjudications": 1
+  },
+  "finals": {
+    "iso-device-mom": {
+      "device": "iso-device-mom",
+      "namespace": "mom-phone-01",
+      "label": "妈妈手机",
+      "coins": 3580,
+      "owned": [
+        "moto"
+      ],
+      "txCount": 3,
+      "queued": 0,
+      "journalBlocked": null,
+      "backups": 1,
+      "startup": {
+        "ok": true,
+        "reason": "OFFICIAL_STARTUP",
+        "joinStatus": "SYNCED",
+        "joinReason": "SYNCED",
+        "syncOk": true,
+        "syncStatus": "SYNCED"
+      },
+      "prodRerouted": 3,
+      "externalBlocked": 0,
+      "localRequests": 11
+    },
+    "iso-device-grandma": {
+      "device": "iso-device-grandma",
+      "namespace": "grandma-phone-01",
+      "label": "外婆手机",
+      "coins": 3530,
+      "owned": [
+        "moto"
+      ],
+      "txCount": 2,
+      "queued": 0,
+      "journalBlocked": "REVIEW_REQUIRED",
+      "backups": 1,
+      "startup": {
+        "ok": true,
+        "reason": "OFFICIAL_STARTUP",
+        "joinStatus": "RESTORED",
+        "joinReason": "RESTORED",
+        "syncOk": true,
+        "syncStatus": "SYNCED"
+      },
+      "prodRerouted": 4,
+      "externalBlocked": 0,
+      "localRequests": 9
+    },
+    "iso-device-ipad": {
+      "device": "iso-device-ipad",
+      "namespace": "ipad-tablet-01",
+      "label": "iPad",
+      "coins": 3580,
+      "owned": [
+        "moto"
+      ],
+      "txCount": 1,
+      "queued": 0,
+      "journalBlocked": null,
+      "backups": 1,
+      "startup": {
+        "ok": false,
+        "reason": "OFFICIAL_STARTUP",
+        "joinStatus": "LOCAL_SAVE_REVIEW_REQUIRED",
+        "joinReason": "LOCAL_SAVE_REVIEW_REQUIRED",
+        "syncOk": false,
+        "syncStatus": "LOCAL_SAVE_REVIEW_REQUIRED"
+      },
+      "prodRerouted": 2,
+      "externalBlocked": 0,
+      "localRequests": 3
+    }
+  },
+  "finishedAt": "2026-12-10T07:07:26.573Z",
+  "passed": 17,
+  "total": 17
+}

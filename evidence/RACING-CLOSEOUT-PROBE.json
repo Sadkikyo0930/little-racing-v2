@@ -1,0 +1,173 @@
+{
+  "total": 24,
+  "pass": 24,
+  "results": [
+    {
+      "id": "F1a",
+      "name": "既有隔离网关不读 patch",
+      "ok": true,
+      "detail": "源码 patch 出现 0 次；客户端上送 10 个字段，其中 8 个网关从未引用：chapter1_state,chapter2_state,story,study,achievements,reward_ledger,claims,coin_rewards"
+    },
+    {
+      "id": "F1b",
+      "name": "碎片/道具字段无任何云端处理",
+      "ok": true,
+      "detail": "网关源码 items/fragments 出现 0 次（碎片仅可能以 item_grant 事件上送，网关不记数量）"
+    },
+    {
+      "id": "F6a",
+      "name": "既有网关回读存档无 剧情/学习/碎片 字段",
+      "ok": true,
+      "detail": "GET save 键=family_id,revision,coins_balance,current_vehicle,owned,tx"
+    },
+    {
+      "id": "F6b",
+      "name": "同步后本地剧情/学习记录/碎片保留（「缺字段」不再被当成「空」）",
+      "ok": true,
+      "detail": "本地 study={\"math\":20} story={\"ch1\":true} fragments={\"flame\":7}；同步前 study={math:20} story={ch1:true} fragments={flame:7}。修复前（父提交 ea21e0d0）此三项均被清空，本项为缺陷复现；现已按 SUPERVISOR 7550598518 修复"
+    },
+    {
+      "id": "F6c",
+      "name": "权威字段齐全时仍报 SYNCED，并如实列出被保留的字段",
+      "ok": true,
+      "detail": "status=SYNCED preserved=[\"coin_rewards\",\"story\",\"study\",\"claims\",\"achievements\",\"reward_ledger\",\"items\",\"fragments\",\"chapter1_state\",\"chapter2_state\"]"
+    },
+    {
+      "id": "F2a",
+      "name": "并发同基版本：一成一冲突后客户端自动重试成功",
+      "ok": true,
+      "detail": "mom=SYNCED ipad=SYNCED；sync 请求 3 次、get 3 次"
+    },
+    {
+      "id": "F2b",
+      "name": "并发后金币不丢不重（5000-1500=3500）",
+      "ok": true,
+      "detail": "服务端余额=3500"
+    },
+    {
+      "id": "F2c",
+      "name": "并发后车辆权益保留",
+      "ok": true,
+      "detail": "owned={\"moto\":true}"
+    },
+    {
+      "id": "F2d",
+      "name": "并发后学习记录保留",
+      "ok": true,
+      "detail": "study={\"math\":20}"
+    },
+    {
+      "id": "F3",
+      "name": "重试不重复入账（同一 event 只入账一次）",
+      "ok": true,
+      "detail": "applied=[{\"event_id\":\"tx-moto-1\",\"delta\":-1500,\"device\":\"iso-device-mom\",\"kind\":\"purchase\"}]；重试请求体事件数=0/1/1"
+    },
+    {
+      "id": "F5",
+      "name": "union-mono（测试侧假设）下当代设备不丢他设备新存档",
+      "ok": true,
+      "detail": "owned.moto=true study.math=20"
+    },
+    {
+      "id": "F7",
+      "name": "并发重复购买同一车辆：只扣一次款、第二笔判重不收负余额",
+      "ok": true,
+      "detail": "余额=3500（应 3500，只扣一次）；applied=1 笔；裁定条目=2；mom=SYNCED grandma=SYNCED"
+    },
+    {
+      "id": "F8a",
+      "name": "关键字段类型/非法值被识别（字符串余额、数组 owned、对象 claims、空 current_vehicle）",
+      "ok": true,
+      "detail": "invalid=[\"coins_balance\",\"owned\",\"current_vehicle\",\"claims\"] ok=false"
+    },
+    {
+      "id": "F8b",
+      "name": "脏余额不写入本地（不产生 NaN/字符串余额），保留原 4000",
+      "ok": true,
+      "detail": "本地 coins=4000；修复前为 Number('5000')=5000 或 NaN，会把存档写成脏值却仍报 SYNCED"
+    },
+    {
+      "id": "F8c",
+      "name": "非法 owned/claims 不覆盖本地（本地原值保留）",
+      "ok": true,
+      "detail": "owned={} claims=[]"
+    },
+    {
+      "id": "F8d",
+      "name": "writeLocalSave 如实回报 authoritative_invalid",
+      "ok": true,
+      "detail": "authoritative_invalid=[\"coins_balance\",\"owned\",\"current_vehicle\",\"claims\"]"
+    },
+    {
+      "id": "F8e",
+      "name": "合法值照常写入（余额 5100、车辆 moto），不被类型校验误拦",
+      "ok": true,
+      "detail": "coins=5100 vehicle=moto invalid=[]"
+    },
+    {
+      "id": "F9",
+      "name": "生日车不进 patch / 不进事件 / 不被云端写回本地 owned",
+      "ok": true,
+      "detail": "patch.owned={\"moto\":true} events=0 local.owned={\"moto\":true}"
+    },
+    {
+      "id": "F10a",
+      "name": "缺权威字段的响应 → SAVE_INCOMPLETE_AUTHORITATIVE，本地不写入（余额仍 5000）",
+      "ok": true,
+      "detail": "status=SAVE_INCOMPLETE_AUTHORITATIVE local_write=SKIPPED_UNUSABLE_SAVE 本地 coins=5000 服务端 coins=3500 applied=1"
+    },
+    {
+      "id": "F10b",
+      "name": "网关恢复后重发即落地：SYNCED、余额 3500、moto 到手、只入账一次（不重复扣款）",
+      "ok": true,
+      "detail": "status=SYNCED 本地 coins=3500 owned={\"moto\":true} applied=1"
+    },
+    {
+      "id": "F10c",
+      "name": "字符串余额响应 → SAVE_INVALID_AUTHORITATIVE，本地余额保持 5000 且非 NaN",
+      "ok": true,
+      "detail": "status=SAVE_INVALID_AUTHORITATIVE 本地 coins=5000 服务端 coins=3500"
+    },
+    {
+      "id": "F10d",
+      "name": "脏值恢复后重发：SYNCED + 余额 3500（不出现 NaN/字符串余额）",
+      "ok": true,
+      "detail": "status=SYNCED 本地 coins=3500"
+    },
+    {
+      "id": "F4a",
+      "name": "【风险对照】wholesale 下同请求内购买被自身 patch 覆盖（扣钱不得车）",
+      "ok": true,
+      "detail": "事件入账后余额=3500（已扣 1500），但 owned={}；sync=SYNCED；patch 由同步前本地状态构建，故不含本次购买的 moto"
+    },
+    {
+      "id": "F4b",
+      "name": "【风险对照】wholesale 下陈旧 patch 覆盖他设备新存档：车辆权益丢失",
+      "ok": true,
+      "detail": "覆盖前 owned.moto=true，覆盖后 owned={}；金币=3500（走事件未受影响）；外婆 sync=SYNCED"
+    }
+  ],
+  "patchKeys": [
+    "owned",
+    "current_vehicle",
+    "chapter1_state",
+    "chapter2_state",
+    "story",
+    "study",
+    "achievements",
+    "reward_ledger",
+    "claims",
+    "coin_rewards"
+  ],
+  "untouchedByHarnessGateway": [
+    "chapter1_state",
+    "chapter2_state",
+    "story",
+    "study",
+    "achievements",
+    "reward_ledger",
+    "claims",
+    "coin_rewards"
+  ],
+  "note": "union-mono 为测试侧策略假设，非业务裁定；生产同步服务实现不在仓库内"
+}

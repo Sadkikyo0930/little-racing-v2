@@ -1,0 +1,153 @@
+{
+  "at": "2026-12-09T08:03:12.001Z",
+  "origin": "http://127.0.0.1:51807",
+  "gatewayDelayMs": 200,
+  "initialCoins": 5000,
+  "passed": 13,
+  "total": 13,
+  "results": [
+    {
+      "id": "AB0.1 产品路径启动、触发器由 prepareFamilyPreview 安装、非隔离入口",
+      "ok": true,
+      "detail": {
+        "installSite": "family-preview.prepareFamilyPreview",
+        "isolatedEntryUsed": false
+      }
+    },
+    {
+      "id": "AB0.2 join 后本地余额＝云端初值",
+      "ok": true,
+      "detail": {
+        "local": 5000,
+        "expect": 5000,
+        "pending": 0
+      }
+    },
+    {
+      "id": "A1 产品路径排程已生效（产品函数调用成功）",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "at": 1796803385317
+      }
+    },
+    {
+      "id": "A2 触发器让位：handedOff 递增、自身 syncs 未增加",
+      "ok": true,
+      "detail": {
+        "handedOffBefore": 0,
+        "handedOffAfter": 1,
+        "triggerSyncsBefore": 0,
+        "triggerSyncsAfter": 0,
+        "flushes": 2
+      }
+    },
+    {
+      "id": "A3 同一笔事务只产生 1 次 /save/sync（不双写）",
+      "ok": true,
+      "detail": {
+        "serverSyncRequests": 1,
+        "at": [
+          2245
+        ]
+      }
+    },
+    {
+      "id": "A4 云端收敛且账本 +1（不重复入账）",
+      "ok": true,
+      "detail": {
+        "cloud": 5040,
+        "expect": 5040,
+        "waitedMs": 2645,
+        "ledger": 1
+      }
+    },
+    {
+      "id": "B1 触发器兜底：自身 syncs 递增、handedOff 未增加",
+      "ok": true,
+      "detail": {
+        "syncsBefore": 0,
+        "syncsAfter": 1,
+        "handedOffBefore": 1,
+        "handedOffAfter": 1,
+        "lastSyncStatus": "SYNCED"
+      }
+    },
+    {
+      "id": "B2 该笔事务同样只 1 次 /save/sync",
+      "ok": true,
+      "detail": {
+        "serverSyncRequests": 1,
+        "at": [
+          345
+        ]
+      }
+    },
+    {
+      "id": "B3 云端收敛且账本 = 2（各一次，无重复）",
+      "ok": true,
+      "detail": {
+        "cloud": 5100,
+        "expect": 5100,
+        "waitedMs": 621,
+        "ledger": 2
+      }
+    },
+    {
+      "id": "C1 游戏包写入函数 lo() 写后即调 scheduleFamilySync（A 分支口径成立）",
+      "ok": true,
+      "detail": {
+        "callSites": 3,
+        "loPattern": true
+      }
+    },
+    {
+      "id": "D1 零直连生产请求、零外网字节",
+      "ok": true,
+      "detail": {
+        "prodRerouted": 4,
+        "externalBlocked": 0,
+        "prodPathHits": 0
+      }
+    },
+    {
+      "id": "D2 全流程无页面脚本错误",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "id": "D3 客户端计数的 sync 次数与服务端一致（无隐藏重试）",
+      "ok": true,
+      "detail": {
+        "client": 2,
+        "server": 2
+      }
+    }
+  ],
+  "requestLog": [
+    {
+      "path": "/__iso_gate__/v1/racing/save/get",
+      "at": 1796803381786
+    },
+    {
+      "path": "/__iso_gate__/v1/racing/save/get",
+      "at": 1796803387169
+    },
+    {
+      "path": "/__iso_gate__/v1/racing/save/sync",
+      "at": 1796803387373
+    },
+    {
+      "path": "/__iso_gate__/v1/racing/save/get",
+      "at": 1796803390115
+    },
+    {
+      "path": "/__iso_gate__/v1/racing/save/sync",
+      "at": 1796803390332
+    }
+  ],
+  "limits": {
+    "realDevice": null,
+    "note": "本机 headless Chromium；服务端为本机隔离网关子进程；A 分支的产品排程调用的是产品导出的 scheduleFamilySync（游戏包 lo() 同一函数），不是测试伪造；B 分支为产品未排程时的兜底路径。真机 Safari/PWA 未验。"
+  }
+}

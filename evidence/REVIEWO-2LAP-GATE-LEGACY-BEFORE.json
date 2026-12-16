@@ -1,0 +1,123 @@
+{
+  "tool": "playwright + chromium-1148（本机既有）",
+  "mode": "真实UI点击 2 圈赛道 + 本机桩模拟生产拒绝（非真实生产响应）",
+  "url": "http://127.0.0.1:55848/acceptance-3device.html?device=iso-device-mom",
+  "startedAt": "2026-12-09T02:16:40.592Z",
+  "checks": [
+    {
+      "name": "D0-ENTRY-LOADED",
+      "pass": true,
+      "detail": {
+        "url": "http://127.0.0.1:55848/acceptance-3device.html?device=iso-device-mom",
+        "body": "全屏 小小赛车 快乐卡丁车冒险 轻松模式 速度更慢，更容易转弯 普通模式 速度更快，更有挑战 开始游戏 剧情模式 故事冒险 我的车库 5,000 › 左手在左下角滑动，就能转向 按住绿色「油门」加速，转弯时点一下可以漂移 ♪ 30:00"
+      }
+    },
+    {
+      "name": "D1-COURSE-LIST",
+      "pass": true,
+      "detail": {
+        "courses": [
+          "🏛️ 老城海滨赛道 历史街区 石板路、海堤和古老炮台。 共 3 圈",
+          "🛣️ 海滨高速公路 古堡 → 新城 六车道高速，小心来往车辆。 共 2 圈 ·",
+          "🏖️ 贝壳湾海滨环线 阳光沙滩大冒险 金色沙滩、礁石岬角，还有一座 48 米的"
+        ]
+      }
+    },
+    {
+      "name": "D2-CLICKED-2LAP-COURSE",
+      "pass": true,
+      "detail": {
+        "clicked": " 🛣️ 海滨高速公路 古堡 → 新城 六车道高速，小心来往车辆。 共 2 圈 ",
+        "after": "http://127.0.0.1:55848/acceptance-3device.html?course=expreso"
+      }
+    },
+    {
+      "name": "D3-RESULT-CAPTURED",
+      "pass": true,
+      "detail": {
+        "urlAfter": "http://127.0.0.1:55848/acceptance-3device.html?course=expreso",
+        "navigated": true,
+        "bodySnippet": "🔑 这次没能验证通过 这台设备还没绑定，请让爸爸妈妈帮你绑定一下。 再试一次 去学习（V6 学习平台）",
+        "hasCharBtns": 0,
+        "bodyHasBind": true,
+        "isolationGlobals": {
+          "active": false,
+          "testBase": null,
+          "accReady": false,
+          "acc": {
+            "reason": "DEVICE_NOT_ALLOWLISTED",
+            "prod": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "D4-ISOLATION-SURVIVES-NAVIGATION",
+      "pass": true,
+      "detail": {
+        "legacy": true,
+        "isolationGlobalsAfter": {
+          "active": false,
+          "testBase": null,
+          "accReady": false,
+          "acc": {
+            "reason": "DEVICE_NOT_ALLOWLISTED",
+            "prod": 0
+          }
+        },
+        "navigations": [
+          "http://127.0.0.1:55848/acceptance-3device.html?device=iso-device-mom",
+          "http://127.0.0.1:55848/acceptance-3device.html?course=expreso"
+        ]
+      }
+    },
+    {
+      "name": "D5-PRODUCTION-REQUESTS",
+      "pass": true,
+      "detail": {
+        "legacy": true,
+        "count": 1,
+        "requests": [
+          "POST https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/child/entry"
+        ]
+      }
+    },
+    {
+      "name": "D6-BIND-SCREEN-ABSENT-AND-CHILD-SELECT-REACHED",
+      "pass": false,
+      "detail": {
+        "stub": true,
+        "hasCharBtns": 0,
+        "bodyHasBind": true,
+        "snippet": "🔑 这次没能验证通过 这台设备还没绑定，请让爸爸妈妈帮你绑定一下。 再试一次 去学习（V6 学习平台）"
+      }
+    }
+  ],
+  "finishedAt": "2026-12-09T02:16:52.946Z",
+  "hosts": [
+    "127.0.0.1:55848",
+    "fonts.googleapis.com",
+    "fonts.gstatic.com",
+    "normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com"
+  ],
+  "prodRequests": [
+    {
+      "url": "https://normal-goose-d5g4qyzr8bb389a4a.service.tcloudbase.com/r5/v1/child/entry",
+      "method": "POST",
+      "at": 1796782609370
+    }
+  ],
+  "navigations": [
+    {
+      "url": "http://127.0.0.1:55848/acceptance-3device.html?device=iso-device-mom",
+      "at": 1796782600969
+    },
+    {
+      "url": "http://127.0.0.1:55848/acceptance-3device.html?course=expreso",
+      "at": 1796782609341
+    }
+  ],
+  "consoleErrors": [
+    "console:Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

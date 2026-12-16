@@ -1,0 +1,141 @@
+{
+  "probe": "gate-recovery-page-probe",
+  "started": "2026-12-13T11:18:14.890Z",
+  "ended": "2026-12-13T11:18:16.735Z",
+  "namespace": "iso-gate-recovery-probe",
+  "total": 15,
+  "passed": 15,
+  "failed": 0,
+  "checks": [
+    {
+      "id": "G1",
+      "name": "真实页面上出现同步锁定横幅，并分类为 APPLIED_UNCOMMITTED",
+      "pass": true,
+      "detail": {
+        "banner": "同步已锁定：上一次存档替换没有走完（门禁记录为 applying）。\n判断：APPLIED_UNCOMMITTED（门禁 id restore-probe-1，开始于 2026-12-13T10:00:00.000Z；同步日志失效时间 2026-12-13T10:00:05.000Z，代际 1）\n备份内容已写入并已通过恢复后逐键校验，只是收尾那步没落盘。可以"
+      }
+    },
+    {
+      "id": "G2",
+      "name": "横幅提供家长确认的解除按钮",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "G3",
+      "name": "解除后门禁为 completed-after-crash（同一 id）",
+      "pass": true,
+      "detail": {
+        "before": {
+          "id": "restore-probe-1",
+          "at": "2026-12-13T10:00:00.000Z",
+          "phase": "applying",
+          "source": "restoreFromData"
+        },
+        "after": {
+          "id": "restore-probe-1",
+          "at": "2026-12-13T10:00:00.000Z",
+          "phase": "completed-after-crash",
+          "finished_at": "2026-12-13T11:18:15.744Z",
+          "source": "restoreFromData",
+          "reason": "RESOLVE_APPLIED",
+          "resolved_at": "2026-12-13T11:18:15.744Z",
+          "snapshot": "lrv2.garage.backup.gate-resolve.1797160695743",
+          "classification": "APPLIED_UNCOMMITTED"
+        }
+      }
+    },
+    {
+      "id": "G4",
+      "name": "解除不写任何存档键（逐键一致）",
+      "pass": true,
+      "detail": {
+        "changed": []
+      }
+    },
+    {
+      "id": "G5",
+      "name": "解除前先落本机快照（gate-resolve 前缀）",
+      "pass": true,
+      "detail": {
+        "snapKeys": [
+          "r5.isolation.iso-gate-recovery-probe.lrv2.garage.backup.gate-resolve.1797160695743"
+        ]
+      }
+    },
+    {
+      "id": "G6",
+      "name": "解除后 review 标记保留（游戏内仍需家长确认才恢复同步）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "G7",
+      "name": "解除后横幅消失",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "G8",
+      "name": "点击解除经过一次家长确认对话框",
+      "pass": true,
+      "detail": {
+        "dialogs": [
+          "确认解除同步锁定？\n\n这不会改动你当前的赛车存档，只把「上次替换未完成」的门禁标记收尾，\n并在本机留一份快照；解除后游戏内仍需家长确认才恢复同步。"
+        ]
+      }
+    },
+    {
+      "id": "G9",
+      "name": "提示明确劝阻「清空站点数据」，不再把它当成恢复办法",
+      "pass": true,
+      "detail": {
+        "banner": "12-13T10:00:05.000Z，代际 1）\n备份内容已写入并已通过恢复后逐键校验，只是收尾那步没落盘。可以家长确认后解除锁定：不写任何存档键，先在本机留一份快照，解除后仍需家长在游戏内确认才恢复同步。\n家长确认：以本机当前存档为准，解除同步锁定\n不要清空站点数据：那会把存档、备份前缀与审计一起删掉，且无法撤销。"
+      }
+    },
+    {
+      "id": "G10",
+      "name": "证据不足时分类为 INTERRUPTED",
+      "pass": true,
+      "detail": {
+        "banner": "同步已锁定：上一次存档替换没有走完（门禁记录为 applying）。\n判断：INTERRUPTED（门禁 id restore-probe-1，开始于 2026-12-13T10:20:00.000Z；同步日志失效时间 2026-12-13T09:00:00.000Z，代际 1）\n本机可能只写了一半，不能凭现有信息判断哪一份才是对的，因此不支持直接解除。恢复"
+      }
+    },
+    {
+      "id": "G11",
+      "name": "不提供解除按钮（无法证明哪份存档才对）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "G12",
+      "name": "给出可执行指引：重新恢复同一份备份文件",
+      "pass": true,
+      "detail": {
+        "banner": "同步已锁定：上一次存档替换没有走完（门禁记录为 applying）。\n判断：INTERRUPTED（门禁 id restore-probe-1，开始于 2026-12-13T10:20:00.000Z；同步日志失效时间 2026-12-13T09:00:00.000Z，代际 1）\n本机可能只写了一半，不能凭现有信息判断哪一份才是对的，因此不支持直接解除。恢复办法：在上面②里重新选择同一份备份文件再"
+      }
+    },
+    {
+      "id": "G13",
+      "name": "INTERRUPTED 场景门禁保持 applying（不因展示而改动）",
+      "pass": true,
+      "detail": null
+    },
+    {
+      "id": "G14",
+      "name": "全程零外网请求（本机静态服务器之外一律 abort）",
+      "pass": true,
+      "detail": {
+        "external": []
+      }
+    },
+    {
+      "id": "G15",
+      "name": "裸产品键零写入（页面写入只落在隔离前缀内）",
+      "pass": true,
+      "detail": {
+        "bareWrites": []
+      }
+    }
+  ]
+}
