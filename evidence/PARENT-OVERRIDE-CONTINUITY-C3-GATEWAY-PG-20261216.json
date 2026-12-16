@@ -2,7 +2,7 @@
   "issue": "Sadkikyo0930/ai-growth-office#30",
   "instruction_comment_id": "7763224522",
   "item": "parent-override-continuity-c3-isolated-pg-gateway-route",
-  "generated_at_utc": "2026-12-16T08:15:18.958Z",
+  "generated_at_utc": "2026-12-16T08:16:37.114Z",
   "engine": "PGlite (isolated PostgreSQL WASM, zero production connection) + real gateway exports.main route",
   "production_writes": 0,
   "merged": false,
@@ -26,7 +26,7 @@
         "allowed": true,
         "engine": "bound-1",
         "origin": "parent_override",
-        "sid": "0c4fea7f"
+        "sid": "90427473"
       }
     },
     {
@@ -36,7 +36,7 @@
         "allowed": false,
         "sr": "navigate",
         "ov": {
-          "bound": "0c4fea7f55304bcfa0359f58249d2738",
+          "bound": "90427473b4d840a6990bda83d7c38578",
           "consumed": true,
           "closed": false,
           "rem": "120.000000",
@@ -52,9 +52,9 @@
       "detail": {
         "allowed": true,
         "resumed": true,
-        "sidB": "28f4ae70",
+        "sidB": "ff0ed4df",
         "ov": {
-          "bound": "28f4ae7006da40a18b8243c802af077a",
+          "bound": "ff0ed4dff8ad47d3b6b807d2697a7781",
           "consumed": true,
           "closed": false,
           "rem": "119.000000",
@@ -62,7 +62,7 @@
           "runtime": true
         },
         "ses": {
-          "session_id": "28f4ae7006da40a18b8243c802af077a",
+          "session_id": "ff0ed4dff8ad47d3b6b807d2697a7781",
           "origin": "parent_override",
           "fresh": true
         }
@@ -75,12 +75,12 @@
         "allowed": false,
         "overview": {
           "ses": {
-            "session_id": "28f4ae7006da40a18b8243c802af077a",
+            "session_id": "ff0ed4dff8ad47d3b6b807d2697a7781",
             "origin": "parent_override",
             "fresh": true
           },
           "ov": {
-            "bound": "28f4ae7006da40a18b8243c802af077a",
+            "bound": "ff0ed4dff8ad47d3b6b807d2697a7781",
             "consumed": true,
             "closed": false,
             "rem": "118.000000",
@@ -96,7 +96,7 @@
       "detail": {
         "allowed": false,
         "ov": {
-          "bound": "28f4ae7006da40a18b8243c802af077a",
+          "bound": "ff0ed4dff8ad47d3b6b807d2697a7781",
           "consumed": true,
           "closed": false,
           "rem": "118.000000",
@@ -111,7 +111,7 @@
       "detail": {
         "allowed": false,
         "ov": {
-          "bound": "28f4ae7006da40a18b8243c802af077a",
+          "bound": "ff0ed4dff8ad47d3b6b807d2697a7781",
           "consumed": true,
           "closed": false,
           "rem": "118.000000",
@@ -126,7 +126,7 @@
       "detail": {
         "allowed": true,
         "active": true,
-        "sid": "28f4ae70"
+        "sid": "ff0ed4df"
       }
     },
     {
@@ -136,7 +136,7 @@
         "allowed": false,
         "reason": "SESSION_REQUIRED",
         "ov": {
-          "bound": "654f6ee9be9d499d95a12632db1954c7",
+          "bound": "9a3f7b4bbcd44f37a041100cc898037c",
           "consumed": true,
           "closed": false,
           "rem": "118.000000",
@@ -144,7 +144,7 @@
           "runtime": true
         },
         "ses": {
-          "session_id": "654f6ee9be9d499d95a12632db1954c7",
+          "session_id": "9a3f7b4bbcd44f37a041100cc898037c",
           "origin": "parent_override",
           "fresh": true
         }
@@ -156,7 +156,7 @@
       "detail": {
         "allowed": false,
         "ov": {
-          "bound": "654f6ee9be9d499d95a12632db1954c7",
+          "bound": "9a3f7b4bbcd44f37a041100cc898037c",
           "consumed": true,
           "closed": false,
           "rem": "118.000000",
@@ -178,7 +178,7 @@
       "pass": true,
       "detail": {
         "afterNav": {
-          "bound": "4b0a33564ca24344b0f7f150090a5a66",
+          "bound": "692d649518ae400f93e715f45bb0e176",
           "consumed": true,
           "closed": false,
           "rem": "120.000000",
@@ -186,7 +186,7 @@
           "runtime": false
         },
         "dup": {
-          "bound": "4b0a33564ca24344b0f7f150090a5a66",
+          "bound": "692d649518ae400f93e715f45bb0e176",
           "consumed": true,
           "closed": false,
           "rem": "119.000000",
@@ -201,7 +201,7 @@
       "detail": {
         "allowed": false,
         "ov": {
-          "bound": "4b0a33564ca24344b0f7f150090a5a66",
+          "bound": "692d649518ae400f93e715f45bb0e176",
           "consumed": true,
           "closed": false,
           "rem": "119.000000",
@@ -224,7 +224,7 @@
       "detail": {
         "sr": "exit",
         "ov": {
-          "bound": "3c6deb6f5921467788596356237365b4",
+          "bound": "b5d8b9fba21740039590fe04df989ab6",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -238,7 +238,7 @@
       "pass": true,
       "detail": {
         "ov": {
-          "bound": "3c6deb6f5921467788596356237365b4",
+          "bound": "b5d8b9fba21740039590fe04df989ab6",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -279,7 +279,7 @@
       "detail": {
         "allowed": true,
         "consumed": true,
-        "sid": "bbab2b53"
+        "sid": "b9dfece1"
       }
     },
     {
@@ -289,7 +289,7 @@
         "stopAllowed": false,
         "tickAllowed": false,
         "ov": {
-          "bound": "bbab2b5314d4445b89e33e85a5c5361b",
+          "bound": "b9dfece124e6444f91e4bf474f3ed697",
           "consumed": true,
           "closed": false,
           "rem": "149.000000",
@@ -297,7 +297,7 @@
           "runtime": true
         },
         "ses": {
-          "session_id": "bbab2b5314d4445b89e33e85a5c5361b",
+          "session_id": "b9dfece124e6444f91e4bf474f3ed697",
           "origin": "parent_override",
           "fresh": true
         }
@@ -318,7 +318,7 @@
         "nullStop": false,
         "tick": false,
         "ov": {
-          "bound": "40b4d1cd14624b5cae8aa9f5956a8034",
+          "bound": "f8864c904cd44f769b38b60592335183",
           "consumed": true,
           "closed": false,
           "rem": "149.000000",
@@ -326,7 +326,7 @@
           "runtime": true
         },
         "ses": {
-          "session_id": "40b4d1cd14624b5cae8aa9f5956a8034",
+          "session_id": "f8864c904cd44f769b38b60592335183",
           "origin": "parent_override",
           "fresh": true
         }
@@ -347,7 +347,7 @@
         "allowed": false,
         "reason": "TIME_LIMIT_REACHED",
         "ov": {
-          "bound": "2071d769811446fda6e7552c37127125",
+          "bound": "5a08940611494a23aacf6e5719d47c97",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -371,7 +371,7 @@
         "allowed": false,
         "reason": "TIME_LIMIT_REACHED",
         "ov": {
-          "bound": "d43b1fe899bb4768891bd49d64e60106",
+          "bound": "e930d1a36322430bb5bc46cf221bc51e",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -386,7 +386,7 @@
       "detail": {
         "sr": "exit",
         "ov": {
-          "bound": "b19f0cc22af64f1dbdf4cd12ae030985",
+          "bound": "92f4419839124dd6b10154648fec3020",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -403,7 +403,7 @@
         "allowed": true,
         "engine": "bound-md-1",
         "origin": "parent_override",
-        "sid": "8a2afbf1"
+        "sid": "2114625b"
       }
     },
     {
@@ -413,7 +413,7 @@
         "allowed": false,
         "sr": "navigate",
         "ov": {
-          "bound": "8a2afbf1abf64c1d8299477c0b3a1114",
+          "bound": "2114625b44a246889cc853c0a637ca94",
           "consumed": true,
           "closed": false,
           "rem": "120.000000",
@@ -429,9 +429,9 @@
       "detail": {
         "allowed": true,
         "resumed": true,
-        "sidB": "92d4dcaf",
+        "sidB": "85d45957",
         "ov": {
-          "bound": "92d4dcafb2f445a8b0ac794544662a19",
+          "bound": "85d459574773444fb86569787c745cb2",
           "consumed": true,
           "closed": false,
           "rem": "119.000000",
@@ -439,7 +439,7 @@
           "runtime": true
         },
         "ses": {
-          "session_id": "92d4dcafb2f445a8b0ac794544662a19",
+          "session_id": "85d459574773444fb86569787c745cb2",
           "origin": "parent_override",
           "fresh": true
         }
@@ -452,12 +452,12 @@
         "allowed": false,
         "overview": {
           "ses": {
-            "session_id": "92d4dcafb2f445a8b0ac794544662a19",
+            "session_id": "85d459574773444fb86569787c745cb2",
             "origin": "parent_override",
             "fresh": true
           },
           "ov": {
-            "bound": "92d4dcafb2f445a8b0ac794544662a19",
+            "bound": "85d459574773444fb86569787c745cb2",
             "consumed": true,
             "closed": false,
             "rem": "118.000000",
@@ -473,7 +473,7 @@
       "detail": {
         "allowed": false,
         "ov": {
-          "bound": "92d4dcafb2f445a8b0ac794544662a19",
+          "bound": "85d459574773444fb86569787c745cb2",
           "consumed": true,
           "closed": false,
           "rem": "118.000000",
@@ -488,7 +488,7 @@
       "detail": {
         "allowed": false,
         "ov": {
-          "bound": "92d4dcafb2f445a8b0ac794544662a19",
+          "bound": "85d459574773444fb86569787c745cb2",
           "consumed": true,
           "closed": false,
           "rem": "118.000000",
@@ -503,7 +503,7 @@
       "detail": {
         "allowed": true,
         "active": true,
-        "sid": "92d4dcaf"
+        "sid": "85d45957"
       }
     },
     {
@@ -513,7 +513,7 @@
         "allowed": false,
         "reason": "SESSION_REQUIRED",
         "ov": {
-          "bound": "7fb9702e91ec4cbb9c67cbaa299c0e81",
+          "bound": "aadc2c4ef2e24b54b5b70a52d8e0cd14",
           "consumed": true,
           "closed": false,
           "rem": "118.000000",
@@ -521,7 +521,7 @@
           "runtime": true
         },
         "ses": {
-          "session_id": "7fb9702e91ec4cbb9c67cbaa299c0e81",
+          "session_id": "aadc2c4ef2e24b54b5b70a52d8e0cd14",
           "origin": "parent_override",
           "fresh": true
         }
@@ -533,7 +533,7 @@
       "detail": {
         "allowed": false,
         "ov": {
-          "bound": "7fb9702e91ec4cbb9c67cbaa299c0e81",
+          "bound": "aadc2c4ef2e24b54b5b70a52d8e0cd14",
           "consumed": true,
           "closed": false,
           "rem": "118.000000",
@@ -555,7 +555,7 @@
       "pass": true,
       "detail": {
         "afterNav": {
-          "bound": "3661717caa7840fab17d28d30acd61c2",
+          "bound": "d65f6d91438b41b699fb21be306b5b57",
           "consumed": true,
           "closed": false,
           "rem": "120.000000",
@@ -563,7 +563,7 @@
           "runtime": false
         },
         "dup": {
-          "bound": "3661717caa7840fab17d28d30acd61c2",
+          "bound": "d65f6d91438b41b699fb21be306b5b57",
           "consumed": true,
           "closed": false,
           "rem": "119.000000",
@@ -578,7 +578,7 @@
       "detail": {
         "allowed": false,
         "ov": {
-          "bound": "3661717caa7840fab17d28d30acd61c2",
+          "bound": "d65f6d91438b41b699fb21be306b5b57",
           "consumed": true,
           "closed": false,
           "rem": "119.000000",
@@ -601,7 +601,7 @@
       "detail": {
         "sr": "exit",
         "ov": {
-          "bound": "6a8af6bd1466444393577088f033cbe2",
+          "bound": "1c9bf63afe874dbc90fa0cd6bedca280",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -615,7 +615,7 @@
       "pass": true,
       "detail": {
         "ov": {
-          "bound": "6a8af6bd1466444393577088f033cbe2",
+          "bound": "1c9bf63afe874dbc90fa0cd6bedca280",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -656,7 +656,7 @@
       "detail": {
         "allowed": true,
         "consumed": true,
-        "sid": "a9b296ce"
+        "sid": "b7c018ec"
       }
     },
     {
@@ -666,7 +666,7 @@
         "stopAllowed": false,
         "tickAllowed": false,
         "ov": {
-          "bound": "a9b296cec8f34485a6c1d376c50a3d17",
+          "bound": "b7c018ec7ceb401c87b4fab2838b68b7",
           "consumed": true,
           "closed": false,
           "rem": "149.000000",
@@ -674,7 +674,7 @@
           "runtime": true
         },
         "ses": {
-          "session_id": "a9b296cec8f34485a6c1d376c50a3d17",
+          "session_id": "b7c018ec7ceb401c87b4fab2838b68b7",
           "origin": "parent_override",
           "fresh": true
         }
@@ -695,7 +695,7 @@
         "nullStop": false,
         "tick": false,
         "ov": {
-          "bound": "e442b5392faf4f5cb969686792244c3b",
+          "bound": "cc96c206fd174ab283a4872b494a44df",
           "consumed": true,
           "closed": false,
           "rem": "149.000000",
@@ -703,7 +703,7 @@
           "runtime": true
         },
         "ses": {
-          "session_id": "e442b5392faf4f5cb969686792244c3b",
+          "session_id": "cc96c206fd174ab283a4872b494a44df",
           "origin": "parent_override",
           "fresh": true
         }
@@ -724,7 +724,7 @@
         "allowed": false,
         "reason": "TIME_LIMIT_REACHED",
         "ov": {
-          "bound": "6174304267984d07a4c77fe4c9938c87",
+          "bound": "3bc60a09fc5746b0a12ef01f1d0200cd",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -748,7 +748,7 @@
         "allowed": false,
         "reason": "TIME_LIMIT_REACHED",
         "ov": {
-          "bound": "d8772646e332418995bc5369363feecc",
+          "bound": "c4150862a9174807a18e99c8da987566",
           "consumed": true,
           "closed": true,
           "rem": null,
@@ -763,7 +763,7 @@
       "detail": {
         "sr": "exit",
         "ov": {
-          "bound": "63a7e3c0a439427aacb86c531a9924ae",
+          "bound": "382d1052ef7540af9b0222dc3c3dd8dc",
           "consumed": true,
           "closed": true,
           "rem": null,
