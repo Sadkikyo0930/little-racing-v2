@@ -1,0 +1,251 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_id": "7761876330",
+  "item": "parent-override-continuity-c2-isolated-pg",
+  "generated_at_utc": "2026-12-16T07:20:51.491Z",
+  "parent_candidate": "ffca1a1d8856b5cf3e2b26eef15d1540fbd03688",
+  "branch": "work/ago-real002-20261214-parent-override",
+  "engine": "PGlite (isolated PostgreSQL WASM, zero production connection)",
+  "production_writes": 0,
+  "merged": false,
+  "deployed": false,
+  "summary": {
+    "result_line": "RESULT 29/29 ALL_OK",
+    "pass": true
+  },
+  "fixtures_declared": [
+    "pg_catalog.clock_timestamp() overridden only inside isolated DB for second-level window timing",
+    "r5_assert_member / r5_status / r5_gate_status_core are minimal stubs (not under test)",
+    "override/session/action functions are verbatim from repo migrations 20261113101500 / 20261113110500 / 20261113111500 and candidate SQL"
+  ],
+  "checks": [
+    {
+      "id": "P0a 基线（应用候选前）网关 4 参数 stop 调用普通版报函数不存在",
+      "pass": true,
+      "detail": "function public.r5_game_action_v2(text, text, text, text) does not exist"
+    },
+    {
+      "id": "P0b 基线 MD 版 4 参数调用报函数不存在（若不补 MD 重载，MD 家庭 stop 全断）",
+      "pass": true,
+      "detail": "function public.r5_game_action_md_v2(text, text, text, text) does not exist"
+    },
+    {
+      "id": "P0c 基线无 r5_override_pause",
+      "pass": true,
+      "detail": "function public.r5_override_pause(text, text, integer) does not exist"
+    },
+    {
+      "id": "P1a 应用候选后普通版与 MD 版各有一个 4 参数重载",
+      "pass": true,
+      "detail": {
+        "n": 2
+      }
+    },
+    {
+      "id": "P1b 3 参数旧版函数仍保留（未被删除/替换）",
+      "pass": true,
+      "detail": {
+        "n": 2
+      }
+    },
+    {
+      "id": "T1a 4 参数 start 消费票据并建立 parent_override 会话",
+      "pass": true,
+      "detail": {
+        "consumed": true,
+        "origin": "parent_override",
+        "allowed": true
+      }
+    },
+    {
+      "id": "T1b consume 窗口 ≈150s",
+      "pass": true,
+      "detail": 150
+    },
+    {
+      "id": "T1c stop(navigate) 关闭会话并回传 stop_reason=navigate",
+      "pass": true,
+      "detail": {
+        "sr": "navigate",
+        "allowed": false
+      }
+    },
+    {
+      "id": "T1d navigate 后窗口封顶为 <=120s（原剩余145s -> 120s，不延长原到期）",
+      "pass": true,
+      "detail": 120
+    },
+    {
+      "id": "T1e navigate 后 entry 判定放行（已消费+窗口在），非 entry 运行判定仍为 false（会话已关）",
+      "pass": true,
+      "detail": {
+        "e": true,
+        "r": false
+      }
+    },
+    {
+      "id": "T1f 无新票据窗口内 start 续接（resumed=true，新 session_id）",
+      "pass": true,
+      "detail": {
+        "resumed": true,
+        "origin": "parent_override",
+        "sid": "4040750a730a47f29084526d01173b27",
+        "old": "5a7440650fe4434b93d36d8ca216decb"
+      }
+    },
+    {
+      "id": "T1g 续接后 override 绑定新会话且窗口未被延长（剩余≈119s）",
+      "pass": true,
+      "detail": {
+        "bound": "4040750a730a47f29084526d01173b27",
+        "rem": 119
+      }
+    },
+    {
+      "id": "T1h 续接不重置已扣时长（used_ms 保留之前计费 >=5000）",
+      "pass": true,
+      "detail": 5000
+    },
+    {
+      "id": "T2a stop(exit) 关闭窗口（session_until IS NULL）且 entry 不再放行",
+      "pass": true,
+      "detail": {
+        "sr": "exit",
+        "closed": true,
+        "e": false
+      }
+    },
+    {
+      "id": "T2b exit 后无票据 start 被拒（SESSION_REQUIRED，非 parent_override）",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "origin": null,
+        "reason": "SESSION_REQUIRED"
+      }
+    },
+    {
+      "id": "T3a 已关闭窗口（session_until NULL）调用 pause 返回 false 且不重开",
+      "pass": true,
+      "detail": {
+        "ok": false,
+        "still_closed": true
+      }
+    },
+    {
+      "id": "T3b 已过期窗口调用 pause 返回 false、保持过期、entry 不放行",
+      "pass": true,
+      "detail": {
+        "ok": false,
+        "sec": -1,
+        "e": false
+      }
+    },
+    {
+      "id": "T3c 存活窗口剩余 10s 时 pause(120) 只封顶不延长（保持≈10s）",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "rem": 10
+      }
+    },
+    {
+      "id": "T3d 存活窗口剩余 145s 时 pause(120) 封顶为 ≈120s 且不超过原剩余",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "rem": 120
+      }
+    },
+    {
+      "id": "T4a MD 4 参数 start 消费票据并开会话（bound-md-1）",
+      "pass": true,
+      "detail": {
+        "consumed": true,
+        "origin": "parent_override",
+        "engine": "bound-md-1"
+      }
+    },
+    {
+      "id": "T4b MD stop(navigate) 封顶保留窗口 ≈120s 且 entry 放行",
+      "pass": true,
+      "detail": {
+        "sr": "navigate",
+        "rem": 120,
+        "e": true
+      }
+    },
+    {
+      "id": "T4c MD 无票据窗口内 start 续接（resumed=true，新会话，不重置时长）",
+      "pass": true,
+      "detail": {
+        "resumed": true,
+        "origin": "parent_override"
+      }
+    },
+    {
+      "id": "T4d MD stop(exit) 立刻关闭窗口",
+      "pass": true,
+      "detail": {
+        "sr": "exit",
+        "closed": true
+      }
+    },
+    {
+      "id": "T4e MD exit 后无票据 start 被拒",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "origin": null,
+        "reason": "SESSION_REQUIRED"
+      }
+    },
+    {
+      "id": "T5a 会话存活时 entry/runtime 均为 true",
+      "pass": true,
+      "detail": {
+        "e": true,
+        "r": true
+      }
+    },
+    {
+      "id": "T5b 删除/失效会话后 runtime 立即 false（窗口仍在时 entry 仍 true）",
+      "pass": true,
+      "detail": {
+        "e": true,
+        "r": false
+      }
+    },
+    {
+      "id": "T6 3 参数旧版 start 正常消费、stop 仍立刻关闭窗口",
+      "pass": true,
+      "detail": {
+        "startAllowed": true,
+        "closed": true,
+        "stopAllowed": false
+      }
+    },
+    {
+      "id": "T7 额度用尽 tick 后 TIME_LIMIT_REACHED 且强制关闭窗口",
+      "pass": true,
+      "detail": {
+        "allowed": false,
+        "reason": "TIME_LIMIT_REACHED",
+        "closed": true
+      }
+    },
+    {
+      "id": "T8 回滚成功：4 参数/pause 已 DROP，3 参数保留，entry 恢复只认未消费票据",
+      "pass": true,
+      "detail": {
+        "v2_gone": true,
+        "md_gone": true,
+        "pause_gone": true,
+        "v2_3arg": true,
+        "md_3arg": true,
+        "e": false,
+        "r": false
+      }
+    }
+  ]
+}

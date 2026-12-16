@@ -476,10 +476,11 @@ async function gameAction({ headers, body, path }) {
   // 会话绑定版引擎：_v2 函数在数据库侧强制校验 session_id，
   // 旧的无标识函数只是 fail-closed 委托，客户端不能再绕过。
   const fn = MD_FAMILIES.has(family) ? 'r5_game_action_md_v2' : 'r5_game_action_v2';
+  /* 2026-12-16 指令 7761876330 复审修正：
+     普通版与 MD 版都提供 4 参数重载 (family, action, session_id, reason)（无 DEFAULT，3 参数旧版保留）；
+     start/tick/stop 一律传 4 参数，避免 3/4 参数重载解析歧义与 MD 停服缺函数。 */
   const out = await runSql(sqlAs({ sub: device, role: 'authenticated' },
-    action === 'stop'
-      ? `public.${fn}(${lit(family)}, ${lit(action)}, ${litOrNull(sessionId)}, ${lit(stopReason)})`
-      : `public.${fn}(${lit(family)}, ${lit(action)}, ${litOrNull(sessionId)})`));
+    `public.${fn}(${lit(family)}, ${lit(action)}, ${litOrNull(sessionId)}, ${lit(action === 'stop' ? stopReason : 'exit')})`));
   const engine = MD_FAMILIES.has(family) ? 'bound-md-1' : 'bound-1';
   return {
     ...out,

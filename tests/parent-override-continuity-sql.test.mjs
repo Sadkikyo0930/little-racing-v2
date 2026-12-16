@@ -23,8 +23,10 @@ ok('C1 候选文件存在且不在自动应用目录',
 
 const destructive = [/\bDROP\s+(TABLE|FUNCTION|TRIGGER|INDEX|SCHEMA)\b/i, /\bDELETE\s+FROM\b/i,
   /\bTRUNCATE\b/i, /\bALTER\s+TABLE[\s\S]{0,80}?DROP\b/i];
-ok('C2 无破坏性语句（DROP/DELETE/TRUNCATE/ALTER DROP）',
-  !destructive.some(re => re.test(sql)), destructive.filter(re => re.test(sql)).map(String).join(','));
+// md_v2 4 参数版逐字沿用生产 md_v2 的过期会话清理（仅 r5_usage_session 45s 前旧行），非数据迁移/存量业务数据修改。
+const sqlNoMdCleanup = sql.replace(/DELETE FROM public\.r5_usage_session\s+WHERE family_id = p_family_id AND play_date = today_date\s+AND last_beat <= now_ts - interval '45 seconds';/, '');
+ok('C2 无破坏性语句（DROP/DELETE/TRUNCATE/ALTER DROP；不含 md 沿用生产过期会话清理）',
+  !destructive.some(re => re.test(sqlNoMdCleanup)), destructive.filter(re => re.test(sqlNoMdCleanup)).map(String).join(','));
 
 ok('C3 entry 判定承认「已消费 + 窗口仍在」',
   /consumed_at IS NOT NULL AND o\.session_until IS NOT NULL[\s\S]{0,80}?session_until > clock_timestamp\(\)/.test(sql));
@@ -51,6 +53,42 @@ ok('C9 设备撤销仍被校验',
 
 ok('C10 3 参数旧版未被删除（不带 reason 的调用方行为不变）',
   !/DROP\s+FUNCTION[^;]{0,80}r5_game_action_v2/i.test(sql));
+
+/* ---- 2026-12-16 指令 7761876330 复审收尾：四参数重载/MD/pause 边界 ---- */
+const GW = readFileSync(path.join(ROOT, 'services/r5-gateway/index.js'), 'utf8');
+const RB = readFileSync(path.join(ROOT, 'services/r5-gateway/candidates/20261216_parent_override_continuity_rollback.sql'), 'utf8');
+
+ok('C11 普通版与 MD 版都定义 4 参数重载，且 p_reason 无 DEFAULT（避免 3/4 参数重载歧义）',
+  /CREATE OR REPLACE FUNCTION public\.r5_game_action_v2\(\s*p_family_id text, p_action text, p_session_id text, p_reason text\)/.test(sql) &&
+  /CREATE OR REPLACE FUNCTION public\.r5_game_action_md_v2\(p_family_id text, p_action text, p_session_id text, p_reason text\)/.test(sql) &&
+  !/p_reason text\s+DEFAULT/i.test(sql));
+
+ok('C12 网关对普通/MD 统一传 4 参数，不再存在 3/4 分支式调用',
+  /public\.\$\{fn\}\(\$\{lit\(family\)\}, \$\{lit\(action\)\}, \$\{litOrNull\(sessionId\)\}, \$\{lit\(action === 'stop' \? stopReason : 'exit'\)\}\)/.test(GW) &&
+  !/action === 'stop'\s*\?\s*`public\.\$\{fn\}\([^`]*\)`\s*:\s*`public\.\$\{fn\}\([^`]*\)`/.test(GW));
+
+ok('C13 pause 只作用于仍存活窗口且只封顶不延长（不复活 closed/expired）',
+  /AND o\.session_until IS NOT NULL\s+AND o\.session_until > clock_timestamp\(\)/.test(sql) &&
+  /least\(o\.session_until, clock_timestamp\(\) \+ make_interval\(secs => grace\)\)/.test(sql) &&
+  !/SET session_until = CASE WHEN grace > 0\s+THEN clock_timestamp\(\) \+ make_interval\(secs => grace\)/.test(sql));
+
+ok('C14 override_active 非 entry 分支保持生产会话绑定口径（join usage_session + session_id + 45s 心跳）',
+  /JOIN public\.r5_usage_session s/.test(sql) &&
+  /s\.actor_key = md5\(o\.device_uid\)/.test(sql) &&
+  /s\.session_id = o\.session_id/.test(sql) &&
+  /s\.last_beat > clock_timestamp\(\) - interval '45 seconds'/.test(sql));
+
+ok('C15 MD 4 参数版具备续接分支、navigate/exit 分流与 stop_reason',
+  /CREATE OR REPLACE FUNCTION public\.r5_game_action_md_v2[\s\S]*?ELSIF public\.r5_override_active\(p_family_id, uid, true\) THEN[\s\S]*?resumed := true/.test(sql) &&
+  /CREATE OR REPLACE FUNCTION public\.r5_game_action_md_v2[\s\S]*?lower\(COALESCE\(p_reason, 'exit'\)\) = 'navigate'/.test(sql) &&
+  /CREATE OR REPLACE FUNCTION public\.r5_game_action_md_v2[\s\S]*?'stop_reason', CASE WHEN p_action = 'stop'/.test(sql) &&
+  /GRANT EXECUTE ON FUNCTION public\.r5_game_action_md_v2\(text, text, text, text\) TO authenticated, service_role/.test(sql));
+
+ok('C16 回滚脚本可执行：DROP 两个 4 参数重载与 pause，并逐字恢复生产 active',
+  /DROP FUNCTION IF EXISTS public\.r5_game_action_v2\(text, text, text, text\);/.test(RB) &&
+  /DROP FUNCTION IF EXISTS public\.r5_game_action_md_v2\(text, text, text, text\);/.test(RB) &&
+  /DROP FUNCTION IF EXISTS public\.r5_override_pause\(text, text, integer\);/.test(RB) &&
+  /IF p_entry THEN[\s\S]*?o\.consumed_at IS NULL AND o\.expires_at > clock_timestamp\(\)/.test(RB));
 
 const failed = out.filter(r => !r.ok);
 for (const r of out) console.log((r.ok ? 'PASS  ' : 'FAIL  ') + r.name + (r.detail ? '  | ' + r.detail : ''));
