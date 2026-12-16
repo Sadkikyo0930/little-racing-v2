@@ -68,6 +68,10 @@ RETURNS jsonb LANGUAGE sql STABLE AS $$
     'reason','STUDY_INCOMPLETE','parent_override',false,'remaining_seconds',1800,
     'used_seconds',0,'modules','[]'::jsonb)
 $$;
+CREATE OR REPLACE FUNCTION public.r5_weekly_gate_status(p_family_id text, p_entry boolean, p_ignore_override boolean)
+RETURNS jsonb LANGUAGE sql STABLE AS $$
+  SELECT public.r5_gate_status_core(p_family_id, p_entry, p_ignore_override)
+$$;
 `;
 
 const BASE_FNS = [
@@ -188,7 +192,7 @@ const afterExit = await one(`SELECT o.session_until IS NULL AS closed, public.r5
 chk('T2a stop(exit) 关闭窗口（session_until IS NULL）且 entry 不再放行', stExit.stop_reason === 'exit' && afterExit.closed === true && afterExit.e === false, { sr: stExit.stop_reason, closed: afterExit.closed, e: afterExit.e });
 await advance(1);
 const s3 = await action('r5_game_action_v2', 'fam-1', 'start', null, 'exit');
-chk('T2b exit 后无票据 start 被拒（SESSION_REQUIRED，非 parent_override）', s3.allowed === false && s3.session_origin !== 'parent_override' && s3.reason === 'SESSION_REQUIRED', { allowed: s3.allowed, origin: s3.session_origin, reason: s3.reason });
+chk('T2b exit 后无票据 start 被拒（非 parent_override；reason 取学习闸门原因/SESSION_REQUIRED）', s3.allowed === false && s3.session_origin !== 'parent_override' && ['STUDY_INCOMPLETE','SESSION_REQUIRED'].includes(s3.reason), { allowed: s3.allowed, origin: s3.session_origin, reason: s3.reason });
 
 /* ---------- T3 pause 边界：不再复活已关闭/过期窗口；只封顶不延长 ---------- */
 const pClosed = await one(`SELECT public.r5_override_pause('fam-1'::text,'dev0000000000000001'::text,120) AS ok, o.session_until IS NULL AS still_closed

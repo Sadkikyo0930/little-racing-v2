@@ -90,6 +90,30 @@ ok('C16 回滚脚本可执行：DROP 两个 4 参数重载与 pause，并逐字�
   /DROP FUNCTION IF EXISTS public\.r5_override_pause\(text, text, integer\);/.test(RB) &&
   /IF p_entry THEN[\s\S]*?o\.consumed_at IS NULL AND o\.expires_at > clock_timestamp\(\)/.test(RB));
 
+/* ---- 2026-12-16 指令 7763224522（C3 重建）复审未通过项静态门禁 ---- */
+const v2Body = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.r5_game_action_v2(\n  p_family_id text, p_action text, p_session_id text, p_reason text)'), sql.indexOf('CREATE OR REPLACE FUNCTION public.r5_game_action_md_v2('));
+const mdBody = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.r5_game_action_md_v2(p_family_id text, p_action text, p_session_id text, p_reason text)'));
+
+ok('C17 普通/MD 4 参数 stop 与 tick 均绑定当前存活同一 session_id，旧/空标识只拒绝不关闭',
+  (v2Body.match(/IF p_session_id IS NOT NULL AND sid IS NOT NULL AND p_session_id = sid AND live THEN/g) || []).length === 1 &&
+  (mdBody.match(/IF p_session_id IS NOT NULL AND sid IS NOT NULL AND p_session_id = sid AND live THEN/g) || []).length === 1 &&
+  /session_ok := false; why := 'SESSION_REQUIRED';\n    END IF;\n  END IF;/.test(v2Body) &&
+  /session_ok := false; why := COALESCE\(study_s->>'reason', 'SESSION_REQUIRED'\);\n    END IF;\n  END IF;/.test(mdBody) &&
+  !/ELSE\s+PERFORM public\.r5_session_close\(p_family_id, uid, NULL\);\s+PERFORM public\.r5_override_close\(p_family_id, uid\);\s+IF lower/.test(mdBody));
+
+ok('C18 4 参数函数不再无条件 bulk close 新会话（stop 分支只允许匹配会话触发 close）',
+  !/ELSE\n    PERFORM public\.r5_session_close\(p_family_id, uid, NULL\);/.test(v2Body) &&
+  !/ELSE\n    PERFORM public\.r5_session_close\(p_family_id, uid, NULL\);/.test(mdBody) &&
+  (v2Body.match(/PERFORM public\.r5_session_close\(p_family_id, uid, NULL\);/g) || []).length === 3 &&
+  (mdBody.match(/PERFORM public\.r5_session_close\(p_family_id, uid, NULL\);/g) || []).length === 3);
+
+ok('C19 4 参数版本基于生产实际定义（r5_weekly_gate_status / bound-weekly-1 / WEEKLY_ASSESSMENT_PASSED）',
+  /r5_weekly_gate_status\(p_family_id, false, true\)/.test(v2Body) &&
+  /r5_weekly_gate_status\(p_family_id, false, true\)/.test(mdBody) &&
+  !/r5_gate_status_core/.test(v2Body) && !/r5_gate_status_core/.test(mdBody) &&
+  /'engine','bound-weekly-1'/.test(v2Body) && /'engine', 'bound-md-1'/.test(mdBody) &&
+  /WEEKLY_ASSESSMENT_PASSED/.test(v2Body));
+
 const failed = out.filter(r => !r.ok);
 for (const r of out) console.log((r.ok ? 'PASS  ' : 'FAIL  ') + r.name + (r.detail ? '  | ' + r.detail : ''));
 console.log('\nSQL-STATIC ' + (out.length - failed.length) + '/' + out.length + ' PASS');

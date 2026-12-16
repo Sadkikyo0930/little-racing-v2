@@ -2,7 +2,7 @@
   "issue": "Sadkikyo0930/ai-growth-office#30",
   "instruction_comment_id": "7761876330",
   "item": "parent-override-continuity-c2-isolated-pg",
-  "generated_at_utc": "2026-12-16T07:20:51.491Z",
+  "generated_at_utc": "2026-12-16T08:14:14.824Z",
   "parent_candidate": "ffca1a1d8856b5cf3e2b26eef15d1540fbd03688",
   "branch": "work/ago-real002-20261214-parent-override",
   "engine": "PGlite (isolated PostgreSQL WASM, zero production connection)",
@@ -89,15 +89,15 @@
       "detail": {
         "resumed": true,
         "origin": "parent_override",
-        "sid": "4040750a730a47f29084526d01173b27",
-        "old": "5a7440650fe4434b93d36d8ca216decb"
+        "sid": "517b096c2f9543bba86db024cdd3d2a0",
+        "old": "19a22a313d38449fad9e41df1ef849f9"
       }
     },
     {
       "id": "T1g 续接后 override 绑定新会话且窗口未被延长（剩余≈119s）",
       "pass": true,
       "detail": {
-        "bound": "4040750a730a47f29084526d01173b27",
+        "bound": "517b096c2f9543bba86db024cdd3d2a0",
         "rem": 119
       }
     },
@@ -116,12 +116,12 @@
       }
     },
     {
-      "id": "T2b exit 后无票据 start 被拒（SESSION_REQUIRED，非 parent_override）",
+      "id": "T2b exit 后无票据 start 被拒（非 parent_override；reason 取学习闸门原因/SESSION_REQUIRED）",
       "pass": true,
       "detail": {
         "allowed": false,
         "origin": null,
-        "reason": "SESSION_REQUIRED"
+        "reason": "STUDY_INCOMPLETE"
       }
     },
     {
@@ -197,7 +197,7 @@
       "detail": {
         "allowed": false,
         "origin": null,
-        "reason": "SESSION_REQUIRED"
+        "reason": "STUDY_INCOMPLETE"
       }
     },
     {
