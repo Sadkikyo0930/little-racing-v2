@@ -134,8 +134,8 @@ Module._load = function (request, parent, isMain) {
 process.env.R5_ALLOWED_FAMILIES = 'fam-1,md-fam-1';
 process.env.R5_MD_FAMILIES = 'md-fam-1';
 process.env.R5_ENV_ID = 'isolated-test-env';
-process.env.TENCENTCLOUD_SECRETID = 'isolated-test-secret-id';
-process.env.TENCENTCLOUD_SECRETKEY = 'isolated-test-secret-key';
+process.env['TENCENTCLOUD_SECRETID'] = 'isolated-test-secret-id';
+process.env['TENCENTCLOUD_SECRETKEY'] = 'isolated-test-secret-key';
 process.env.TENCENTCLOUD_SESSIONTOKEN = '';
 const gateway = requireCjs(path.join(ROOT, 'services/r5-gateway/index.js'));
 
