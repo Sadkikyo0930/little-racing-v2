@@ -188,17 +188,32 @@ export class Interface {
     press('again',this.actions.again)
     press('pauseOptions',()=>this.options());press('pauseHelp',()=>this.help())
   }
+  prepareAwards(){
+    // Keep decoded elements ready through the race, including a network drop.
+    if(this.awards)return
+    this.awards={}
+    for(const name of ['cup','penguin','star']){
+      const img=new Image()
+      img.decoding='async';img.fetchPriority='low';img.alt=''
+      img.src='./art/'+name+'.webp'
+      img.decode().catch(()=>{img.hidden=true})
+      this.awards[name]=img
+    }
+  }
   result(run){
     const rank=run.player.finalRank||run.player.rank
     const caption=run.stars===6?'六星闪耀！':rank===1?'冠军小车手！':'冲线成功！'
     this.open('result',caption,
-      '<div class="result">'+icon(rank<=3?'cup':'penguin')+
-      '<div><b>第 '+rank+' 名</b><p>'+icon('star')+run.stars+' / 6</p>'+
+      '<div class="result"><div><b>第 '+rank+' 名</b><p>'+run.stars+' / 6</p>'+
       '<small>'+menuWords[run.mode]+' · '+formatTime(run.race.raceTime)+'</small></div></div>'+
       '<div class="actions">'+button('return','回到选车')+button('again','再跑一次',true)+'</div>',true)
+    const result=$('panel').querySelector('.result')
+    result.prepend(rank<=3?this.awards.cup:this.awards.penguin)
+    result.querySelector('p').prepend(this.awards.star)
     press('again',this.actions.again);press('return',this.actions.home)
   }
   race(run){
+    this.prepareAwards()
     this.hide()
     document.body.classList.add('in-race')
     show($('garage'),false);show($('hud'),true)

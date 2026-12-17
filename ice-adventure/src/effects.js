@@ -85,8 +85,9 @@ class TireLines {
     if(!car.grounded||car.speed<1.5||last&&last.center.distanceToSquared(p)>10)this.points.length=0
     if(car.grounded&&car.speed>2&&(!this.points.length||last.center.distanceToSquared(p)>.32)){
       const forward=car.forward,side=car.right,points=[]
-      for(const x of [-.98,-.74,.74,.98]){
-        const v=p.clone().addScaledVector(side,x).addScaledVector(forward,-1.03)
+      const {offsets,behind}=car.model.snowTires
+      for(const x of offsets){
+        const v=p.clone().addScaledVector(side,x).addScaledVector(forward,behind)
         const h=track.surfaceAt(v,car.trackIndex)
         v.y=h.y+.036;points.push(v)
       }
@@ -197,9 +198,10 @@ export class Effects{
       const boost=k.boostTime>0,drift=k.drifting,ice=t.kind[k.trackIndex]===ICE
       const count=Math.floor(dt*(boost||drift?89:ice?25:42)+rand())
       const sparkle=this.glitter>0||run.stars===6
-      for(let j=0;j<count;j++)for(const sign of [-1,1]){
-        const offset=sign*(.81+.28*rand())
-        const p=loc.clone().addScaledVector(back,-1.28).addScaledVector(tire,offset)
+      const {centers,behind}=k.model.snowTires
+      for(let j=0;j<count;j++)for(const x of centers){
+        const offset=x+(rand()-.5)*.28
+        const p=loc.clone().addScaledVector(back,behind-.18).addScaledVector(tire,offset)
         const c=boost||sparkle&&rand()>.52?[1,.42+rand()*.55,.12]:ice||drift?[.42,.94,1]:[.96,.98,1]
         const dx=offset*(1+rand()*2)*tire.x-back.x*rand()*3
         const dz=offset*(1+rand()*2)*tire.z-back.z*rand()*3

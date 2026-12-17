@@ -59,6 +59,18 @@ export class Garage {
     group.updateWorldMatrix(true,true)
     const points=wheels.map(w=>group.worldToLocal(w.pivot.getWorldPosition(new T.Vector3())))
     if(!points.length)for(const z of [.95,-.95])for(const x of [-.74,.74])points.push(new T.Vector3(x,.36,z))
+    // Measure the rest pose in model space, before any race lean or suspension.
+    // The motorcycle has one contact patch. Wide karts leave wider powder trails.
+    const rear=points.filter(v=>v.z<-.02)
+    const axle=rear.length?rear:points
+    const span=Math.max(...axle.map(v=>Math.abs(v.x)))
+    const behind=axle.reduce((a,v)=>a+v.z,0)/axle.length
+    const half=Math.max(.075,Math.min(.165,axle[0].y*.285))
+    model.snowTires={
+      behind,
+      offsets:span<.082?[-half,half,0,0]:[-span-half,-span+half,span-half,span+half],
+      centers:span<.082?[0]:[-span,span],
+    }
     const halfWidth=Math.max(...points.map(v=>Math.abs(v.x)+v.y))
     const halfLength=Math.max(...points.map(v=>Math.abs(v.z)+v.y))
     this.shadows[0].scale.set(halfWidth*4.25,1,halfLength*3.62)
