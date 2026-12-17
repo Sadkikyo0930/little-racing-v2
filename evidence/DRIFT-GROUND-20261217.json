@@ -1,0 +1,1411 @@
+{
+  "generated_at_utc": "2026-12-17T11:28:39.955Z",
+  "started_at_utc": "2026-12-17T11:25:04.813Z",
+  "candidate_branch": "work/ago-real002-20261217-drift-ground",
+  "instruction_ids": [
+    "7802266394"
+  ],
+  "base_candidate": "1c366ee775bc25ab08d79801769173346b201767",
+  "bundle_sha256_lf": "9947a7032b12dbf897e2d7a8cf956678b9421aa897bbb46f3952e4e539aef513",
+  "css_sha256_lf": "b85fb281b16f2c7d0cc3e1b70742f82a6fa41187c2cc934d49bffc9c627e3aa6",
+  "frozen_speed": {
+    "kids_kph": 112,
+    "normal_kph": 180,
+    "unchanged_from": "1c366ee"
+  },
+  "checks": [
+    {
+      "id": "S1 清单一致：候选 bundle/css LF 哈希已登记；index.html 未改动（保持 main 基线）",
+      "ok": true,
+      "detail": {
+        "bundleSha": "9947a7032b12dbf897e2d7a8cf956678b9421aa897bbb46f3952e4e539aef513",
+        "cssSha": "b85fb281b16f2c7d0cc3e1b70742f82a6fa41187c2cc934d49bffc9c627e3aa6",
+        "manifestJs": "9947a7032b12dbf897e2d7a8cf956678b9421aa897bbb46f3952e4e539aef513",
+        "manifestCss": "b85fb281b16f2c7d0cc3e1b70742f82a6fa41187c2cc934d49bffc9c627e3aa6",
+        "indexSha": "f58f9b49d61fdcdf3d87d2c8b4e135e5d477cc9d24c818827596ec6985f20dad"
+      }
+    },
+    {
+      "id": "S2 认可速度参数冻结：简单 speed1/accel1/coastDrag1+topKph112；普通 speed1.6/accel1.15/coastDrag.42+topKph180；clamp/topSpeed 限速保留",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "S3 取消跳跃式漂移：无 vy=hopImpulse 入漂、无 X.hop() 播放；_startDrift 不修改 vy/grounded；真正坡道物理（gravity/grounded/airTime）保留",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "S4 无独立漂移按钮/无旧搓手手势：HTML/CSS 无 btnDrift；触控 t.drift 恒为 false；刹车轻点+转向触发（driftTapMax .26 / minSpeed 8|9）",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "S5 侧滑参数分层：简单浅侧滑单档(driftGrip3.2/slide.62/lateralMax5.5/yawBase.32/auto exit .12s)；普通(driftGrip2.4/slide.56/lateralMax16/yawBase.44/三档)",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "T1.1 普通模式真实左弯轻点刹车+转向触发地面侧滑（无按钮，drifting=true）",
+      "ok": true,
+      "detail": {
+        "drift_samples": 71,
+        "first": {
+          "t": 12.28,
+          "speed_kmh": 48,
+          "vy_phys": -0.43333333333333335,
+          "grounded": false,
+          "slip": -1.24,
+          "steer": -1
+        },
+        "errors": []
+      }
+    },
+    {
+      "id": "T1.2 入漂不赋竖直速度/不 hop：整个漂移期间 vy_phys ≤ 0（仅赛道坡道造成真实短暂离地，无向上弹起）",
+      "ok": true,
+      "detail": {
+        "max_vy_phys": 0,
+        "min_vy": -1.3,
+        "grounded_ratio": 0.38
+      }
+    },
+    {
+      "id": "T1.3 持续真实侧滑：速度向量与车身朝向夹角独立复算与遥测一致，峰值≥8°、≥5°持续≥0.5s，轨迹明显转弯",
+      "ok": true,
+      "detail": {
+        "max_slip": 9.22,
+        "sustain5": 0.92,
+        "sustain8": 0.45,
+        "calcErr": 0,
+        "path": [
+          {
+            "t": 12.28,
+            "x": 10.38,
+            "z": 2.23,
+            "slip": -1.2,
+            "d": 1
+          },
+          {
+            "t": 12.32,
+            "x": 10.02,
+            "z": 1.94,
+            "slip": -1.9,
+            "d": 1
+          },
+          {
+            "t": 12.35,
+            "x": 9.63,
+            "z": 1.65,
+            "slip": -2.5,
+            "d": 1
+          },
+          {
+            "t": 12.38,
+            "x": 9.21,
+            "z": 1.34,
+            "slip": -3,
+            "d": 1
+          },
+          {
+            "t": 12.42,
+            "x": 8.77,
+            "z": 1.03,
+            "slip": -3.5,
+            "d": 1
+          },
+          {
+            "t": 12.45,
+            "x": 8.3,
+            "z": 0.72,
+            "slip": -4.1,
+            "d": 1
+          },
+          {
+            "t": 12.48,
+            "x": 7.8,
+            "z": 0.4,
+            "slip": -4.2,
+            "d": 1
+          },
+          {
+            "t": 12.52,
+            "x": 7.28,
+            "z": 0.09,
+            "slip": -4.7,
+            "d": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "T1.4 回正自然恢复抓地 + 小喷奖励：出漂后退出、侧滑衰减、boostTime>0 且速度达 180 上限不超",
+      "ok": true,
+      "detail": {
+        "post": {
+          "exit_t": 13.45,
+          "boostTime_at_exit": 0,
+          "boostPower_at_exit": 0,
+          "slip_abs_after_0_5s": 0.95,
+          "lateral_abs_after_0_6s": 0.22,
+          "max_boostTime_after": 0.85,
+          "max_boostPower_after": 7.5,
+          "max_speed_after_kmh": 180
+        },
+        "max_tier": 1,
+        "max_speed": 180
+      }
+    },
+    {
+      "id": "T2.1 简单模式浅侧滑（单档/横向受限）：0<峰值夹角≤12°，|lateral|≤5.6，分类单档 tier≤1",
+      "ok": true,
+      "detail": {
+        "max_slip": 4.83,
+        "max_lat": 1.67,
+        "tier": 1,
+        "sustain3": 0.83
+      }
+    },
+    {
+      "id": "T2.2 简单模式无 hop/接地、回正自动收稳、小喷保留且全程 ≤112 上限",
+      "ok": true,
+      "detail": {
+        "max_vy": 0,
+        "grounded": 0.58,
+        "max_speed": 112,
+        "post": {
+          "exit_t": 12.93,
+          "boostTime_at_exit": 0,
+          "boostPower_at_exit": 0,
+          "slip_abs_after_0_5s": 0,
+          "lateral_abs_after_0_6s": 0,
+          "max_boostTime_after": 0.6,
+          "max_boostPower_after": 4.5,
+          "max_speed_after_kmh": 112
+        },
+        "errors": []
+      }
+    },
+    {
+      "id": "T3.1 普通模式反打 S 弯切换：漂移连续不中断，dir 1→-1，侧滑方向由负转正，蓄力重置为 60% 首档",
+      "ok": true,
+      "detail": {
+        "switched": true,
+        "flip": {
+          "t": 12.37,
+          "charge_before": 0.53,
+          "charge_after": 0.51,
+          "dir_before": 1,
+          "dir_after": -1
+        },
+        "dirs": [
+          1,
+          -1
+        ],
+        "max_slip": 10.83,
+        "errors": []
+      }
+    },
+    {
+      "id": "T4a 直行轻点刹车不误触：全程 drifting=false、无侧滑夹角、无 hop",
+      "ok": true,
+      "detail": {
+        "drift_samples": 0,
+        "max_slip": 0,
+        "max_vy": 0,
+        "errors": []
+      }
+    },
+    {
+      "id": "T4b 持续刹车+转向（0.6s，超过轻点窗口）不误触：正常减速、drifting=false、无 hop",
+      "ok": true,
+      "detail": {
+        "drift_samples": 0,
+        "speed_before": 43.3,
+        "speed_after": 6.4,
+        "max_vy": 0
+      }
+    },
+    {
+      "id": "T4c 低速（约 5–29 km/h 区间内、低于 8 m/s 阈值）轻点刹车+转向不误触",
+      "ok": true,
+      "detail": {
+        "speed_at_tap_kmh": 6.3,
+        "drift_samples": 0,
+        "max_slip": 0,
+        "errors": []
+      }
+    },
+    {
+      "id": "T5 撞墙取消未释放小喷：已蓄满档但 wallHit 取消，随后 boostTime=0/boostPower=0，无 hop/无页面错误",
+      "ok": true,
+      "detail": {
+        "attempt": 1,
+        "wall_index": 707,
+        "wall_dt": 0.02,
+        "wallHit": 0.68,
+        "tier_before_wall": 1,
+        "charge_before_wall": 0.77,
+        "boost_after": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "max_vy": 0,
+        "errors": 0
+      }
+    },
+    {
+      "id": "T6.1 手机横屏无 #btnDrift 独立按钮；刹车按钮可命中（≥44px）；油门按钮提示为「油门」",
+      "ok": true,
+      "detail": {
+        "btnDrift": false,
+        "btnBrake": {
+          "x": 606,
+          "y": 288,
+          "w": 86,
+          "h": 86,
+          "cx": 649,
+          "cy": 331
+        },
+        "steerPad": {
+          "x": 0,
+          "y": 148.203125,
+          "w": 388.234375,
+          "h": 241.796875,
+          "cx": 194.1171875,
+          "cy": 269.1015625
+        },
+        "touchHidden": false,
+        "gasLabel": "油门",
+        "hitBrake": "btnBrake"
+      }
+    },
+    {
+      "id": "T6.2 真实触摸拖动转向盘：pointerType=touch 触发，转向值达 ≥0.8（无漂移、无页面错误）",
+      "ok": true,
+      "detail": {
+        "steer": {
+          "steer_value": 1,
+          "steer_peak": 1,
+          "pointer_type": "touch",
+          "pad_log": [
+            {
+              "t": "pointerdown",
+              "id": 2,
+              "pt": "touch"
+            },
+            {
+              "t": "pointermove",
+              "id": 2,
+              "pt": "touch"
+            },
+            {
+              "t": "pointerup",
+              "id": 2,
+              "pt": "touch"
+            }
+          ]
+        },
+        "errors": []
+      }
+    },
+    {
+      "id": "T6.3 手机触控触发地面侧滑：按住转向 + 刹车按钮真实 touch 轻点约 55ms → drifting=true、接地、vy≈0、真实侧滑角",
+      "ok": true,
+      "detail": {
+        "drift_samples": 56,
+        "during": {
+          "drifting": true,
+          "grounded": true,
+          "vy_phys": 0,
+          "steer": -1,
+          "driftDir": 1,
+          "slip": -5.4,
+          "speed": 65.9
+        },
+        "max_slip": 14.47,
+        "tap": {
+          "sleep_ms": 55,
+          "cdp_roundtrip_ms": 328,
+          "brake_pointer_type": "touch",
+          "brake_down_up_ms": 94,
+          "brake_log": [
+            {
+              "t": "pointerdown",
+              "id": 3,
+              "pt": "touch",
+              "ms": 23542
+            },
+            {
+              "t": "pointerup",
+              "id": 3,
+              "pt": "touch",
+              "ms": 23636
+            },
+            {
+              "t": "lostpointercapture",
+              "id": 3,
+              "pt": "touch",
+              "ms": 23636
+            }
+          ]
+        },
+        "errors": []
+      }
+    }
+  ],
+  "total": 19,
+  "passed": 19,
+  "all_ok": true,
+  "runs": {
+    "normal_curve": {
+      "samples": 782,
+      "drift_samples": 71,
+      "drift_dir_sequence": [
+        1
+      ],
+      "first_drift": {
+        "t": 12.28,
+        "speed_kmh": 48,
+        "vy_phys": -0.43333333333333335,
+        "grounded": false,
+        "slip": -1.24,
+        "steer": -1
+      },
+      "max_abs_slip_deg": 9.22,
+      "slip_calc_vs_telemetry_max_err_deg": 0,
+      "sustain_ge_3deg_s": 1.08,
+      "sustain_ge_5deg_s": 0.92,
+      "sustain_ge_8deg_s": 0.45,
+      "sustain_ge_10deg_s": 0,
+      "grounded_ratio_during_drift": 0.38,
+      "max_vy_phys_during_drift": 0,
+      "min_vy_phys_during_drift": -1.3,
+      "max_abs_lateral_during_drift": 5.02,
+      "max_drift_tier": 1,
+      "max_drift_charge": 1.11,
+      "max_wall_hit_during_drift": 0,
+      "path": [
+        {
+          "t": 12.28,
+          "x": 10.38,
+          "z": 2.23,
+          "slip": -1.2,
+          "d": 1
+        },
+        {
+          "t": 12.32,
+          "x": 10.02,
+          "z": 1.94,
+          "slip": -1.9,
+          "d": 1
+        },
+        {
+          "t": 12.35,
+          "x": 9.63,
+          "z": 1.65,
+          "slip": -2.5,
+          "d": 1
+        },
+        {
+          "t": 12.38,
+          "x": 9.21,
+          "z": 1.34,
+          "slip": -3,
+          "d": 1
+        },
+        {
+          "t": 12.42,
+          "x": 8.77,
+          "z": 1.03,
+          "slip": -3.5,
+          "d": 1
+        },
+        {
+          "t": 12.45,
+          "x": 8.3,
+          "z": 0.72,
+          "slip": -4.1,
+          "d": 1
+        },
+        {
+          "t": 12.48,
+          "x": 7.8,
+          "z": 0.4,
+          "slip": -4.2,
+          "d": 1
+        },
+        {
+          "t": 12.52,
+          "x": 7.28,
+          "z": 0.09,
+          "slip": -4.7,
+          "d": 1
+        },
+        {
+          "t": 12.55,
+          "x": 6.72,
+          "z": -0.23,
+          "slip": -5.2,
+          "d": 1
+        },
+        {
+          "t": 12.58,
+          "x": 6.14,
+          "z": -0.55,
+          "slip": -5.2,
+          "d": 1
+        },
+        {
+          "t": 12.62,
+          "x": 5.53,
+          "z": -0.86,
+          "slip": -5.7,
+          "d": 1
+        },
+        {
+          "t": 12.65,
+          "x": 4.89,
+          "z": -1.16,
+          "slip": -6.2,
+          "d": 1
+        },
+        {
+          "t": 12.68,
+          "x": 4.23,
+          "z": -1.46,
+          "slip": -6.2,
+          "d": 1
+        },
+        {
+          "t": 12.72,
+          "x": 3.53,
+          "z": -1.75,
+          "slip": -6.7,
+          "d": 1
+        },
+        {
+          "t": 12.75,
+          "x": 2.81,
+          "z": -2.03,
+          "slip": -6.6,
+          "d": 1
+        },
+        {
+          "t": 12.78,
+          "x": 2.06,
+          "z": -2.3,
+          "slip": -7.1,
+          "d": 1
+        },
+        {
+          "t": 12.82,
+          "x": 1.28,
+          "z": -2.55,
+          "slip": -7,
+          "d": 1
+        },
+        {
+          "t": 12.85,
+          "x": 0.48,
+          "z": -2.79,
+          "slip": -7.4,
+          "d": 1
+        },
+        {
+          "t": 12.88,
+          "x": -0.35,
+          "z": -3.01,
+          "slip": -7.3,
+          "d": 1
+        },
+        {
+          "t": 12.92,
+          "x": -1.21,
+          "z": -3.21,
+          "slip": -7.7,
+          "d": 1
+        },
+        {
+          "t": 12.95,
+          "x": -2.09,
+          "z": -3.39,
+          "slip": -7.6,
+          "d": 1
+        },
+        {
+          "t": 12.98,
+          "x": -3,
+          "z": -3.56,
+          "slip": -8,
+          "d": 1
+        },
+        {
+          "t": 13.02,
+          "x": -3.93,
+          "z": -3.69,
+          "slip": -8.3,
+          "d": 1
+        },
+        {
+          "t": 13.05,
+          "x": -4.88,
+          "z": -3.81,
+          "slip": -8.2,
+          "d": 1
+        },
+        {
+          "t": 13.08,
+          "x": -5.85,
+          "z": -3.89,
+          "slip": -8.5,
+          "d": 1
+        },
+        {
+          "t": 13.12,
+          "x": -6.85,
+          "z": -3.95,
+          "slip": -8.8,
+          "d": 1
+        },
+        {
+          "t": 13.15,
+          "x": -7.86,
+          "z": -3.98,
+          "slip": -9.1,
+          "d": 1
+        },
+        {
+          "t": 13.18,
+          "x": -8.89,
+          "z": -3.98,
+          "slip": -9.2,
+          "d": 1
+        },
+        {
+          "t": 13.22,
+          "x": -9.94,
+          "z": -3.94,
+          "slip": -9.1,
+          "d": 1
+        },
+        {
+          "t": 13.25,
+          "x": -11.01,
+          "z": -3.88,
+          "slip": -9,
+          "d": 1
+        },
+        {
+          "t": 13.28,
+          "x": -12.09,
+          "z": -3.79,
+          "slip": -8.8,
+          "d": 1
+        },
+        {
+          "t": 13.32,
+          "x": -13.18,
+          "z": -3.67,
+          "slip": -8.7,
+          "d": 1
+        },
+        {
+          "t": 13.35,
+          "x": -14.28,
+          "z": -3.52,
+          "slip": -8.6,
+          "d": 1
+        },
+        {
+          "t": 13.38,
+          "x": -15.4,
+          "z": -3.35,
+          "slip": -8.4,
+          "d": 1
+        },
+        {
+          "t": 13.42,
+          "x": -16.53,
+          "z": -3.14,
+          "slip": -8.3,
+          "d": 1
+        },
+        {
+          "t": 13.45,
+          "x": -17.66,
+          "z": -2.91,
+          "slip": -8.2,
+          "d": 1
+        }
+      ],
+      "post_exit": {
+        "exit_t": 13.45,
+        "boostTime_at_exit": 0,
+        "boostPower_at_exit": 0,
+        "slip_abs_after_0_5s": 0.95,
+        "lateral_abs_after_0_6s": 0.22,
+        "max_boostTime_after": 0.85,
+        "max_boostPower_after": 7.5,
+        "max_speed_after_kmh": 180
+      },
+      "max_abs_speed_kmh": 180,
+      "speed_le_cap": true,
+      "page_errors": 0,
+      "video": "evidence\\drift-ground-20261217\\normal-curve-drift.webm",
+      "screenshot": "evidence\\drift-ground-20261217\\normal-curve-exit.png"
+    },
+    "kids_curve": {
+      "samples": 781,
+      "drift_samples": 59,
+      "drift_dir_sequence": [
+        1
+      ],
+      "first_drift": {
+        "t": 11.97,
+        "speed_kmh": 32.6,
+        "vy_phys": 0,
+        "grounded": true,
+        "slip": -1.14,
+        "steer": -1
+      },
+      "max_abs_slip_deg": 4.83,
+      "slip_calc_vs_telemetry_max_err_deg": 0,
+      "sustain_ge_3deg_s": 0.83,
+      "sustain_ge_5deg_s": 0,
+      "sustain_ge_8deg_s": 0,
+      "sustain_ge_10deg_s": 0,
+      "grounded_ratio_during_drift": 0.58,
+      "max_vy_phys_during_drift": 0,
+      "min_vy_phys_during_drift": -0.433,
+      "max_abs_lateral_during_drift": 1.67,
+      "max_drift_tier": 1,
+      "max_drift_charge": 0.93,
+      "max_wall_hit_during_drift": 0,
+      "path": [
+        {
+          "t": 11.97,
+          "x": 6.42,
+          "z": 1.19,
+          "slip": -1.1,
+          "d": 1
+        },
+        {
+          "t": 12,
+          "x": 6.15,
+          "z": 1.03,
+          "slip": -1.6,
+          "d": 1
+        },
+        {
+          "t": 12.03,
+          "x": 5.85,
+          "z": 0.86,
+          "slip": -2.1,
+          "d": 1
+        },
+        {
+          "t": 12.07,
+          "x": 5.54,
+          "z": 0.69,
+          "slip": -2.5,
+          "d": 1
+        },
+        {
+          "t": 12.1,
+          "x": 5.2,
+          "z": 0.52,
+          "slip": -2.9,
+          "d": 1
+        },
+        {
+          "t": 12.13,
+          "x": 4.84,
+          "z": 0.34,
+          "slip": -3,
+          "d": 1
+        },
+        {
+          "t": 12.17,
+          "x": 4.47,
+          "z": 0.16,
+          "slip": -3.2,
+          "d": 1
+        },
+        {
+          "t": 12.2,
+          "x": 4.07,
+          "z": -0.03,
+          "slip": -3.3,
+          "d": 1
+        },
+        {
+          "t": 12.23,
+          "x": 3.65,
+          "z": -0.21,
+          "slip": -3.5,
+          "d": 1
+        },
+        {
+          "t": 12.27,
+          "x": 3.22,
+          "z": -0.4,
+          "slip": -3.6,
+          "d": 1
+        },
+        {
+          "t": 12.3,
+          "x": 2.76,
+          "z": -0.58,
+          "slip": -3.8,
+          "d": 1
+        },
+        {
+          "t": 12.33,
+          "x": 2.29,
+          "z": -0.76,
+          "slip": -3.9,
+          "d": 1
+        },
+        {
+          "t": 12.37,
+          "x": 1.8,
+          "z": -0.94,
+          "slip": -4,
+          "d": 1
+        },
+        {
+          "t": 12.4,
+          "x": 1.29,
+          "z": -1.11,
+          "slip": -4.1,
+          "d": 1
+        },
+        {
+          "t": 12.43,
+          "x": 0.77,
+          "z": -1.28,
+          "slip": -4.2,
+          "d": 1
+        },
+        {
+          "t": 12.47,
+          "x": 0.23,
+          "z": -1.45,
+          "slip": -4.3,
+          "d": 1
+        },
+        {
+          "t": 12.5,
+          "x": -0.33,
+          "z": -1.6,
+          "slip": -4.4,
+          "d": 1
+        },
+        {
+          "t": 12.53,
+          "x": -0.91,
+          "z": -1.76,
+          "slip": -4.5,
+          "d": 1
+        },
+        {
+          "t": 12.57,
+          "x": -1.5,
+          "z": -1.9,
+          "slip": -4.6,
+          "d": 1
+        },
+        {
+          "t": 12.6,
+          "x": -2.1,
+          "z": -2.04,
+          "slip": -4.6,
+          "d": 1
+        },
+        {
+          "t": 12.63,
+          "x": -2.72,
+          "z": -2.17,
+          "slip": -4.7,
+          "d": 1
+        },
+        {
+          "t": 12.67,
+          "x": -3.36,
+          "z": -2.29,
+          "slip": -4.7,
+          "d": 1
+        },
+        {
+          "t": 12.7,
+          "x": -4,
+          "z": -2.4,
+          "slip": -4.7,
+          "d": 1
+        },
+        {
+          "t": 12.73,
+          "x": -4.67,
+          "z": -2.5,
+          "slip": -4.6,
+          "d": 1
+        },
+        {
+          "t": 12.77,
+          "x": -5.34,
+          "z": -2.59,
+          "slip": -4.6,
+          "d": 1
+        },
+        {
+          "t": 12.8,
+          "x": -6.03,
+          "z": -2.67,
+          "slip": -4.5,
+          "d": 1
+        },
+        {
+          "t": 12.83,
+          "x": -6.72,
+          "z": -2.74,
+          "slip": -4.4,
+          "d": 1
+        },
+        {
+          "t": 12.87,
+          "x": -7.43,
+          "z": -2.81,
+          "slip": -4.4,
+          "d": 1
+        },
+        {
+          "t": 12.9,
+          "x": -8.16,
+          "z": -2.86,
+          "slip": -4.3,
+          "d": 1
+        },
+        {
+          "t": 12.93,
+          "x": -8.89,
+          "z": -2.9,
+          "slip": -4.2,
+          "d": 1
+        }
+      ],
+      "post_exit": {
+        "exit_t": 12.93,
+        "boostTime_at_exit": 0,
+        "boostPower_at_exit": 0,
+        "slip_abs_after_0_5s": 0,
+        "lateral_abs_after_0_6s": 0,
+        "max_boostTime_after": 0.6,
+        "max_boostPower_after": 4.5,
+        "max_speed_after_kmh": 112
+      },
+      "max_abs_speed_kmh": 112,
+      "speed_le_cap": true,
+      "page_errors": 0
+    },
+    "switch": {
+      "samples": 771,
+      "drift_samples": 80,
+      "drift_dir_sequence": [
+        1,
+        -1
+      ],
+      "first_drift": {
+        "t": 11.77,
+        "speed_kmh": 49.3,
+        "vy_phys": 0,
+        "grounded": true,
+        "slip": -1.46,
+        "steer": -1
+      },
+      "max_abs_slip_deg": 10.83,
+      "slip_calc_vs_telemetry_max_err_deg": 0,
+      "sustain_ge_3deg_s": 0.53,
+      "sustain_ge_5deg_s": 0.4,
+      "sustain_ge_8deg_s": 0.1,
+      "sustain_ge_10deg_s": 0.05,
+      "grounded_ratio_during_drift": 0.45,
+      "max_vy_phys_during_drift": 0,
+      "min_vy_phys_during_drift": -1.3,
+      "max_abs_lateral_during_drift": 5.25,
+      "max_drift_tier": 1,
+      "max_drift_charge": 1.22,
+      "max_wall_hit_during_drift": 0,
+      "path": [
+        {
+          "t": 11.77,
+          "x": 8.16,
+          "z": 3.68,
+          "slip": -1.5,
+          "d": 1
+        },
+        {
+          "t": 11.8,
+          "x": 7.78,
+          "z": 3.39,
+          "slip": -2.1,
+          "d": 1
+        },
+        {
+          "t": 11.83,
+          "x": 7.37,
+          "z": 3.11,
+          "slip": -2.9,
+          "d": 1
+        },
+        {
+          "t": 11.87,
+          "x": 6.93,
+          "z": 2.81,
+          "slip": -3.5,
+          "d": 1
+        },
+        {
+          "t": 11.9,
+          "x": 6.46,
+          "z": 2.51,
+          "slip": -4,
+          "d": 1
+        },
+        {
+          "t": 11.93,
+          "x": 5.97,
+          "z": 2.21,
+          "slip": -4.4,
+          "d": 1
+        },
+        {
+          "t": 11.97,
+          "x": 5.45,
+          "z": 1.91,
+          "slip": -4.9,
+          "d": 1
+        },
+        {
+          "t": 12,
+          "x": 4.9,
+          "z": 1.61,
+          "slip": -5.4,
+          "d": 1
+        },
+        {
+          "t": 12.03,
+          "x": 4.33,
+          "z": 1.31,
+          "slip": -5.4,
+          "d": 1
+        },
+        {
+          "t": 12.07,
+          "x": 3.72,
+          "z": 1.02,
+          "slip": -5.8,
+          "d": 1
+        },
+        {
+          "t": 12.1,
+          "x": 3.09,
+          "z": 0.73,
+          "slip": -6.3,
+          "d": 1
+        },
+        {
+          "t": 12.13,
+          "x": 2.42,
+          "z": 0.45,
+          "slip": -6,
+          "d": 1
+        },
+        {
+          "t": 12.17,
+          "x": 1.74,
+          "z": 0.17,
+          "slip": -5.7,
+          "d": 1
+        },
+        {
+          "t": 12.2,
+          "x": 1.03,
+          "z": -0.11,
+          "slip": -5.4,
+          "d": 1
+        },
+        {
+          "t": 12.23,
+          "x": 0.3,
+          "z": -0.38,
+          "slip": -5,
+          "d": 1
+        },
+        {
+          "t": 12.27,
+          "x": -0.46,
+          "z": -0.65,
+          "slip": -4.7,
+          "d": 1
+        },
+        {
+          "t": 12.3,
+          "x": -1.24,
+          "z": -0.93,
+          "slip": -4.4,
+          "d": 1
+        },
+        {
+          "t": 12.33,
+          "x": -2.04,
+          "z": -1.19,
+          "slip": -4.1,
+          "d": 1
+        },
+        {
+          "t": 12.37,
+          "x": -2.86,
+          "z": -1.46,
+          "slip": -3.5,
+          "d": -1
+        },
+        {
+          "t": 12.4,
+          "x": -3.69,
+          "z": -1.75,
+          "slip": -2,
+          "d": -1
+        },
+        {
+          "t": 12.43,
+          "x": -4.55,
+          "z": -2.04,
+          "slip": -1.1,
+          "d": -1
+        },
+        {
+          "t": 12.47,
+          "x": -5.41,
+          "z": -2.36,
+          "slip": 0.1,
+          "d": -1
+        },
+        {
+          "t": 12.5,
+          "x": -6.29,
+          "z": -2.69,
+          "slip": 1.2,
+          "d": -1
+        },
+        {
+          "t": 12.53,
+          "x": -7.18,
+          "z": -3.05,
+          "slip": 1.8,
+          "d": -1
+        },
+        {
+          "t": 12.57,
+          "x": -8.08,
+          "z": -3.43,
+          "slip": 2.7,
+          "d": -1
+        },
+        {
+          "t": 12.6,
+          "x": -8.98,
+          "z": -3.84,
+          "slip": 3.6,
+          "d": -1
+        },
+        {
+          "t": 12.63,
+          "x": -9.9,
+          "z": -4.27,
+          "slip": 3.9,
+          "d": -1
+        },
+        {
+          "t": 12.67,
+          "x": -10.82,
+          "z": -4.73,
+          "slip": 4.7,
+          "d": -1
+        },
+        {
+          "t": 12.7,
+          "x": -11.75,
+          "z": -5.22,
+          "slip": 5.3,
+          "d": -1
+        },
+        {
+          "t": 12.73,
+          "x": -12.69,
+          "z": -5.74,
+          "slip": 5.5,
+          "d": -1
+        },
+        {
+          "t": 12.77,
+          "x": -13.62,
+          "z": -6.29,
+          "slip": 6.1,
+          "d": -1
+        },
+        {
+          "t": 12.8,
+          "x": -14.55,
+          "z": -6.87,
+          "slip": 6.7,
+          "d": -1
+        },
+        {
+          "t": 12.83,
+          "x": -15.48,
+          "z": -7.5,
+          "slip": 7.1,
+          "d": -1
+        },
+        {
+          "t": 12.87,
+          "x": -16.41,
+          "z": -8.15,
+          "slip": 7.4,
+          "d": -1
+        },
+        {
+          "t": 12.9,
+          "x": -17.33,
+          "z": -8.84,
+          "slip": 7.7,
+          "d": -1
+        },
+        {
+          "t": 12.93,
+          "x": -18.24,
+          "z": -9.57,
+          "slip": 8,
+          "d": -1
+        },
+        {
+          "t": 12.97,
+          "x": -19.15,
+          "z": -10.32,
+          "slip": 7.9,
+          "d": -1
+        },
+        {
+          "t": 13,
+          "x": -20.05,
+          "z": -11.11,
+          "slip": 8.1,
+          "d": -1
+        },
+        {
+          "t": 13.03,
+          "x": -20.94,
+          "z": -11.93,
+          "slip": 8.3,
+          "d": -1
+        },
+        {
+          "t": 13.07,
+          "x": -21.63,
+          "z": -12.55,
+          "slip": 10.6,
+          "d": -1
+        }
+      ],
+      "post_exit": {
+        "exit_t": 13.08,
+        "boostTime_at_exit": 0,
+        "boostPower_at_exit": 0,
+        "slip_abs_after_0_5s": 0.47,
+        "lateral_abs_after_0_6s": 0,
+        "max_boostTime_after": 0,
+        "max_boostPower_after": 0,
+        "max_speed_after_kmh": 49.9
+      },
+      "max_abs_speed_kmh": 129.8,
+      "speed_le_cap": true,
+      "page_errors": 0,
+      "flip": {
+        "t": 12.37,
+        "charge_before": 0.53,
+        "charge_after": 0.51,
+        "dir_before": 1,
+        "dir_after": -1
+      }
+    },
+    "neg_straight_tap": {
+      "drift_samples": 0,
+      "max_abs_slip": 0,
+      "max_vy": null,
+      "max_abs_speed": 70.9
+    },
+    "neg_hold_brake_steer": {
+      "drift_samples": 0,
+      "speed_before": 43.3,
+      "speed_after": 6.4,
+      "max_vy": 0
+    },
+    "neg_low_speed": {
+      "speed_at_tap_kmh": 6.3,
+      "drift_samples": 0,
+      "max_slip": 0
+    },
+    "wall_cancel_attempts": [
+      {
+        "attempt": 1,
+        "wall_index": 707,
+        "wall_dt": 0.02,
+        "wallHit": 0.68,
+        "tier_before_wall": 1,
+        "charge_before_wall": 0.77,
+        "boost_after": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "max_vy": 0,
+        "errors": 0
+      }
+    ],
+    "wall_cancel": {
+      "attempt": 1,
+      "wall_index": 707,
+      "wall_dt": 0.02,
+      "wallHit": 0.68,
+      "tier_before_wall": 1,
+      "charge_before_wall": 0.77,
+      "boost_after": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_vy": 0,
+      "errors": 0
+    },
+    "touch": {
+      "dom": {
+        "btnDrift": false,
+        "btnBrake": {
+          "x": 606,
+          "y": 288,
+          "w": 86,
+          "h": 86,
+          "cx": 649,
+          "cy": 331
+        },
+        "steerPad": {
+          "x": 0,
+          "y": 148.203125,
+          "w": 388.234375,
+          "h": 241.796875,
+          "cx": 194.1171875,
+          "cy": 269.1015625
+        },
+        "touchHidden": false,
+        "gasLabel": "油门",
+        "hitBrake": "btnBrake"
+      },
+      "steer_drag": {
+        "steer_value": 1,
+        "steer_peak": 1,
+        "pointer_type": "touch",
+        "pad_log": [
+          {
+            "t": "pointerdown",
+            "id": 2,
+            "pt": "touch"
+          },
+          {
+            "t": "pointermove",
+            "id": 2,
+            "pt": "touch"
+          },
+          {
+            "t": "pointerup",
+            "id": 2,
+            "pt": "touch"
+          }
+        ]
+      },
+      "tap": {
+        "sleep_ms": 55,
+        "cdp_roundtrip_ms": 328,
+        "brake_pointer_type": "touch",
+        "brake_down_up_ms": 94,
+        "brake_log": [
+          {
+            "t": "pointerdown",
+            "id": 3,
+            "pt": "touch",
+            "ms": 23542
+          },
+          {
+            "t": "pointerup",
+            "id": 3,
+            "pt": "touch",
+            "ms": 23636
+          },
+          {
+            "t": "lostpointercapture",
+            "id": 3,
+            "pt": "touch",
+            "ms": 23636
+          }
+        ]
+      },
+      "drift_samples": 56,
+      "max_slip": 14.47,
+      "pre": {
+        "speed_kmh": 52.8,
+        "grounded": true,
+        "steer": -1
+      },
+      "during": {
+        "drifting": true,
+        "grounded": true,
+        "vy_phys": 0,
+        "steer": -1,
+        "driftDir": 1,
+        "slip": -5.4,
+        "speed": 65.9
+      },
+      "after": {
+        "drifting": true,
+        "grounded": true,
+        "speed_kmh": 81.6
+      },
+      "page_errors": 0,
+      "brake_peak": 1,
+      "steer_peak": 1
+    }
+  },
+  "external_aborted": 8,
+  "gate_calls": 31,
+  "media_dir": "evidence\\drift-ground-20261217",
+  "limits": {
+    "real_device": null,
+    "safari": null,
+    "real_audio": null,
+    "production_write": 0,
+    "merged": false,
+    "deployed": false,
+    "real_human_feel": "待老板手机试玩确认；参数未定稿（原型）",
+    "production": "未合并/未部署/零生产写入"
+  }
+}
