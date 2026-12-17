@@ -1,0 +1,488 @@
+{
+  "started_at": "2026-12-17T08:50:35.747Z",
+  "bundle_sha256": "9c7678886c687a166500504dbc9e95f70e6afeb9d3120d676e5af85599a5c555",
+  "css_sha256": "04659dac13277882771d5f126d8002f6c3a989f2b62a4e83968e9a31931d2cc5",
+  "speed": {
+    "normal_expreso_coqui": {
+      "mode": "normal",
+      "course": "expreso",
+      "driver": 0,
+      "max_hud_kmh": 180,
+      "maxAtMs": 6100,
+      "samples": 95,
+      "resultsSeen": false,
+      "series_500ms": [
+        16,
+        64,
+        8,
+        31,
+        54,
+        69,
+        80,
+        105,
+        133,
+        153,
+        167,
+        172,
+        179,
+        180,
+        180,
+        56,
+        62,
+        74,
+        82
+      ],
+      "pageErrors": [],
+      "n_ge": {
+        "t179": 14,
+        "t190": 0,
+        "t104": 39,
+        "t112": 37,
+        "t113": 37
+      }
+    },
+    "normal_expreso_flamboyan": {
+      "mode": "normal",
+      "course": "expreso",
+      "driver": 4,
+      "max_hud_kmh": 180,
+      "maxAtMs": 5700,
+      "samples": 95,
+      "resultsSeen": false,
+      "series_500ms": [
+        13,
+        58,
+        96,
+        25,
+        49,
+        67,
+        78,
+        93,
+        123,
+        146,
+        164,
+        176,
+        179,
+        180,
+        180,
+        180,
+        63,
+        73,
+        82
+      ],
+      "pageErrors": [],
+      "n_ge": {
+        "t179": 17,
+        "t190": 0,
+        "t104": 39,
+        "t112": 38,
+        "t113": 37
+      }
+    },
+    "kids_expreso_coqui": {
+      "mode": "kids",
+      "course": "expreso",
+      "driver": 0,
+      "max_hud_kmh": 105,
+      "maxAtMs": 6700,
+      "samples": 95,
+      "resultsSeen": false,
+      "series_500ms": [
+        14,
+        53,
+        77,
+        32,
+        43,
+        48,
+        51,
+        52,
+        59,
+        81,
+        93,
+        99,
+        103,
+        104,
+        105,
+        96,
+        101,
+        103,
+        104
+      ],
+      "pageErrors": [],
+      "n_ge": {
+        "t179": 0,
+        "t190": 0,
+        "t104": 17,
+        "t112": 0,
+        "t113": 0
+      }
+    },
+    "kids_expreso_flamboyan": {
+      "mode": "kids",
+      "course": "expreso",
+      "driver": 4,
+      "max_hud_kmh": 110,
+      "maxAtMs": 7500,
+      "samples": 95,
+      "resultsSeen": false,
+      "series_500ms": [
+        14,
+        50,
+        75,
+        31,
+        41,
+        48,
+        51,
+        53,
+        60,
+        81,
+        95,
+        102,
+        106,
+        108,
+        109,
+        110,
+        110,
+        110,
+        110
+      ],
+      "pageErrors": [],
+      "n_ge": {
+        "t179": 0,
+        "t190": 0,
+        "t104": 38,
+        "t112": 0,
+        "t113": 0
+      }
+    },
+    "normal_viejo_coqui": {
+      "mode": "normal",
+      "course": "viejo",
+      "driver": 0,
+      "max_hud_kmh": 108,
+      "maxAtMs": 1100,
+      "samples": 95,
+      "resultsSeen": false,
+      "series_500ms": [
+        16,
+        64,
+        102,
+        26,
+        50,
+        64,
+        78,
+        79,
+        76,
+        82,
+        72,
+        83,
+        72,
+        63,
+        77,
+        71,
+        67,
+        71,
+        42
+      ],
+      "pageErrors": [],
+      "n_ge": {
+        "t179": 0,
+        "t190": 0,
+        "t104": 1,
+        "t112": 0,
+        "t113": 0
+      }
+    },
+    "normal_beach_coqui": {
+      "mode": "normal",
+      "course": "beach",
+      "driver": 0,
+      "max_hud_kmh": 104,
+      "maxAtMs": 1100,
+      "samples": 95,
+      "resultsSeen": false,
+      "series_500ms": [
+        15,
+        61,
+        97,
+        21,
+        47,
+        66,
+        77,
+        83,
+        87,
+        89,
+        87,
+        83,
+        82,
+        81,
+        81,
+        81,
+        82,
+        81,
+        82
+      ],
+      "pageErrors": [],
+      "n_ge": {
+        "t179": 0,
+        "t190": 0,
+        "t104": 1,
+        "t112": 0,
+        "t113": 0
+      }
+    }
+  },
+  "mobile": {
+    "info": {
+      "viewport": [
+        844,
+        390
+      ],
+      "touchHidden": false,
+      "btnDrift": {
+        "x": 596,
+        "y": 142,
+        "w": 96,
+        "h": 96,
+        "cx": 644,
+        "cy": 190,
+        "hidden": false,
+        "hitId": "btnDrift",
+        "cls": "tBtn drift"
+      },
+      "btnGas": {
+        "x": 704,
+        "y": 250,
+        "w": 124,
+        "h": 124,
+        "cx": 766,
+        "cy": 312,
+        "hidden": false,
+        "hitId": "btnGas",
+        "cls": "tBtn gas"
+      },
+      "btnBrake": {
+        "x": 601,
+        "y": 288,
+        "w": 86,
+        "h": 86,
+        "cx": 644,
+        "cy": 331,
+        "hidden": false,
+        "hitId": "btnBrake",
+        "cls": "tBtn"
+      },
+      "btnItem": {
+        "x": 723,
+        "y": 152,
+        "w": 86,
+        "h": 86,
+        "cx": 766,
+        "cy": 195,
+        "hidden": false,
+        "hitId": "btnItem",
+        "cls": "tBtn"
+      },
+      "btnReset": {
+        "x": 10,
+        "y": 198,
+        "w": 56,
+        "h": 56,
+        "cx": 38,
+        "cy": 226,
+        "hidden": false,
+        "hitId": "btnReset",
+        "cls": "tBtn reset"
+      },
+      "steerPad": {
+        "x": 0,
+        "y": 148.2,
+        "w": 388.2,
+        "h": 241.8,
+        "cx": 194.1,
+        "cy": 269.1,
+        "hidden": false,
+        "hitId": "steerPad",
+        "cls": ""
+      },
+      "speedo": {
+        "x": 368.3,
+        "y": 280.3,
+        "w": 107.5,
+        "h": 107.5,
+        "cx": 422,
+        "cy": 334,
+        "hidden": false,
+        "hitId": "scene",
+        "cls": {}
+      },
+      "overlaps": {
+        "gas": false,
+        "brake": false,
+        "item": false,
+        "reset": false,
+        "steerPad": false,
+        "speedo": false
+      },
+      "inViewport": true
+    },
+    "preDrift": {
+      "sp": 33,
+      "gasCls": "tBtn gas on",
+      "driftCls": "tBtn drift",
+      "boostTransform": "scaleX(0)",
+      "boostBg": "rgb(102, 204, 255)",
+      "hudVisible": true,
+      "resultsVisible": false
+    },
+    "driftingEarly": {
+      "sp": 30,
+      "gasCls": "tBtn gas",
+      "driftCls": "tBtn drift on",
+      "boostTransform": "scaleX(0.100368)",
+      "boostBg": "rgb(102, 204, 255)",
+      "hudVisible": true,
+      "resultsVisible": false
+    },
+    "charging": {
+      "sp": 23,
+      "gasCls": "tBtn gas",
+      "driftCls": "tBtn drift on",
+      "boostTransform": "scaleX(0.366439)",
+      "boostBg": "rgb(102, 204, 255)",
+      "hudVisible": true,
+      "resultsVisible": false
+    },
+    "beforeRelease": {
+      "sp": 23,
+      "gasCls": "tBtn gas",
+      "driftCls": "tBtn drift on",
+      "boostTransform": "scaleX(0.366439)",
+      "boostBg": "rgb(102, 204, 255)",
+      "hudVisible": true,
+      "resultsVisible": false
+    },
+    "chargeBefore": 0.366439,
+    "boostScaleSamples": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "postSpeeds": [
+      50,
+      30,
+      26,
+      24,
+      23,
+      23,
+      23,
+      22,
+      22,
+      22,
+      21,
+      21,
+      19,
+      18,
+      16,
+      13
+    ],
+    "oldGesture": {
+      "armed": {
+        "sp": 0,
+        "gasCls": "tBtn gas on armed",
+        "driftCls": "tBtn drift",
+        "boostTransform": "scaleX(0)",
+        "boostBg": "rgb(102, 204, 255)",
+        "hudVisible": true,
+        "resultsVisible": false
+      },
+      "oldDrift": {
+        "sp": 0,
+        "gasCls": "tBtn gas on drift",
+        "driftCls": "tBtn drift",
+        "boostTransform": "scaleX(0)",
+        "boostBg": "rgb(102, 204, 255)",
+        "hudVisible": true,
+        "resultsVisible": false
+      },
+      "released": {
+        "sp": 0,
+        "gasCls": "tBtn gas",
+        "driftCls": "tBtn drift",
+        "boostTransform": "scaleX(0)",
+        "boostBg": "rgb(102, 204, 255)",
+        "hudVisible": true,
+        "resultsVisible": false
+      }
+    },
+    "pageErrors": []
+  },
+  "collision": {
+    "hitIdx": 9,
+    "maxBeforeHit": 75,
+    "atHit": {
+      "sp": 60,
+      "boostT": "scaleX(0.249786)",
+      "driftCls": "tBtn drift on"
+    },
+    "maxAfter": 60,
+    "boostFrames": 0,
+    "series_320ms": [
+      {
+        "sp": 42,
+        "boostT": "scaleX(0.0240022)",
+        "driftCls": "tBtn drift on",
+        "t": 0
+      },
+      {
+        "sp": 60,
+        "boostT": "scaleX(0.117776)",
+        "driftCls": "tBtn drift on",
+        "t": 320
+      },
+      {
+        "sp": 75,
+        "boostT": "scaleX(0.222917)",
+        "driftCls": "tBtn drift on",
+        "t": 640
+      }
+    ],
+    "pageErrors": []
+  },
+  "limits": {
+    "real_device_3": null,
+    "real_phone_touch": null,
+    "safari": null,
+    "audio": null,
+    "production_write": 0,
+    "merged": false,
+    "deployed": false
+  },
+  "external_aborted": [
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap"
+  ],
+  "finished_at": "2026-12-17T08:58:18.440Z",
+  "ok": true
+}

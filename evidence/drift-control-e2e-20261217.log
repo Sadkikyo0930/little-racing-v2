@@ -1,0 +1,16 @@
+[PASS] S1 运行时清单一致：候选改动的 bundle/css 实际 LF 哈希已登记；index.html 未改动（保持 main 基线） — {"bundleSha":"9c7678886c687a166500504dbc9e95f70e6afeb9d3120d676e5af85599a5c555","cssSha":"04659dac13277882771d5f126d8002f6c3a989f2b62a4e83968e9a31931d2cc5","indexSha":"f58f9b49d61fdcdf3d87d2c8b4e135e5d477cc9d24c818827596ec6985f20dad","manifestIndex":"de01cc19030593c7a47fe1c20696da7e897c22a98aae20c478c88f4dd84d4a5a"}
+[PASS] S2 模式档位：简单=旧普通速度档(speed1/accel1/coastDrag1)+112上限+保留轻松辅助/浅侧滑单档(.9s,7.5/.6)；普通=1.6/1.15/.42+180上限+三档 — {"kids":true,"normal":true}
+[PASS] S3 实际物理上限：物理限速在同一 clamp 夹持 112/180（含所有小喷叠加后的最终速度）；topSpeed 保留原加速包络；撞墙取消未释放小喷（_releaseDrift(!0)）；取消路径不结算 — true
+[PASS] S4 独立漂移大按钮：触控 HTML #btnDrift + aria，CSS 96px(≥88)，显式按钮状态 OR 旧搓招手势（旧手势代码保留） — true
+[PASS] A1 普通模式·高速(默认车手)：实际 HUD 达到 180 km/h 上限平台（±1，且持续≥2采样） — {"max":180,"ge179":14,"s":[16,64,8,31,54,69,80,105,133,153,167,172,179,180,180,56,62,74,82]}
+[PASS] A2 普通模式·高速(速度型火焰小橙 speed×1.1)：车手速度属性保留但仍受 180 上限，不超 180 — {"max":180,"n":{"t179":17,"t190":0,"t104":39,"t112":38,"t113":37}}
+[PASS] A3 简单模式·高速(默认车手)：沿用旧普通速度档稳态 ≈106 km/h 且全程不超过 112 上限 — {"max":105,"n":{"t179":0,"t190":0,"t104":17,"t112":0,"t113":0}}
+[PASS] A4 简单模式·高速(速度型火焰小橙)：稳态 ≈110 km/h 且不超过 112 上限 — {"max":110,"n":{"t179":0,"t190":0,"t104":38,"t112":0,"t113":0}}
+[PASS] A5 普通模式老城/沙滩赛道可正常驱动且无页面错误（无赛道专属低限速；直道长度/弯道由物理与操控决定） — {"viejo":108,"beach":104,"errs":0}
+[PASS] B1 手机横屏 844×390：独立漂移按钮 #btnDrift 可见、≥88px、命中自身、不遮挡其它按钮/方向盘/速度表 — {"btnDrift":[96,96,"btnDrift"],"overlaps":{"gas":false,"brake":false,"item":false,"reset":false,"steerPad":false,"speedo":false},"inViewport":true}
+[PASS] B2 独立漂移按钮：按住+转向进入漂移（按钮 on / 蓄力条上升），保持蓄力后松手结算小喷（加速且≤112） — {"preSpeed":33,"driftEarlyCls":"tBtn drift on","maxCharge":0.366,"chargeBefore":0.366,"beforeSpeed":23,"sawBoost":true,"maxPostSpeed":50,"scales":[1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0],"p2":0}
+[PASS] B3 旧「点-放-点+转向」搓招手势仍可触发漂移（兼容保留） — {"armed":"tBtn gas on armed","oldDrift":"tBtn gas on drift","released":"tBtn gas"}
+[PASS] C1 漂移满舵撞墙：撞击后未结算未释放小喷（无 boost 条满指示、无加速跃升） — {"hitIdx":9,"maxBeforeHit":75,"atHitSpeed":60,"maxAfter":60,"boostFrames":0,"errs":0}
+
+ALL_OK drift-control-e2e 13/13
+WROTE E:\塔防\work\race-drift-1217\evidence\DRIFT-CONTROL-20261217.json
