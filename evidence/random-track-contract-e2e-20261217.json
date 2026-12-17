@@ -1,0 +1,311 @@
+{
+  "generated_at_utc": "2026-12-17T10:14:16.551Z",
+  "started_at_utc": "2026-12-17T10:12:41.368Z",
+  "instruction_ids": [
+    "7801630107"
+  ],
+  "candidate_branch": "work/ago-real002-20261217-random-contract",
+  "module_sha256_lf": "744ac989338583c3d152eb9b998d325346d916638ed9fc3523a997f0f816a59a",
+  "bundle_sha256_lf": "33cbaee85abf34d03c528429ea47fb4f4122ea5d90f4d2baff49d5583a690490",
+  "fixtures": {
+    "open4": "真实 bundle Gs 追加开放第4条 desert（克隆真实 beach 赛道对象）",
+    "closed4": "真实 bundle Gs 追加未开放第4条 moon（open:false），真实 showCourses 渲染 disabled+locked+data-open=false 且不绑定点击",
+    "mechanism": "运行时内存中在真实 docs bundle 的 Gs 注册表与真实 showCourses 渲染模板上打点，不落库、不改提交内 bundle"
+  },
+  "external_aborted": 30,
+  "gate_calls": 105,
+  "checks": [
+    {
+      "id": "C1.1 open4 真实 showCourses 渲染第 4 条开放赛道 + 池 4 条",
+      "ok": true,
+      "detail": {
+        "gridIds": [
+          "viejo",
+          "expreso",
+          "beach",
+          "desert"
+        ],
+        "pool": [
+          "viejo",
+          "expreso",
+          "beach",
+          "desert"
+        ]
+      }
+    },
+    {
+      "id": "C1.2 抽中 desert → 整页 ?course=desert&r5track=1 → auto 校验请求===实际 .on → 启动并清 URL",
+      "ok": true,
+      "detail": {
+        "chosen": "desert",
+        "requested": "desert",
+        "loadedTrack": "desert",
+        "on": {
+          "id": "desert",
+          "cls": "course on",
+          "disabled": false
+        },
+        "search": "",
+        "pathname": "/little-racing-v2/__v/open4/index.html"
+      }
+    },
+    {
+      "id": "C1.3 真实 desert 地图进入启动流程（过标题：选车手或已发车）且无页面错误",
+      "ok": true,
+      "detail": {
+        "selectHidden": false,
+        "inRace": false,
+        "hudHidden": true,
+        "lapTotal": "3",
+        "errors": []
+      }
+    },
+    {
+      "id": "C1.4 上局记录在 auto 校验成功后才写入 desert",
+      "ok": true,
+      "detail": {
+        "last": "desert"
+      }
+    },
+    {
+      "id": "C1.5 desert 实际发车（in-race/HUD 圈数=3/无页面错误）",
+      "ok": true,
+      "detail": {
+        "inRace": true,
+        "hudHidden": false,
+        "lapTotal": "3",
+        "errors": []
+      }
+    },
+    {
+      "id": "C2.1 closed4 真实渲染网格 4 条，未开放 moon 被真实渲染为 disabled+locked+data-open=false 且无启动回调",
+      "ok": true,
+      "detail": {
+        "grid": [
+          {
+            "id": "viejo",
+            "disabled": false,
+            "cls": "course",
+            "open": null,
+            "click": true
+          },
+          {
+            "id": "expreso",
+            "disabled": false,
+            "cls": "course",
+            "open": null,
+            "click": true
+          },
+          {
+            "id": "beach",
+            "disabled": false,
+            "cls": "course on",
+            "open": null,
+            "click": true
+          },
+          {
+            "id": "moon",
+            "disabled": true,
+            "cls": "course locked",
+            "open": "false",
+            "click": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "C2.2 未开放 moon 不入池：池仅 3 条真实开放常规赛道，抽中 beach 并真实加载",
+      "ok": true,
+      "detail": {
+        "pool": [
+          "viejo",
+          "expreso",
+          "beach"
+        ],
+        "chosen": "beach",
+        "loadedTrack": "beach",
+        "on": {
+          "id": "beach",
+          "cls": "course on",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "id": "C2.3 closed4 连续 12 局：池始终 3 条、moon 永不被抽中、抽中与实际加载一致、无页面错误",
+      "ok": true,
+      "detail": {
+        "moonSeen": false,
+        "allPool3": true,
+        "seen": [
+          "beach",
+          "expreso",
+          "viejo"
+        ],
+        "errors": [],
+        "moon": {
+          "id": "moon",
+          "cls": "course locked",
+          "disabled": true,
+          "open": "false",
+          "hasClick": false
+        }
+      }
+    },
+    {
+      "id": "C3.1 请求未开放 moon：真实渲染 .on 为关闭态不可用 → 不自动启动、AUTOSTART_MISMATCH、explicit",
+      "ok": true,
+      "detail": {
+        "rt": {
+          "mode": "explicit",
+          "status": "AUTOSTART_MISMATCH",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "chosen": null,
+          "requested": "moon",
+          "loadedTrack": null,
+          "autoStarted": false,
+          "draws": 0,
+          "last": null
+        },
+        "selectHidden": true,
+        "inRace": false,
+        "moon": {
+          "id": "moon",
+          "cls": "course on locked",
+          "disabled": true,
+          "open": "false",
+          "hasClick": false
+        }
+      }
+    },
+    {
+      "id": "C3.2 安全回退：URL 清理 r5track/course、保留原赛道选择界面、LAST_KEY 不被写错上局",
+      "ok": true,
+      "detail": {
+        "search": "",
+        "courseSelectHidden": false,
+        "titleHidden": true,
+        "last": null,
+        "stateLast": null,
+        "errors": []
+      }
+    },
+    {
+      "id": "C3.3 回退后手动点开放赛道仍按游戏原逻辑工作（跳转 ?course=viejo 显式加载/标题可见，不困住用户）",
+      "ok": true,
+      "detail": {
+        "rt": {
+          "mode": "explicit",
+          "status": "EXPLICIT_LINK_DORMANT",
+          "pool": [],
+          "chosen": null,
+          "requested": null,
+          "loadedTrack": null,
+          "autoStarted": false,
+          "draws": 0,
+          "last": null
+        },
+        "search": "?course=viejo",
+        "titleHidden": false,
+        "courseSelectHidden": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "C4.1 缺失赛道 ghost：Ks 回落默认 viejo（.on=viejo ≠ 请求 ghost）→ 不自动启动、不写错上局、保留选择界面",
+      "ok": true,
+      "detail": {
+        "rt": {
+          "mode": "explicit",
+          "status": "AUTOSTART_MISMATCH",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "chosen": null,
+          "requested": "ghost",
+          "loadedTrack": "viejo",
+          "autoStarted": false,
+          "draws": 0,
+          "last": "expreso"
+        },
+        "on": {
+          "id": "viejo",
+          "cls": "course on",
+          "disabled": false
+        },
+        "search": "",
+        "last": "expreso",
+        "courseSelectHidden": false,
+        "selectHidden": true,
+        "errors": []
+      }
+    },
+    {
+      "id": "C5.1 抽中当前赛道 viejo 同页直达：选择界面直接进入原选车手，LAST_KEY 成功启动后写为 viejo",
+      "ok": true,
+      "detail": {
+        "rt": {
+          "mode": "random",
+          "status": "RANDOM_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "chosen": "viejo",
+          "requested": null,
+          "loadedTrack": "viejo",
+          "autoStarted": false,
+          "draws": 1,
+          "last": "viejo"
+        },
+        "search": "",
+        "selectHidden": false,
+        "inRace": false,
+        "last": "viejo",
+        "errors": []
+      }
+    },
+    {
+      "id": "C5.2 跨页抽中 beach → auto 校验 .on=beach 成功启动后才写 LAST_KEY=beach",
+      "ok": true,
+      "detail": {
+        "rt": {
+          "mode": "random",
+          "status": "AUTO_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "chosen": "beach",
+          "requested": "beach",
+          "loadedTrack": "beach",
+          "autoStarted": true,
+          "draws": 0,
+          "last": "beach"
+        },
+        "on": {
+          "id": "beach",
+          "cls": "course on",
+          "disabled": false
+        },
+        "last": "beach",
+        "errors": []
+      }
+    }
+  ],
+  "total": 14,
+  "passed": 14,
+  "all_ok": true,
+  "limits": {
+    "real_devices": null,
+    "production": "未合并/未部署/零生产写入"
+  }
+}

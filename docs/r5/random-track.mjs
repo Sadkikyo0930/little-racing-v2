@@ -6,9 +6,13 @@
  *   常规赛道入口取消「选择赛道」步骤，点「开始游戏」时直接读取游戏自身由正式注册表渲染出的
  *   可玩常规赛道列表（即游戏 `showCourses(注册表, 当前赛道, cb)` 写入 `#courseGrid` 的按钮），
  *   从其中随机抽取一条。本模块**不维护任何固定赛道名单**：新增并开放第 4/5 条常规赛道时，
- *   只要游戏注册表把它渲染进赛道网格，就会自动进入随机池，无需修改抽取逻辑。
- *   未开放/未完工（按钮 disabled / locked / hidden / data-open=false 等）、剧情专用
- *   （data-mode=story）及自由探索（data-mode=explore/free）不会被抽取。
+ *   只要游戏正式开放常规注册来源把它渲染进赛道网格，就会自动进入随机池，无需修改抽取逻辑。
+ *
+ *   唯一契约（`7801630107`）：随机池 = 游戏「正式开放常规注册来源」经真实注册→渲染路径
+ *   （`showCourses(openRegistry, tp.id, cb)` → `#courseGrid`）实际渲染出的可选赛道按钮。
+ *   未开放/未完工、剧情专用、自由探索地图不属于该开放条目：它们不应进入该注册来源；
+ *   若游戏在注册表中保留它们，则必须由真实渲染/筛选状态（disabled / hidden / aria-disabled /
+ *   真实 class 或 data-* 开放标记）在渲染结果中排除，本模块只据此过滤，不维护第二份名单。
  *   不影响自由探索、故事模式、?course= / ?chapter= 深链入口。
  *
  * 实现边界：
@@ -17,12 +21,17 @@
  *     从渲染出的赛道网格读取注册表条目与「当前实际加载赛道」（.course.on，由游戏按 tp.id 标记），
  *     随即同步点选抽中的赛道按钮；跨赛道走游戏原有 `?course=` 整页切换机制（附 r5track=1 自动启动一次）；
  *   - 显式携带 ?course=（未带 r5track=1）或 ?chapter= 时保持原行为，作为深链/调试/故事入口。
+ *   - auto 启动必须核对「URL 请求的 course」=== 本次真实渲染的 `.course.on`（游戏 `Ks` 解析结果）
+ *     才点击启动；若请求赛道缺失/已关闭/旧缓存导致 `Ks` 回落默认赛道，则不自动启动、不写
+ *     「上局」记录，取消自动计时并清理 URL，保留游戏原赛道选择界面作为安全回退（`7801630107`）。
+ *   - 上局记录（LAST_KEY）仅在赛道实际加载并成功启动后写入（同页直达成功 / auto 校验一致后），
+ *     避免跳转失败或 Ks 回落时把从未加载的赛道写成上局。
  *
  * 安全：不联网、不读写存档/金币/碎片/权威 ledger、不依赖隔离网关；仅使用 DOM + sessionStorage
  * （记录上次抽中赛道以实现「连续两局不重复」）。
  */
 
-export const RANDOM_TRACK_VERSION = '2.0.0';
+export const RANDOM_TRACK_VERSION = '2.1.0';
 export const RANDOM_TRACK_API = 'r5-random-track-v2';
 
 export const LAST_KEY = 'r5.randomTrack.last';
@@ -61,6 +70,14 @@ export function resolveMode(search = '') {
   }
   if (hasCourse) return 'explicit';
   return 'random';
+}
+
+/** 解析 URL 请求的 course 赛道 id（auto 模式用于与真实渲染的 .course.on 核对）；非法/缺失返回 null。 */
+export function requestedTrackFromSearch(search = '') {
+  try {
+    const id = new URLSearchParams(search || '').get('course') || '';
+    return ID_RE.test(id) ? id : null;
+  } catch { return null; }
 }
 
 /**
@@ -165,6 +182,7 @@ export function installRandomTrack(options = {}) {
     draws: 0,
     last: safeGet(storage, LAST_KEY),
     chosen: null,
+    requested: null,
     loadedTrack: null,
     autoStarted: false,
     at: Date.now(),
@@ -177,6 +195,7 @@ export function installRandomTrack(options = {}) {
   let autoTimer = null;
   let autoDeadline = 0;
   let currentMode = mode;
+  state.requested = requestedTrackFromSearch(loc.search || '');
 
   function hideCourseSelect() {
     const cs = doc.getElementById('courseSelect');
@@ -185,8 +204,14 @@ export function installRandomTrack(options = {}) {
 
   function markChosen(chosen) {
     state.chosen = chosen;
-    state.last = chosen;
+    state.last = chosen; // 仅内存态（诊断/本页继续操作）；持久化 LAST_KEY 只在 commitLast 成功启动后写入
     try { doc.documentElement.dataset.r5RandomTrack = chosen; } catch { /* ignore */ }
+  }
+
+  /** 仅在赛道实际加载并成功启动后写入「上局」记录（跨页跳转/回落失败时不写错上局）。 */
+  function commitLast(chosen) {
+    state.last = chosen;
+    safeSet(storage, LAST_KEY, chosen);
   }
 
   /**
@@ -219,16 +244,50 @@ export function installRandomTrack(options = {}) {
     return null;
   }
 
-  /** 在当前已渲染的注册网格中点选指定赛道（同页直达）。 */
+  /** 查找网格中任意同名条目（含未开放/禁用），用于识别 auto 请求了被真实渲染状态排除的赛道。 */
+  function findAnyButton(grid, id) {
+    if (!id) return null;
+    try {
+      const list = grid.querySelectorAll('.course[data-id]');
+      for (const b of Array.from(list || [])) {
+        if (b && b.dataset && b.dataset.id === id) return b;
+      }
+    } catch { /* ignore */ }
+    return null;
+  }
+
+  /** 在当前已渲染的注册网格中点选指定赛道（同页直达 / auto 校验一致后）；成功后记录上局。 */
   function clickRegisteredTrack(grid, chosen) {
     const target = findButton(grid, chosen);
     if (!target) return false;
+    if (typeof target.onclick !== 'function') return false;
     hideCourseSelect();
     markChosen(chosen);
     state.status = currentMode === 'auto' ? 'AUTO_STARTED' : 'RANDOM_STARTED';
+    commitLast(chosen);
     target.click();
     hideCourseSelect();
     return true;
+  }
+
+  /**
+   * auto 回退：请求的 course 与实际渲染的 .on 不一致（Ks 回落默认：缺失/已关闭/旧缓存）
+   * 或点击未能启动时使用。不自动启动、不写 LAST_KEY、取消自动计时、清理 URL，
+   * 保留游戏原赛道选择界面供用户手动选择（不困住用户，不把错误抽图当成功）。
+   */
+  function fallbackFromAuto() {
+    if (autoTimer) { win.clearInterval(autoTimer); autoTimer = null; }
+    currentMode = 'explicit';
+    state.mode = 'explicit';
+    state.status = 'AUTOSTART_MISMATCH';
+    try {
+      if (historyObj && typeof historyObj.replaceState === 'function') {
+        const u = new URL(loc.href);
+        u.searchParams.delete(AUTO_PARAM);
+        u.searchParams.delete('course');
+        historyObj.replaceState(historyObj.state, '', u.pathname + (u.search || '') + (u.hash || ''));
+      }
+    } catch { /* 清理失败不影响安全回退：模式已切为 explicit，不再自动点击 */ }
   }
 
   function finishAuto() {
@@ -271,16 +330,16 @@ export function installRandomTrack(options = {}) {
       state.status = 'FALLBACK_SELECT';
       return;
     }
-    safeSet(storage, LAST_KEY, chosen);
     state.draws += 1;
-    state.last = chosen;
     // 当前实际加载赛道取自游戏本次渲染的 .course.on（由 tp.id 决定，不受 URL 清理/不重载影响）
     const loaded = current || state.loadedTrack;
     if (chosen === loaded) {
+      // 同页直达：确认按钮来自本次真实渲染且已启动后才记录上局
       if (clickRegisteredTrack(grid, chosen)) return;
       state.status = 'FALLBACK_SELECT';
       return;
     }
+    // 跨页切换：不在此处写 LAST_KEY；等新页面 auto 校验 请求 course === .on 且点击成功后才记录
     markChosen(chosen);
     state.status = 'NAVIGATING_TO_RANDOM_TRACK';
     restoreTitleAndHideGrid(titleEl);
@@ -298,20 +357,32 @@ export function installRandomTrack(options = {}) {
       state.status = 'AUTOSTART_TIMEOUT';
       return;
     }
+    const requested = requestedTrackFromSearch(loc.search || '');
+    state.requested = requested;
     const opened = openRegisteredGrid();
     if (!opened) return;
     const {grid, current, title} = opened;
     if (!current) {
+      if (requested && findAnyButton(grid, requested)) {
+        // 请求赛道已在真实网格渲染但被开放状态排除（未开放/隐藏/禁用）：不等待、不自动启动
+        fallbackFromAuto();
+        return;
+      }
       // 网格尚未就绪或无开放赛道：恢复标题让下个 tick 重试（避免标题停留隐藏）
       restoreTitleAndHideGrid(title);
       state.status = 'AUTOSTART_WAITING';
+      return;
+    }
+    if (!requested || requested !== current) {
+      // 请求赛道缺失/已关闭/旧缓存 → Ks 回落默认（.on !== 请求）：不自动启动、不写错上局
+      fallbackFromAuto();
       return;
     }
     if (clickRegisteredTrack(grid, current)) {
       finishAuto();
       if (autoTimer) { win.clearInterval(autoTimer); autoTimer = null; }
     } else {
-      restoreTitleAndHideGrid(title);
+      fallbackFromAuto();
     }
   }
 

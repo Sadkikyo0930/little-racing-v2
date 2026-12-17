@@ -18,7 +18,7 @@ const lfHash = rel => sha256(read(rel).toString('utf8').replace(/\r\n/g, '\n'));
 const mod = await import('../docs/r5/random-track.mjs');
 const {
   LAST_KEY, AUTO_PARAM, AUTO_VALUE, RANDOM_TRACK_API, RANDOM_TRACK_VERSION,
-  resolveMode, buildAutoSearch, pickRandomTrack,
+  resolveMode, requestedTrackFromSearch, buildAutoSearch, pickRandomTrack,
   isOpenRegularTrackButton, readTrackPool, readCurrentTrack, installRandomTrack,
 } = mod;
 
@@ -36,7 +36,7 @@ test('T1 模块不维护第二份固定赛道名单：源码不含任何具体�
     assert.equal(src.includes(banned), false, '模块不得硬编码固定名单或具体赛道 id: ' + banned);
   }
   assert.equal(RANDOM_TRACK_API, 'r5-random-track-v2');
-  assert.equal(RANDOM_TRACK_VERSION, '2.0.0');
+  assert.equal(RANDOM_TRACK_VERSION, '2.1.0');
   assert.equal(mod.PLAYABLE_TRACKS, undefined, '不再导出固定池常量');
   assert.equal(src.includes("querySelectorAll('.course[data-id]')"), true, '池来源=游戏渲染的赛道网格');
 });
@@ -396,7 +396,8 @@ test('T11 当前 3 条·抽中其他赛道：整页走原 ?course= 机制并清�
   assert.equal(env.courseSelect.classList.contains('hidden'), true);
   assert.equal(env.title.classList.contains('hidden'), false, '整页切换期间恢复标题，避免空白');
   assert.equal(env.docEl.dataset.r5RandomTrack, 'expreso');
-  assert.equal(env.storageMap.get(LAST_KEY), 'expreso');
+  // 跨页切换期间不提前写 LAST_KEY：只有新页面 auto 校验 请求 course===.on 且启动成功后才记录上局
+  assert.equal(env.storageMap.get(LAST_KEY), 'viejo');
   assert.equal(state.status, 'NAVIGATING_TO_RANDOM_TRACK');
 });
 
@@ -601,4 +602,65 @@ test('T19 幂等安装、存储异常容错与 dispose 卸载', () => {
   assert.doesNotThrow(() => env2.dispatchClick(env2.playBtn));
   assert.equal(st.chosen, 'viejo');
   assert.equal(st.status, 'RANDOM_STARTED');
+});
+
+/* ------------------------------------------------------------------ */
+/* 4. auto 校验与实际加载一致（7801630107）：缺失/关闭/旧缓存安全回退，不写错上局 */
+/* ------------------------------------------------------------------ */
+
+test('T20 requestedTrackFromSearch：合法/非法/缺失解析', () => {
+  assert.equal(requestedTrackFromSearch('?course=expreso&r5track=1'), 'expreso');
+  assert.equal(requestedTrackFromSearch('?r5track=1'), null);
+  assert.equal(requestedTrackFromSearch('?course=Bad%20Id&r5track=1'), null);
+  assert.equal(requestedTrackFromSearch(''), null);
+});
+
+test('T21 auto 请求赛道缺失（旧缓存/已下线）→ Ks 回落默认：不自动启动、不写错上局、保留原选择界面', () => {
+  const env = makeEnv({search: '?course=ghost&r5track=1', storageData: {[LAST_KEY]: 'expreso'}});
+  const state = env.install();
+  assert.equal(state.mode, 'explicit', '回退后切换为 explicit，不再自动点击');
+  assert.equal(state.status, 'AUTOSTART_MISMATCH');
+  assert.equal(state.autoStarted, false);
+  assert.equal(state.requested, 'ghost');
+  assert.equal(state.loadedTrack, 'viejo', 'Ks 对未知 id 回落注册表第一条（诊断值）');
+  assert.equal(env.ui.selectShown, 0, '不得自动进入选车手/发车');
+  assert.equal(env.ui.raceStarted, 0);
+  assert.equal(env.ui.courseSelectShown, 1);
+  assert.equal(env.courseSelect.classList.contains('hidden'), false, '保留游戏原赛道选择界面供手动选择');
+  assert.equal(env.win.location.search, '', '清理 r5track/course，避免刷新循环');
+  assert.equal(env.storageMap.get(LAST_KEY), 'expreso', '不得把未加载的 ghost/viejo 写成上局');
+  assert.equal(state.last, 'expreso');
+  assert.equal(env.intervals.size, 0);
+  // 回退后用户手动点原网格按钮仍按游戏原逻辑工作（不会被模块再拦截）
+  const viejoBtn = env.courseButtons.find(b => b.dataset.id === 'viejo');
+  assert.ok(viejoBtn);
+  viejoBtn.click();
+  assert.equal(env.ui.selectShown, 1);
+});
+
+test('T22 auto 请求第 4 条已注册但未开放（真实渲染标记 disabled/locked）→ 立即安全回退', () => {
+  const reg4 = [...REAL3, {id: 'moon', open: false}];
+  const env = makeEnv({search: '?course=moon&r5track=1', storageData: {[LAST_KEY]: 'beach'}, registry: reg4});
+  const state = env.install();
+  assert.equal(state.status, 'AUTOSTART_MISMATCH');
+  assert.equal(state.autoStarted, false);
+  assert.equal(env.ui.selectShown, 0);
+  assert.equal(env.ui.raceStarted, 0);
+  assert.equal(env.courseSelect.classList.contains('hidden'), false);
+  assert.equal(env.storageMap.get(LAST_KEY), 'beach', '不写错上局');
+  assert.equal(env.win.location.search, '');
+  assert.equal(env.intervals.size, 0);
+  assert.deepEqual(state.pool, ['viejo', 'expreso', 'beach']);
+});
+
+test('T23 auto 校验一致（请求 course === 渲染 .on）→ 正常启动并记录上局；LAST_KEY 仅在成功启动后写入', () => {
+  const env = makeEnv({search: '?course=expreso&r5track=1', storageData: {[LAST_KEY]: 'viejo'}});
+  const state = env.install();
+  assert.equal(state.autoStarted, true);
+  assert.equal(state.requested, 'expreso');
+  assert.equal(state.loadedTrack, 'expreso');
+  assert.equal(state.status, 'AUTO_STARTED');
+  assert.equal(env.storageMap.get(LAST_KEY), 'expreso', '启动成功后记录上局');
+  assert.equal(env.win.location.search, '');
+  assert.equal(env.intervals.size, 0);
 });
