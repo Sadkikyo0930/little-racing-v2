@@ -1,0 +1,615 @@
+{
+  "started_at": "2026-12-17T05:40:03.410Z",
+  "bundle_sha256": "7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec",
+  "speed": {
+    "normal_expreso_coqui": {
+      "mode": "normal",
+      "course": "expreso",
+      "driver": 0,
+      "max_hud_kmh": 106,
+      "maxAtMs": 12068,
+      "samples": 110,
+      "plateauSamples": 17,
+      "series_500ms": [
+        14,
+        52,
+        23,
+        22,
+        23,
+        22,
+        79,
+        19,
+        37,
+        47,
+        73,
+        89,
+        97,
+        101,
+        104,
+        93,
+        99,
+        102,
+        104,
+        105,
+        105,
+        105
+      ],
+      "pageErrors": []
+    },
+    "normal_expreso_flamboyan": {
+      "mode": "normal",
+      "course": "expreso",
+      "driver": 4,
+      "max_hud_kmh": 110,
+      "maxAtMs": 8786,
+      "samples": 110,
+      "plateauSamples": 29,
+      "series_500ms": [
+        13,
+        49,
+        74,
+        15,
+        33,
+        43,
+        49,
+        51,
+        53,
+        66,
+        85,
+        96,
+        103,
+        106,
+        108,
+        109,
+        110,
+        110,
+        110,
+        110,
+        110,
+        110
+      ],
+      "pageErrors": []
+    },
+    "kids_expreso_coqui": {
+      "mode": "kids",
+      "course": "expreso",
+      "driver": 0,
+      "max_hud_kmh": 71,
+      "maxAtMs": 5105,
+      "samples": 110,
+      "plateauSamples": 28,
+      "series_500ms": [
+        11,
+        37,
+        55,
+        23,
+        28,
+        31,
+        39,
+        54,
+        65,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71
+      ],
+      "pageErrors": []
+    },
+    "normal_viejo_coqui": {
+      "mode": "normal",
+      "course": "viejo",
+      "driver": 0,
+      "max_hud_kmh": 83,
+      "maxAtMs": 1426,
+      "samples": 110,
+      "plateauSamples": 0,
+      "series_500ms": [
+        15,
+        52,
+        76,
+        11,
+        30,
+        43,
+        46,
+        50,
+        52,
+        52,
+        44,
+        49,
+        50,
+        52,
+        44,
+        49,
+        51,
+        44,
+        46,
+        44,
+        49,
+        45
+      ],
+      "pageErrors": []
+    },
+    "kids_viejo_coqui": {
+      "mode": "kids",
+      "course": "viejo",
+      "driver": 0,
+      "max_hud_kmh": 63,
+      "maxAtMs": 1635,
+      "samples": 110,
+      "plateauSamples": 0,
+      "series_500ms": [
+        11,
+        37,
+        54,
+        37,
+        22,
+        28,
+        29,
+        31,
+        32,
+        32,
+        32,
+        32,
+        32,
+        30,
+        31,
+        32,
+        32,
+        32,
+        32,
+        32,
+        31,
+        20
+      ],
+      "pageErrors": []
+    }
+  },
+  "mobile": {
+    "info": {
+      "htmlClass": "touch mobile vv-short in-race",
+      "viewport": [
+        844,
+        390
+      ],
+      "touch": {
+        "x": 0,
+        "y": 0,
+        "w": 844,
+        "h": 390,
+        "cx": 422,
+        "cy": 195,
+        "hidden": false,
+        "hitId": "scene"
+      },
+      "steerPad": {
+        "x": 0,
+        "y": 148.2,
+        "w": 388.2,
+        "h": 241.8,
+        "cx": 194.1,
+        "cy": 269.1,
+        "hidden": false,
+        "hitId": "steerPad"
+      },
+      "btnGas": {
+        "x": 704,
+        "y": 250,
+        "w": 124,
+        "h": 124,
+        "cx": 766,
+        "cy": 312,
+        "hidden": false,
+        "hitId": "btnGas"
+      },
+      "btnBrake": {
+        "x": 606,
+        "y": 288,
+        "w": 86,
+        "h": 86,
+        "cx": 649,
+        "cy": 331,
+        "hidden": false,
+        "hitId": "btnBrake"
+      },
+      "btnItem": {
+        "x": 723,
+        "y": 152,
+        "w": 86,
+        "h": 86,
+        "cx": 766,
+        "cy": 195,
+        "hidden": false,
+        "hitId": "btnItem"
+      },
+      "btnReset": {
+        "x": 10,
+        "y": 198,
+        "w": 56,
+        "h": 56,
+        "cx": 38,
+        "cy": 226,
+        "hidden": false,
+        "hitId": "btnReset"
+      }
+    },
+    "gasDown": {
+      "sp": 0,
+      "gasCls": "tBtn gas on",
+      "padWrapCls": "",
+      "knob": "translateX(0px)"
+    },
+    "moved": true,
+    "accelSeries": [
+      9,
+      15,
+      21,
+      26,
+      31,
+      36,
+      40,
+      44,
+      47,
+      51,
+      54,
+      56,
+      59,
+      61,
+      63,
+      37
+    ],
+    "steerRight": {
+      "sp": 19,
+      "gasCls": "tBtn gas on",
+      "padWrapCls": "steering",
+      "knob": "translateX(39.6552px)"
+    },
+    "steerLeft": {
+      "sp": 24,
+      "gasCls": "tBtn gas on",
+      "padWrapCls": "steering",
+      "knob": "translateX(-39.6552px)"
+    },
+    "armed": {
+      "sp": 19,
+      "gasCls": "tBtn gas on armed",
+      "padWrapCls": "",
+      "knob": "translateX(-0.149248px)"
+    },
+    "drifting": {
+      "sp": 37,
+      "gasCls": "tBtn gas on drift",
+      "padWrapCls": "steering",
+      "knob": "translateX(35.6897px)"
+    },
+    "charging": {
+      "sp": 26,
+      "gasCls": "tBtn gas on drift",
+      "padWrapCls": "steering",
+      "knob": "translateX(35.6897px)"
+    },
+    "released": {
+      "sp": 19,
+      "gasCls": "tBtn gas",
+      "padWrapCls": "",
+      "knob": "translateX(8.05449px)"
+    },
+    "postRelease": [
+      14,
+      11,
+      7,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "pageErrors": []
+  },
+  "collision": {
+    "kids": {
+      "series_500ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        21,
+        44,
+        59,
+        27,
+        25,
+        28,
+        30,
+        31,
+        32,
+        32
+      ],
+      "max": 64,
+      "drop": {
+        "atMs": 11100,
+        "from": 64,
+        "to": 20,
+        "delta": 44
+      },
+      "toasts": [],
+      "pageErrors": []
+    },
+    "normal": {
+      "series_500ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        24,
+        59,
+        81,
+        14,
+        33,
+        40,
+        48,
+        51,
+        52,
+        50
+      ],
+      "max": 83,
+      "drop": {
+        "atMs": 10900,
+        "from": 83,
+        "to": 11,
+        "delta": 72
+      },
+      "toasts": [],
+      "pageErrors": []
+    }
+  },
+  "checks": [
+    {
+      "id": "A1 普通模式高速默认车手实速平台 105–106 km/h（非仅显示：HUD=物理速度×3.6）",
+      "ok": true,
+      "detail": 106
+    },
+    {
+      "id": "A2 轻松模式高速默认车手实速平台 = 71 km/h（19.8 m/s 硬上限）",
+      "ok": true,
+      "detail": 71
+    },
+    {
+      "id": "A3 速度型车手（火焰小橙 speed×1.1）实跑无错误且峰值 ≥ 95 km/h（不转向时受车流/护栏截断，终端值见解析表）",
+      "ok": true,
+      "detail": {
+        "max": 110,
+        "errors": 0
+      }
+    },
+    {
+      "id": "A4 老城赛道双模式均可实际驱动（有速度采样、无页面错误）",
+      "ok": true,
+      "detail": {
+        "normal": 83,
+        "kids": 63
+      }
+    },
+    {
+      "id": "B1 横屏触摸 HUD 触控区可见且命中正确（油门/刹车/道具/重置/转向盘）",
+      "ok": true,
+      "detail": {
+        "gas": [
+          124,
+          124
+        ],
+        "brake": [
+          86,
+          86
+        ],
+        "item": [
+          86,
+          86
+        ],
+        "reset": [
+          56,
+          56
+        ],
+        "steerPad": [
+          388.2,
+          241.8
+        ]
+      }
+    },
+    {
+      "id": "B2 单指按住油门可实际起步加速（HUD 速度随时间上升）",
+      "ok": true,
+      "detail": {
+        "gasDownCls": "tBtn gas on",
+        "max": 63,
+        "series": [
+          9,
+          15,
+          21,
+          26,
+          31,
+          36,
+          40,
+          44,
+          47,
+          51,
+          54,
+          56,
+          59,
+          61,
+          63,
+          37
+        ]
+      }
+    },
+    {
+      "id": "B3 双指同时：油门保持 + 拖动转向（旋钮左右偏移且 steering 生效）",
+      "ok": true,
+      "detail": {
+        "right": {
+          "knob": "translateX(39.6552px)",
+          "cls": "steering"
+        },
+        "left": {
+          "knob": "translateX(-39.6552px)",
+          "cls": "steering"
+        }
+      }
+    },
+    {
+      "id": "B4 现有点-放-点+转向手势可触发漂移（armed → drift → 松手结束）",
+      "ok": true,
+      "detail": {
+        "armed": "tBtn gas on armed",
+        "drifting": "tBtn gas on drift",
+        "charging": "tBtn gas on drift",
+        "released": "tBtn gas",
+        "post": [
+          14,
+          11,
+          7,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "C1 全油门不转向撞墙：两模式均出现明显减速（碰撞生效）",
+      "ok": true,
+      "detail": {
+        "kids": {
+          "atMs": 11100,
+          "from": 64,
+          "to": 20,
+          "delta": 44
+        },
+        "normal": {
+          "atMs": 10900,
+          "from": 83,
+          "to": 11,
+          "delta": 72
+        }
+      }
+    },
+    {
+      "id": "C2 轻松模式撞墙减速幅度小于普通模式（wallScrub .35 vs 1 / wallBounce .15 vs 1）",
+      "ok": true,
+      "detail": {
+        "kidsDelta": 44,
+        "normalDelta": 72
+      }
+    }
+  ],
+  "limits": {
+    "real_device_3": null,
+    "real_phone_touch": null,
+    "safari": null,
+    "audio": null,
+    "production_write": 0,
+    "merged": false,
+    "deployed": false
+  },
+  "speed_model": {
+    "formula": "HUD km/h = 3.6*|speed|; topSpeed = 33*profile.speed*stats.speed (*offroad .52 * surfaceGrip * shrink .66) + boost",
+    "current_analytic_kph": {
+      "coqui": {
+        "kids": 71.3,
+        "normal": 106
+      },
+      "vejigante": {
+        "kids": 75.6,
+        "normal": 107.1
+      },
+      "piraguero": {
+        "kids": 67.7,
+        "normal": 105.7
+      },
+      "garita": {
+        "kids": 69.9,
+        "normal": 105
+      },
+      "flamboyan": {
+        "kids": 78.4,
+        "normal": 110.6
+      },
+      "salsero": {
+        "kids": 71.3,
+        "normal": 106
+      },
+      "cafetero": {
+        "kids": 74.1,
+        "normal": 107.1
+      },
+      "marejada": {
+        "kids": 72.7,
+        "normal": 107.5
+      }
+    }
+  },
+  "external_aborted": [
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap"
+  ],
+  "gate_requests": 36,
+  "gate_actions": [
+    "start",
+    "tick",
+    "stop"
+  ],
+  "finished_at": "2026-12-17T05:47:25.759Z",
+  "ok": true
+}
