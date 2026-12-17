@@ -1,0 +1,1610 @@
+{
+  "suite": "random-track-e2e",
+  "started_at": "2026-12-17T08:07:16.396Z",
+  "finished_at": "2026-12-17T08:09:20.597Z",
+  "node": "v22.23.4",
+  "chromium": "C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe",
+  "docs_index_sha256": "8979351c8f1d943b2e210684b8ea8faa48fbe9b458fb4bf0bf678fec3aeb91d9",
+  "bundle_sha256": "7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec",
+  "random_track_sha256": "b9dc172796cc319adae5d1a855e62c186b3740089c6226bc75e3183883e3a1f0",
+  "total": 19,
+  "passed": 19,
+  "failed": 0,
+  "external_aborted_total": 15,
+  "checks": [
+    {
+      "id": "S1.0 真实入口加载：模块已安装(random) / 不预置固定池(点击时读游戏网格) / 标题可见 / 选择赛道初始隐藏",
+      "ok": true,
+      "detail": {
+        "mode": "random",
+        "pool": [],
+        "search": "",
+        "courseVisible": false,
+        "courseButtons": 0,
+        "titleVisible": true,
+        "gameStarted": true,
+        "bundleSame": true
+      }
+    },
+    {
+      "id": "S1.1 同页直达选车手 → 抽中 viejo（选择赛道 0 帧可见）",
+      "ok": true,
+      "detail": {
+        "chosen": "viejo",
+        "search": "",
+        "last": "viejo",
+        "navWithTrack": false,
+        "newNavsCount": 0,
+        "selectVisible": true,
+        "racing": false,
+        "visCourseFrames": 0,
+        "rt": {
+          "mode": "random",
+          "draws": 1,
+          "autoStarted": false,
+          "status": "RANDOM_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "loadedTrack": "viejo"
+        },
+        "prodRerouted": 3,
+        "externalFetchBlocked": 0
+      }
+    },
+    {
+      "id": "S1.2 切道 expreso + 自动启动 → 抽中 expreso（选择赛道 0 帧可见）",
+      "ok": true,
+      "detail": {
+        "chosen": "expreso",
+        "search": "",
+        "last": "expreso",
+        "navWithTrack": true,
+        "newNavsCount": 2,
+        "selectVisible": true,
+        "racing": false,
+        "visCourseFrames": 0,
+        "rt": {
+          "mode": "random",
+          "draws": 0,
+          "autoStarted": true,
+          "status": "AUTO_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "loadedTrack": "expreso"
+        },
+        "prodRerouted": 3,
+        "externalFetchBlocked": 0
+      }
+    },
+    {
+      "id": "S1.3 第二局同页直达 viejo（排除上局 expreso） → 抽中 viejo（选择赛道 0 帧可见）",
+      "ok": true,
+      "detail": {
+        "chosen": "viejo",
+        "search": "",
+        "last": "viejo",
+        "navWithTrack": false,
+        "newNavsCount": 0,
+        "selectVisible": true,
+        "racing": false,
+        "visCourseFrames": 0,
+        "rt": {
+          "mode": "random",
+          "draws": 1,
+          "autoStarted": false,
+          "status": "RANDOM_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "loadedTrack": "viejo"
+        },
+        "prodRerouted": 3,
+        "externalFetchBlocked": 0
+      }
+    },
+    {
+      "id": "S1.4 切道 beach + 自动启动（直达发车分支） → 抽中 beach（选择赛道 0 帧可见）",
+      "ok": true,
+      "detail": {
+        "chosen": "beach",
+        "search": "",
+        "last": "beach",
+        "navWithTrack": true,
+        "newNavsCount": 2,
+        "selectVisible": true,
+        "racing": false,
+        "visCourseFrames": 0,
+        "rt": {
+          "mode": "random",
+          "draws": 0,
+          "autoStarted": true,
+          "status": "AUTO_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "loadedTrack": "beach"
+        },
+        "prodRerouted": 3,
+        "externalFetchBlocked": 0
+      }
+    },
+    {
+      "id": "S1.5 真实游戏流程无未捕获页面错误 / 零外网 fetch（Google Fonts 等样式请求已被本机路由阻断）",
+      "ok": true,
+      "detail": {
+        "pageErrors": [],
+        "externalAbortedCount": 6,
+        "externalHosts": [
+          "fonts.googleapis.com"
+        ]
+      }
+    },
+    {
+      "id": "S2.1 深链 ?course=expreso：不随机/不拦截，原选择赛道界面照常显示且无跳转",
+      "ok": true,
+      "detail": {
+        "beforeDeep": {
+          "mode": "explicit",
+          "status": "EXPLICIT_LINK_DORMANT",
+          "last": null
+        },
+        "afterDeep": {
+          "courseVisible": true,
+          "courseButtons": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "chosenAttr": null,
+          "last": null,
+          "search": "?course=expreso",
+          "rt": {
+            "mode": "explicit",
+            "status": "EXPLICIT_LINK_DORMANT",
+            "draws": 0
+          },
+          "visCourseFrames": 73
+        },
+        "deepNavs": []
+      }
+    },
+    {
+      "id": "S3.1 故事入口 chapter-02 保持原重定向/显式模式，不触发随机抽取",
+      "ok": true,
+      "detail": {
+        "search": "?course=viejo",
+        "mode": "explicit",
+        "status": "EXPLICIT_LINK_DORMANT",
+        "last": null
+      }
+    },
+    {
+      "id": "S4.1 自由探索页面原样 200 提供且不含随机赛道注入",
+      "ok": true,
+      "detail": {
+        "count": 6,
+        "anyBad": []
+      }
+    },
+    {
+      "id": "S5.0 实际赛道参考指纹采集（显式加载：viejo 3圈 / expreso 2圈 / beach 3圈，小地图非空）",
+      "ok": true,
+      "detail": {
+        "lapTotals": {
+          "viejo": "3",
+          "expreso": "2",
+          "beach": "3"
+        },
+        "ones": {
+          "viejo": 81,
+          "expreso": 64,
+          "beach": 59
+        },
+        "refErrors": []
+      }
+    },
+    {
+      "id": "S5.1 常规入口抽中非默认 expreso：整页切到 ?course=expreso&r5track=1 并自动启动；实际加载赛道=expreso（2圈+小地图指纹），家长放行有效/仅一次 start",
+      "ok": true,
+      "detail": {
+        "A0rt": {
+          "version": "2.0.0",
+          "mode": "random",
+          "status": "INSTALLED",
+          "loadedTrack": null,
+          "draws": 0,
+          "last": null,
+          "chosen": null
+        },
+        "A1pre": {
+          "rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "AUTO_STARTED",
+            "loadedTrack": "expreso",
+            "draws": 0,
+            "last": "expreso",
+            "chosen": "expreso"
+          },
+          "courseVisible": false,
+          "visCourseFrames": 0,
+          "selectVisible": true
+        },
+        "A1race": {
+          "rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "AUTO_STARTED",
+            "loadedTrack": "expreso",
+            "draws": 0,
+            "last": "expreso",
+            "chosen": "expreso"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "grantOk": true,
+          "actions": [
+            "REROUTE:start"
+          ]
+        },
+        "actual": {
+          "ok": true,
+          "sims": {
+            "viejo": 0.787,
+            "expreso": 1,
+            "beach": 0.791
+          },
+          "best": "expreso",
+          "lapTotal": "2"
+        },
+        "startsDelta": 1,
+        "navs": [
+          "/little-racing-v2/index.html",
+          "/little-racing-v2/index.html?course=expreso&r5track=1",
+          "/little-racing-v2/index.html"
+        ]
+      }
+    },
+    {
+      "id": "S5.2 expreso 真实完赛→结果页→点击 #homeBtn：游戏内返回菜单不重新加载；标题重现；家长放行仍有效；返回菜单不重复 start 计时",
+      "ok": true,
+      "detail": {
+        "waitAms": 38494,
+        "resText": "比赛结束\n完成比赛啦！\n你获得 第 8 名\n+39\n共 40\n第1\n火焰小橙\n4'14\"866\n第2\n可可小棕\n4'38\"383\n第3\n浪花小靛\n4'45\"20",
+        "A2doc": "D2-expreso",
+        "A2results": true,
+        "homeNoReloadA": true,
+        "A3": {
+          "titleHidden": false,
+          "rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "AUTO_STARTED",
+            "loadedTrack": "expreso",
+            "draws": 0,
+            "last": "expreso",
+            "chosen": "expreso"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "grantOk": true,
+          "docId": "D2-expreso"
+        },
+        "starts": {
+          "beforeA": 13,
+          "A1": 14,
+          "A2": 14,
+          "A3": 14
+        }
+      }
+    },
+    {
+      "id": "S5.3 非默认 expreso 返回菜单后连续再开赛：抽中 beach 整页切到 beach 并自动启动；实际加载赛道=beach（3圈+小地图指纹）；新文档仅一次 start、放行有效",
+      "ok": true,
+      "detail": {
+        "Bpre": {
+          "docId": null,
+          "rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "AUTO_STARTED",
+            "loadedTrack": "beach",
+            "draws": 0,
+            "last": "beach",
+            "chosen": "beach"
+          },
+          "courseVisible": false,
+          "visCourseFrames": 0
+        },
+        "Brace": {
+          "rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "AUTO_STARTED",
+            "loadedTrack": "beach",
+            "draws": 0,
+            "last": "beach",
+            "chosen": "beach"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "grantOk": true,
+          "actions": [
+            "REROUTE:start"
+          ]
+        },
+        "actual": {
+          "ok": true,
+          "sims": {
+            "viejo": 0.826,
+            "expreso": 0.791,
+            "beach": 1
+          },
+          "best": "beach",
+          "lapTotal": "3"
+        },
+        "startsDelta": 1,
+        "navs": [
+          "/little-racing-v2/index.html",
+          "/little-racing-v2/index.html?course=expreso&r5track=1",
+          "/little-racing-v2/index.html",
+          "/little-racing-v2/index.html?course=beach&r5track=1",
+          "/little-racing-v2/index.html"
+        ]
+      }
+    },
+    {
+      "id": "S5.4 beach 真实完赛→结果页→点击 #homeBtn：不重新加载；标题重现；loadedTrack 仍 beach；家长放行有效；不重复 start",
+      "ok": true,
+      "detail": {
+        "waitBms": 25798,
+        "homeNoReloadB": true,
+        "B3": {
+          "titleHidden": false,
+          "rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "AUTO_STARTED",
+            "loadedTrack": "beach",
+            "draws": 0,
+            "last": "beach",
+            "chosen": "beach"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "grantOk": true,
+          "docId": "D3-beach"
+        },
+        "starts": {
+          "B1": 15,
+          "B2": 15,
+          "B3": 15
+        }
+      }
+    },
+    {
+      "id": "S5.5 非默认 beach 返回菜单后（未重载/URL 无参数）同页直达分支：抽中 beach=loadedTrack → 不跳转不弹选择赛道，实际仍是 beach（非误判 viejo），无重复 start，放行有效",
+      "ok": true,
+      "detail": {
+        "Cmark": "D3-beach",
+        "Cmark2": "D3-beach",
+        "navsDelta": 0,
+        "loadsDelta": 0,
+        "Cpre": {
+          "titleHidden": true,
+          "selectVisible": true,
+          "courseVisible": false,
+          "visCourseFrames": 0,
+          "rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "RANDOM_STARTED",
+            "loadedTrack": "beach",
+            "draws": 1,
+            "last": "beach",
+            "chosen": "beach"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          }
+        },
+        "Crace": {
+          "rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "RANDOM_STARTED",
+            "loadedTrack": "beach",
+            "draws": 1,
+            "last": "beach",
+            "chosen": "beach"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "grantOk": true,
+          "actions": [
+            "REROUTE:start",
+            "REROUTE:tick"
+          ]
+        },
+        "actual": {
+          "ok": true,
+          "sims": {
+            "viejo": 0.826,
+            "expreso": 0.791,
+            "beach": 1
+          },
+          "best": "beach",
+          "lapTotal": "3"
+        },
+        "startsDelta": 0
+      }
+    },
+    {
+      "id": "S5.6 S5 全程无未捕获页面错误 / 无 gate.html 跳转 / 未出现选择赛道可见帧",
+      "ok": true,
+      "detail": {
+        "errors5": [],
+        "navs5": [
+          "/little-racing-v2/index.html",
+          "/little-racing-v2/index.html?course=expreso&r5track=1",
+          "/little-racing-v2/index.html",
+          "/little-racing-v2/index.html?course=beach&r5track=1",
+          "/little-racing-v2/index.html"
+        ],
+        "visCourseFrames": 0
+      }
+    },
+    {
+      "id": "S6.1 模拟新增第4条「注册且开放」：自动入池 4 条→抽中 desert→整页加载 desert（真实加载=抽中）；返回菜单再抽中同条同页直达",
+      "ok": true,
+      "detail": {
+        "O1": {
+          "rt": {
+            "mode": "random",
+            "status": "AUTO_STARTED",
+            "chosen": "desert",
+            "last": "desert",
+            "draws": 0,
+            "loadedTrack": "desert",
+            "autoStarted": true,
+            "pool": [
+              "viejo",
+              "expreso",
+              "beach",
+              "desert"
+            ],
+            "version": "2.0.0"
+          },
+          "ds": "desert",
+          "loaded": "desert",
+          "started": 1,
+          "tp": "desert",
+          "search": "?sim=4open"
+        },
+        "O2": {
+          "rt": {
+            "mode": "random",
+            "status": "RANDOM_STARTED",
+            "chosen": "desert",
+            "last": "desert",
+            "draws": 1,
+            "loadedTrack": "desert",
+            "autoStarted": true,
+            "pool": [
+              "viejo",
+              "expreso",
+              "beach",
+              "desert"
+            ],
+            "version": "2.0.0"
+          },
+          "loaded": "desert",
+          "started": 2,
+          "mark": "D4-desert",
+          "courseVisible": false,
+          "selectVisible": true
+        }
+      }
+    },
+    {
+      "id": "S6.2 模拟新增第4条「已注册但未开放」：不入池（池仍3条）、永不抽中，抽中 beach 并真实加载=抽中",
+      "ok": true,
+      "detail": {
+        "closed0": {
+          "reg": [
+            "viejo",
+            "expreso",
+            "beach",
+            "moon:closed"
+          ]
+        },
+        "C1": {
+          "rt": {
+            "pool": [
+              "viejo",
+              "expreso",
+              "beach"
+            ],
+            "chosen": "beach",
+            "loadedTrack": "beach",
+            "autoStarted": true,
+            "status": "AUTO_STARTED"
+          },
+          "ds": "beach",
+          "loaded": "beach",
+          "started": 1,
+          "search": "?sim=4closed",
+          "reg": [
+            "viejo",
+            "expreso",
+            "beach",
+            "moon:closed"
+          ],
+          "courseVisible": false
+        }
+      }
+    },
+    {
+      "id": "S6.3 动态注册夹具全程无未捕获页面错误",
+      "ok": true,
+      "detail": {
+        "errors6": []
+      }
+    }
+  ],
+  "results": {
+    "checks": [
+      {
+        "id": "S1.0 真实入口加载：模块已安装(random) / 不预置固定池(点击时读游戏网格) / 标题可见 / 选择赛道初始隐藏",
+        "ok": true,
+        "detail": {
+          "mode": "random",
+          "pool": [],
+          "search": "",
+          "courseVisible": false,
+          "courseButtons": 0,
+          "titleVisible": true,
+          "gameStarted": true,
+          "bundleSame": true
+        }
+      },
+      {
+        "id": "S1.1 同页直达选车手 → 抽中 viejo（选择赛道 0 帧可见）",
+        "ok": true,
+        "detail": {
+          "chosen": "viejo",
+          "search": "",
+          "last": "viejo",
+          "navWithTrack": false,
+          "newNavsCount": 0,
+          "selectVisible": true,
+          "racing": false,
+          "visCourseFrames": 0,
+          "rt": {
+            "mode": "random",
+            "draws": 1,
+            "autoStarted": false,
+            "status": "RANDOM_STARTED",
+            "pool": [
+              "viejo",
+              "expreso",
+              "beach"
+            ],
+            "loadedTrack": "viejo"
+          },
+          "prodRerouted": 3,
+          "externalFetchBlocked": 0
+        }
+      },
+      {
+        "id": "S1.2 切道 expreso + 自动启动 → 抽中 expreso（选择赛道 0 帧可见）",
+        "ok": true,
+        "detail": {
+          "chosen": "expreso",
+          "search": "",
+          "last": "expreso",
+          "navWithTrack": true,
+          "newNavsCount": 2,
+          "selectVisible": true,
+          "racing": false,
+          "visCourseFrames": 0,
+          "rt": {
+            "mode": "random",
+            "draws": 0,
+            "autoStarted": true,
+            "status": "AUTO_STARTED",
+            "pool": [
+              "viejo",
+              "expreso",
+              "beach"
+            ],
+            "loadedTrack": "expreso"
+          },
+          "prodRerouted": 3,
+          "externalFetchBlocked": 0
+        }
+      },
+      {
+        "id": "S1.3 第二局同页直达 viejo（排除上局 expreso） → 抽中 viejo（选择赛道 0 帧可见）",
+        "ok": true,
+        "detail": {
+          "chosen": "viejo",
+          "search": "",
+          "last": "viejo",
+          "navWithTrack": false,
+          "newNavsCount": 0,
+          "selectVisible": true,
+          "racing": false,
+          "visCourseFrames": 0,
+          "rt": {
+            "mode": "random",
+            "draws": 1,
+            "autoStarted": false,
+            "status": "RANDOM_STARTED",
+            "pool": [
+              "viejo",
+              "expreso",
+              "beach"
+            ],
+            "loadedTrack": "viejo"
+          },
+          "prodRerouted": 3,
+          "externalFetchBlocked": 0
+        }
+      },
+      {
+        "id": "S1.4 切道 beach + 自动启动（直达发车分支） → 抽中 beach（选择赛道 0 帧可见）",
+        "ok": true,
+        "detail": {
+          "chosen": "beach",
+          "search": "",
+          "last": "beach",
+          "navWithTrack": true,
+          "newNavsCount": 2,
+          "selectVisible": true,
+          "racing": false,
+          "visCourseFrames": 0,
+          "rt": {
+            "mode": "random",
+            "draws": 0,
+            "autoStarted": true,
+            "status": "AUTO_STARTED",
+            "pool": [
+              "viejo",
+              "expreso",
+              "beach"
+            ],
+            "loadedTrack": "beach"
+          },
+          "prodRerouted": 3,
+          "externalFetchBlocked": 0
+        }
+      },
+      {
+        "id": "S1.5 真实游戏流程无未捕获页面错误 / 零外网 fetch（Google Fonts 等样式请求已被本机路由阻断）",
+        "ok": true,
+        "detail": {
+          "pageErrors": [],
+          "externalAbortedCount": 6,
+          "externalHosts": [
+            "fonts.googleapis.com"
+          ]
+        }
+      },
+      {
+        "id": "S2.1 深链 ?course=expreso：不随机/不拦截，原选择赛道界面照常显示且无跳转",
+        "ok": true,
+        "detail": {
+          "beforeDeep": {
+            "mode": "explicit",
+            "status": "EXPLICIT_LINK_DORMANT",
+            "last": null
+          },
+          "afterDeep": {
+            "courseVisible": true,
+            "courseButtons": [
+              "viejo",
+              "expreso",
+              "beach"
+            ],
+            "chosenAttr": null,
+            "last": null,
+            "search": "?course=expreso",
+            "rt": {
+              "mode": "explicit",
+              "status": "EXPLICIT_LINK_DORMANT",
+              "draws": 0
+            },
+            "visCourseFrames": 73
+          },
+          "deepNavs": []
+        }
+      },
+      {
+        "id": "S3.1 故事入口 chapter-02 保持原重定向/显式模式，不触发随机抽取",
+        "ok": true,
+        "detail": {
+          "search": "?course=viejo",
+          "mode": "explicit",
+          "status": "EXPLICIT_LINK_DORMANT",
+          "last": null
+        }
+      },
+      {
+        "id": "S4.1 自由探索页面原样 200 提供且不含随机赛道注入",
+        "ok": true,
+        "detail": {
+          "count": 6,
+          "anyBad": []
+        }
+      },
+      {
+        "id": "S5.0 实际赛道参考指纹采集（显式加载：viejo 3圈 / expreso 2圈 / beach 3圈，小地图非空）",
+        "ok": true,
+        "detail": {
+          "lapTotals": {
+            "viejo": "3",
+            "expreso": "2",
+            "beach": "3"
+          },
+          "ones": {
+            "viejo": 81,
+            "expreso": 64,
+            "beach": 59
+          },
+          "refErrors": []
+        }
+      },
+      {
+        "id": "S5.1 常规入口抽中非默认 expreso：整页切到 ?course=expreso&r5track=1 并自动启动；实际加载赛道=expreso（2圈+小地图指纹），家长放行有效/仅一次 start",
+        "ok": true,
+        "detail": {
+          "A0rt": {
+            "version": "2.0.0",
+            "mode": "random",
+            "status": "INSTALLED",
+            "loadedTrack": null,
+            "draws": 0,
+            "last": null,
+            "chosen": null
+          },
+          "A1pre": {
+            "rt": {
+              "version": "2.0.0",
+              "mode": "random",
+              "status": "AUTO_STARTED",
+              "loadedTrack": "expreso",
+              "draws": 0,
+              "last": "expreso",
+              "chosen": "expreso"
+            },
+            "courseVisible": false,
+            "visCourseFrames": 0,
+            "selectVisible": true
+          },
+          "A1race": {
+            "rt": {
+              "version": "2.0.0",
+              "mode": "random",
+              "status": "AUTO_STARTED",
+              "loadedTrack": "expreso",
+              "draws": 0,
+              "last": "expreso",
+              "chosen": "expreso"
+            },
+            "guard": {
+              "phase": "playing",
+              "locked": false,
+              "expired": false,
+              "sessionStarted": true,
+              "failures": 0,
+              "blocked": null
+            },
+            "grantOk": true,
+            "actions": [
+              "REROUTE:start"
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "sims": {
+              "viejo": 0.787,
+              "expreso": 1,
+              "beach": 0.791
+            },
+            "best": "expreso",
+            "lapTotal": "2"
+          },
+          "startsDelta": 1,
+          "navs": [
+            "/little-racing-v2/index.html",
+            "/little-racing-v2/index.html?course=expreso&r5track=1",
+            "/little-racing-v2/index.html"
+          ]
+        }
+      },
+      {
+        "id": "S5.2 expreso 真实完赛→结果页→点击 #homeBtn：游戏内返回菜单不重新加载；标题重现；家长放行仍有效；返回菜单不重复 start 计时",
+        "ok": true,
+        "detail": {
+          "waitAms": 38494,
+          "resText": "比赛结束\n完成比赛啦！\n你获得 第 8 名\n+39\n共 40\n第1\n火焰小橙\n4'14\"866\n第2\n可可小棕\n4'38\"383\n第3\n浪花小靛\n4'45\"20",
+          "A2doc": "D2-expreso",
+          "A2results": true,
+          "homeNoReloadA": true,
+          "A3": {
+            "titleHidden": false,
+            "rt": {
+              "version": "2.0.0",
+              "mode": "random",
+              "status": "AUTO_STARTED",
+              "loadedTrack": "expreso",
+              "draws": 0,
+              "last": "expreso",
+              "chosen": "expreso"
+            },
+            "guard": {
+              "phase": "playing",
+              "locked": false,
+              "expired": false,
+              "sessionStarted": true,
+              "failures": 0,
+              "blocked": null
+            },
+            "grantOk": true,
+            "docId": "D2-expreso"
+          },
+          "starts": {
+            "beforeA": 13,
+            "A1": 14,
+            "A2": 14,
+            "A3": 14
+          }
+        }
+      },
+      {
+        "id": "S5.3 非默认 expreso 返回菜单后连续再开赛：抽中 beach 整页切到 beach 并自动启动；实际加载赛道=beach（3圈+小地图指纹）；新文档仅一次 start、放行有效",
+        "ok": true,
+        "detail": {
+          "Bpre": {
+            "docId": null,
+            "rt": {
+              "version": "2.0.0",
+              "mode": "random",
+              "status": "AUTO_STARTED",
+              "loadedTrack": "beach",
+              "draws": 0,
+              "last": "beach",
+              "chosen": "beach"
+            },
+            "courseVisible": false,
+            "visCourseFrames": 0
+          },
+          "Brace": {
+            "rt": {
+              "version": "2.0.0",
+              "mode": "random",
+              "status": "AUTO_STARTED",
+              "loadedTrack": "beach",
+              "draws": 0,
+              "last": "beach",
+              "chosen": "beach"
+            },
+            "guard": {
+              "phase": "playing",
+              "locked": false,
+              "expired": false,
+              "sessionStarted": true,
+              "failures": 0,
+              "blocked": null
+            },
+            "grantOk": true,
+            "actions": [
+              "REROUTE:start"
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "sims": {
+              "viejo": 0.826,
+              "expreso": 0.791,
+              "beach": 1
+            },
+            "best": "beach",
+            "lapTotal": "3"
+          },
+          "startsDelta": 1,
+          "navs": [
+            "/little-racing-v2/index.html",
+            "/little-racing-v2/index.html?course=expreso&r5track=1",
+            "/little-racing-v2/index.html",
+            "/little-racing-v2/index.html?course=beach&r5track=1",
+            "/little-racing-v2/index.html"
+          ]
+        }
+      },
+      {
+        "id": "S5.4 beach 真实完赛→结果页→点击 #homeBtn：不重新加载；标题重现；loadedTrack 仍 beach；家长放行有效；不重复 start",
+        "ok": true,
+        "detail": {
+          "waitBms": 25798,
+          "homeNoReloadB": true,
+          "B3": {
+            "titleHidden": false,
+            "rt": {
+              "version": "2.0.0",
+              "mode": "random",
+              "status": "AUTO_STARTED",
+              "loadedTrack": "beach",
+              "draws": 0,
+              "last": "beach",
+              "chosen": "beach"
+            },
+            "guard": {
+              "phase": "playing",
+              "locked": false,
+              "expired": false,
+              "sessionStarted": true,
+              "failures": 0,
+              "blocked": null
+            },
+            "grantOk": true,
+            "docId": "D3-beach"
+          },
+          "starts": {
+            "B1": 15,
+            "B2": 15,
+            "B3": 15
+          }
+        }
+      },
+      {
+        "id": "S5.5 非默认 beach 返回菜单后（未重载/URL 无参数）同页直达分支：抽中 beach=loadedTrack → 不跳转不弹选择赛道，实际仍是 beach（非误判 viejo），无重复 start，放行有效",
+        "ok": true,
+        "detail": {
+          "Cmark": "D3-beach",
+          "Cmark2": "D3-beach",
+          "navsDelta": 0,
+          "loadsDelta": 0,
+          "Cpre": {
+            "titleHidden": true,
+            "selectVisible": true,
+            "courseVisible": false,
+            "visCourseFrames": 0,
+            "rt": {
+              "version": "2.0.0",
+              "mode": "random",
+              "status": "RANDOM_STARTED",
+              "loadedTrack": "beach",
+              "draws": 1,
+              "last": "beach",
+              "chosen": "beach"
+            },
+            "guard": {
+              "phase": "playing",
+              "locked": false,
+              "expired": false,
+              "sessionStarted": true,
+              "failures": 0,
+              "blocked": null
+            }
+          },
+          "Crace": {
+            "rt": {
+              "version": "2.0.0",
+              "mode": "random",
+              "status": "RANDOM_STARTED",
+              "loadedTrack": "beach",
+              "draws": 1,
+              "last": "beach",
+              "chosen": "beach"
+            },
+            "guard": {
+              "phase": "playing",
+              "locked": false,
+              "expired": false,
+              "sessionStarted": true,
+              "failures": 0,
+              "blocked": null
+            },
+            "grantOk": true,
+            "actions": [
+              "REROUTE:start",
+              "REROUTE:tick"
+            ]
+          },
+          "actual": {
+            "ok": true,
+            "sims": {
+              "viejo": 0.826,
+              "expreso": 0.791,
+              "beach": 1
+            },
+            "best": "beach",
+            "lapTotal": "3"
+          },
+          "startsDelta": 0
+        }
+      },
+      {
+        "id": "S5.6 S5 全程无未捕获页面错误 / 无 gate.html 跳转 / 未出现选择赛道可见帧",
+        "ok": true,
+        "detail": {
+          "errors5": [],
+          "navs5": [
+            "/little-racing-v2/index.html",
+            "/little-racing-v2/index.html?course=expreso&r5track=1",
+            "/little-racing-v2/index.html",
+            "/little-racing-v2/index.html?course=beach&r5track=1",
+            "/little-racing-v2/index.html"
+          ],
+          "visCourseFrames": 0
+        }
+      },
+      {
+        "id": "S6.1 模拟新增第4条「注册且开放」：自动入池 4 条→抽中 desert→整页加载 desert（真实加载=抽中）；返回菜单再抽中同条同页直达",
+        "ok": true,
+        "detail": {
+          "O1": {
+            "rt": {
+              "mode": "random",
+              "status": "AUTO_STARTED",
+              "chosen": "desert",
+              "last": "desert",
+              "draws": 0,
+              "loadedTrack": "desert",
+              "autoStarted": true,
+              "pool": [
+                "viejo",
+                "expreso",
+                "beach",
+                "desert"
+              ],
+              "version": "2.0.0"
+            },
+            "ds": "desert",
+            "loaded": "desert",
+            "started": 1,
+            "tp": "desert",
+            "search": "?sim=4open"
+          },
+          "O2": {
+            "rt": {
+              "mode": "random",
+              "status": "RANDOM_STARTED",
+              "chosen": "desert",
+              "last": "desert",
+              "draws": 1,
+              "loadedTrack": "desert",
+              "autoStarted": true,
+              "pool": [
+                "viejo",
+                "expreso",
+                "beach",
+                "desert"
+              ],
+              "version": "2.0.0"
+            },
+            "loaded": "desert",
+            "started": 2,
+            "mark": "D4-desert",
+            "courseVisible": false,
+            "selectVisible": true
+          }
+        }
+      },
+      {
+        "id": "S6.2 模拟新增第4条「已注册但未开放」：不入池（池仍3条）、永不抽中，抽中 beach 并真实加载=抽中",
+        "ok": true,
+        "detail": {
+          "closed0": {
+            "reg": [
+              "viejo",
+              "expreso",
+              "beach",
+              "moon:closed"
+            ]
+          },
+          "C1": {
+            "rt": {
+              "pool": [
+                "viejo",
+                "expreso",
+                "beach"
+              ],
+              "chosen": "beach",
+              "loadedTrack": "beach",
+              "autoStarted": true,
+              "status": "AUTO_STARTED"
+            },
+            "ds": "beach",
+            "loaded": "beach",
+            "started": 1,
+            "search": "?sim=4closed",
+            "reg": [
+              "viejo",
+              "expreso",
+              "beach",
+              "moon:closed"
+            ],
+            "courseVisible": false
+          }
+        }
+      },
+      {
+        "id": "S6.3 动态注册夹具全程无未捕获页面错误",
+        "ok": true,
+        "detail": {
+          "errors6": []
+        }
+      }
+    ],
+    "draws": [
+      {
+        "round": 1,
+        "expect": "viejo",
+        "expectNav": false,
+        "chosen": "viejo",
+        "search": "",
+        "last": "viejo",
+        "courseVisible": false,
+        "visCourseFrames": 0,
+        "selectVisible": true,
+        "racing": false,
+        "titleHidden": true,
+        "rt": {
+          "mode": "random",
+          "draws": 1,
+          "autoStarted": false,
+          "status": "RANDOM_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "loadedTrack": "viejo"
+        },
+        "p": {
+          "prodRerouted": 3,
+          "externalBlocked": [],
+          "localRequests": 6
+        },
+        "navs": []
+      },
+      {
+        "round": 2,
+        "expect": "expreso",
+        "expectNav": true,
+        "chosen": "expreso",
+        "search": "",
+        "last": "expreso",
+        "courseVisible": false,
+        "visCourseFrames": 0,
+        "selectVisible": true,
+        "racing": false,
+        "titleHidden": true,
+        "rt": {
+          "mode": "random",
+          "draws": 0,
+          "autoStarted": true,
+          "status": "AUTO_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "loadedTrack": "expreso"
+        },
+        "p": {
+          "prodRerouted": 3,
+          "externalBlocked": [],
+          "localRequests": 0
+        },
+        "navs": [
+          "/little-racing-v2/index.html?course=expreso&r5track=1",
+          "/little-racing-v2/index.html"
+        ]
+      },
+      {
+        "round": 3,
+        "expect": "viejo",
+        "expectNav": false,
+        "chosen": "viejo",
+        "search": "",
+        "last": "viejo",
+        "courseVisible": false,
+        "visCourseFrames": 0,
+        "selectVisible": true,
+        "racing": false,
+        "titleHidden": true,
+        "rt": {
+          "mode": "random",
+          "draws": 1,
+          "autoStarted": false,
+          "status": "RANDOM_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "loadedTrack": "viejo"
+        },
+        "p": {
+          "prodRerouted": 3,
+          "externalBlocked": [],
+          "localRequests": 6
+        },
+        "navs": []
+      },
+      {
+        "round": 4,
+        "expect": "beach",
+        "expectNav": true,
+        "chosen": "beach",
+        "search": "",
+        "last": "beach",
+        "courseVisible": false,
+        "visCourseFrames": 0,
+        "selectVisible": true,
+        "racing": false,
+        "titleHidden": true,
+        "rt": {
+          "mode": "random",
+          "draws": 0,
+          "autoStarted": true,
+          "status": "AUTO_STARTED",
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "loadedTrack": "beach"
+        },
+        "p": {
+          "prodRerouted": 3,
+          "externalBlocked": [],
+          "localRequests": 26
+        },
+        "navs": [
+          "/little-racing-v2/index.html?course=beach&r5track=1",
+          "/little-racing-v2/index.html"
+        ]
+      }
+    ],
+    "deepLink": {
+      "beforeDeep": {
+        "mode": "explicit",
+        "status": "EXPLICIT_LINK_DORMANT",
+        "last": null
+      },
+      "afterDeep": {
+        "courseVisible": true,
+        "courseButtons": [
+          "viejo",
+          "expreso",
+          "beach"
+        ],
+        "chosenAttr": null,
+        "last": null,
+        "search": "?course=expreso",
+        "rt": {
+          "mode": "explicit",
+          "status": "EXPLICIT_LINK_DORMANT",
+          "draws": 0
+        },
+        "visCourseFrames": 73
+      },
+      "deepNavs": [],
+      "pageErrors": []
+    },
+    "story": {
+      "search": "?course=viejo",
+      "mode": "explicit",
+      "status": "EXPLICIT_LINK_DORMANT",
+      "last": null,
+      "pageErrors": []
+    },
+    "external_aborted": [
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap"
+    ],
+    "explore": [
+      {
+        "file": "explore-preview.html",
+        "status": 200,
+        "hasRandom": false
+      },
+      {
+        "file": "explore-v02.html",
+        "status": 200,
+        "hasRandom": false
+      },
+      {
+        "file": "explore-v03.html",
+        "status": 200,
+        "hasRandom": false
+      },
+      {
+        "file": "explore-v04.html",
+        "status": 200,
+        "hasRandom": false
+      },
+      {
+        "file": "explore-v05.html",
+        "status": 200,
+        "hasRandom": false
+      },
+      {
+        "file": "explore-v06.html",
+        "status": 200,
+        "hasRandom": false
+      }
+    ],
+    "realMenuFlow": {
+      "refs": {
+        "lapTotals": {
+          "viejo": "3",
+          "expreso": "2",
+          "beach": "3"
+        }
+      },
+      "steps": {
+        "A_expreso": {
+          "loadedTrack": "expreso",
+          "actual": {
+            "ok": true,
+            "sims": {
+              "viejo": 0.787,
+              "expreso": 1,
+              "beach": 0.791
+            },
+            "best": "expreso",
+            "lapTotal": "2"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "startsDelta": 1
+        },
+        "A_home": {
+          "waitMs": 38494,
+          "noReload": true,
+          "loadedTrack": "expreso",
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "starts": 14
+        },
+        "B_beach": {
+          "loadedTrack": "beach",
+          "actual": {
+            "ok": true,
+            "sims": {
+              "viejo": 0.826,
+              "expreso": 0.791,
+              "beach": 1
+            },
+            "best": "beach",
+            "lapTotal": "3"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "startsDelta": 1
+        },
+        "B_home": {
+          "waitMs": 25798,
+          "noReload": true,
+          "loadedTrack": "beach",
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          }
+        },
+        "C_samePage": {
+          "noNav": true,
+          "actual": {
+            "ok": true,
+            "sims": {
+              "viejo": 0.826,
+              "expreso": 0.791,
+              "beach": 1
+            },
+            "best": "beach",
+            "lapTotal": "3"
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false,
+            "sessionStarted": true,
+            "failures": 0,
+            "blocked": null
+          },
+          "startsDelta": 0
+        }
+      },
+      "errors": [],
+      "navs": [
+        "/little-racing-v2/index.html",
+        "/little-racing-v2/index.html?course=expreso&r5track=1",
+        "/little-racing-v2/index.html",
+        "/little-racing-v2/index.html?course=beach&r5track=1",
+        "/little-racing-v2/index.html"
+      ],
+      "loads": 3,
+      "gateStarts": 15,
+      "gateLogCount": 54
+    },
+    "dynamicRegistry": {
+      "open4": {
+        "search": "?sim=4open",
+        "ready": true,
+        "rt": {
+          "mode": "random",
+          "status": "AUTO_STARTED",
+          "chosen": "desert",
+          "last": "desert",
+          "draws": 0,
+          "loadedTrack": "desert",
+          "autoStarted": true,
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach",
+            "desert"
+          ],
+          "version": "2.0.0"
+        },
+        "ds": "desert",
+        "started": 1,
+        "loaded": "desert",
+        "reg": [
+          "viejo",
+          "expreso",
+          "beach",
+          "desert"
+        ],
+        "tp": "desert",
+        "courseVisible": false,
+        "selectVisible": true,
+        "titleHidden": true
+      },
+      "samePage4": {
+        "search": "?sim=4open",
+        "ready": true,
+        "rt": {
+          "mode": "random",
+          "status": "RANDOM_STARTED",
+          "chosen": "desert",
+          "last": "desert",
+          "draws": 1,
+          "loadedTrack": "desert",
+          "autoStarted": true,
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach",
+            "desert"
+          ],
+          "version": "2.0.0"
+        },
+        "ds": "desert",
+        "started": 2,
+        "loaded": "desert",
+        "reg": [
+          "viejo",
+          "expreso",
+          "beach",
+          "desert"
+        ],
+        "tp": "desert",
+        "courseVisible": false,
+        "selectVisible": true,
+        "titleHidden": true
+      },
+      "closed4": {
+        "rt": {
+          "pool": [
+            "viejo",
+            "expreso",
+            "beach"
+          ],
+          "chosen": "beach",
+          "loadedTrack": "beach",
+          "autoStarted": true,
+          "status": "AUTO_STARTED"
+        },
+        "ds": "beach",
+        "loaded": "beach",
+        "started": 1,
+        "search": "?sim=4closed",
+        "reg": [
+          "viejo",
+          "expreso",
+          "beach",
+          "moon:closed"
+        ],
+        "courseVisible": false
+      },
+      "errors": []
+    }
+  }
+}

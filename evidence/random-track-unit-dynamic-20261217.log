@@ -1,0 +1,124 @@
+TAP version 13
+# Subtest: T1 模块不维护第二份固定赛道名单：源码不含任何具体赛道 id/白名单数组
+ok 1 - T1 模块不维护第二份固定赛道名单：源码不含任何具体赛道 id/白名单数组
+  ---
+  duration_ms: 1.1484
+  type: 'test'
+  ...
+# Subtest: T2 main 构建产物未改动：bundle 哈希基线不变，注册表仍由 Gs=[...Us,Ws] 单一来源提供
+ok 2 - T2 main 构建产物未改动：bundle 哈希基线不变，注册表仍由 Gs=[...Us,Ws] 单一来源提供
+  ---
+  duration_ms: 4.8759
+  type: 'test'
+  ...
+# Subtest: T3 仅 index.html 接入本模块；入口顺序 守卫→预览→随机赛道→游戏包；原入口标记不变
+ok 3 - T3 仅 index.html 接入本模块；入口顺序 守卫→预览→随机赛道→游戏包；原入口标记不变
+  ---
+  duration_ms: 2.8326
+  type: 'test'
+  ...
+# Subtest: T4 自由探索与原有入口文件保持原样；清单登记新模块与入口哈希
+ok 4 - T4 自由探索与原有入口文件保持原样；清单登记新模块与入口哈希
+  ---
+  duration_ms: 2.2317
+  type: 'test'
+  ...
+# Subtest: T5 模块静态边界：零联网 / 零生产域名 / 零存档金币写入 / 零外部依赖
+ok 5 - T5 模块静态边界：零联网 / 零生产域名 / 零存档金币写入 / 零外部依赖
+  ---
+  duration_ms: 0.6808
+  type: 'test'
+  ...
+# Subtest: T6 入口模式：常规入口随机；?course= / ?chapter= 深链与故事入口保持原样；r5track=1 为抽中他道后的自动启动
+ok 6 - T6 入口模式：常规入口随机；?course= / ?chapter= 深链与故事入口保持原样；r5track=1 为抽中他道后的自动启动
+  ---
+  duration_ms: 0.4369
+  type: 'test'
+  ...
+# Subtest: T7 自动启动 URL 构造（保留无关参数、丢弃 chapter、编码安全）
+ok 7 - T7 自动启动 URL 构造（保留无关参数、丢弃 chapter、编码安全）
+  ---
+  duration_ms: 0.2408
+  type: 'test'
+  ...
+# Subtest: T8 抽取纯函数：等概率、连续不重复、边界/空池/非法池安全
+ok 8 - T8 抽取纯函数：等概率、连续不重复、边界/空池/非法池安全
+  ---
+  duration_ms: 3.1404
+  type: 'test'
+  ...
+# Subtest: T9 注册网格读取：只取开放常规赛道；未开放/锁定/隐藏/剧情/探索/非法 id 均排除；当前赛道取 .on
+ok 9 - T9 注册网格读取：只取开放常规赛道；未开放/锁定/隐藏/剧情/探索/非法 id 均排除；当前赛道取 .on
+  ---
+  duration_ms: 1.5447
+  type: 'test'
+  ...
+# Subtest: T10 当前 3 条注册赛道·抽中当前赛道：不显示选择界面，直接进原选车手；池取自真实网格
+ok 10 - T10 当前 3 条注册赛道·抽中当前赛道：不显示选择界面，直接进原选车手；池取自真实网格
+  ---
+  duration_ms: 1.543
+  type: 'test'
+  ...
+# Subtest: T11 当前 3 条·抽中其他赛道：整页走原 ?course= 机制并清理页面状态；上局抽中者不重复
+ok 11 - T11 当前 3 条·抽中其他赛道：整页走原 ?course= 机制并清理页面状态；上局抽中者不重复
+  ---
+  duration_ms: 0.3745
+  type: 'test'
+  ...
+# Subtest: T12 自动启动（r5track=1）：读取网格 .on 直接进入实际加载赛道、不二次抽取、清 URL 后恢复随机
+ok 12 - T12 自动启动（r5track=1）：读取网格 .on 直接进入实际加载赛道、不二次抽取、清 URL 后恢复随机
+  ---
+  duration_ms: 0.6003
+  type: 'test'
+  ...
+# Subtest: T13 非默认赛道自动启动后返回标题（无重载、URL 已清空）：抽中实际已加载同赛道仍同页直达
+ok 13 - T13 非默认赛道自动启动后返回标题（无重载、URL 已清空）：抽中实际已加载同赛道仍同页直达
+  ---
+  duration_ms: 0.333
+  type: 'test'
+  ...
+# Subtest: T14 自动启动等待游戏 UI 就绪（真实入口时序：模块先安装、游戏按钮稍后出现）
+ok 14 - T14 自动启动等待游戏 UI 就绪（真实入口时序：模块先安装、游戏按钮稍后出现）
+  ---
+  duration_ms: 0.256
+  type: 'test'
+  ...
+# Subtest: T15 深链 ?course= / 故事 ?chapter= 完全保持原行为（不拦截、不抽取、不写记录）
+ok 15 - T15 深链 ?course= / 故事 ?chapter= 完全保持原行为（不拦截、不抽取、不写记录）
+  ---
+  duration_ms: 0.2249
+  type: 'test'
+  ...
+# Subtest: T16 beach 自动启动沿用原发车分支；池为空/全未开放时安全降级不困住用户
+ok 16 - T16 beach 自动启动沿用原发车分支；池为空/全未开放时安全降级不困住用户
+  ---
+  duration_ms: 0.5083
+  type: 'test'
+  ...
+# Subtest: T17 模拟新增第 4 条「注册且开放」常规赛道：自动进入随机池，可被抽中并真实切换加载；无需改抽图逻辑
+ok 17 - T17 模拟新增第 4 条「注册且开放」常规赛道：自动进入随机池，可被抽中并真实切换加载；无需改抽图逻辑
+  ---
+  duration_ms: 3.9172
+  type: 'test'
+  ...
+# Subtest: T18 模拟新增第 4 条「已注册但未开放」：disabled/locked/data-open=false 均不入池、永不抽中
+ok 18 - T18 模拟新增第 4 条「已注册但未开放」：disabled/locked/data-open=false 均不入池、永不抽中
+  ---
+  duration_ms: 4.3497
+  type: 'test'
+  ...
+# Subtest: T19 幂等安装、存储异常容错与 dispose 卸载
+ok 19 - T19 幂等安装、存储异常容错与 dispose 卸载
+  ---
+  duration_ms: 0.4014
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 150.8084

@@ -1,0 +1,114 @@
+{
+  "round": "AGO-WB-REAL-002 2026-12-17 随机赛道动态注册来源返工",
+  "instructions": [
+    "7798996399（老板：单一真实注册来源，模拟新增第4条开放/未开放）",
+    "7798801145（主管补审：随机赛道 b2050d6d 审核通过待发布授权；周测内容复核通过；漂移方案批准）"
+  ],
+  "base_candidate": "b2050d6d126190571733973715d25cd9ce47e2aa",
+  "source": "game course grid rendered by showCourses(Gs, tp.id, cb); no fixed track list in module",
+  "checks": {
+    "unit": {
+      "total": 19,
+      "passed": 19
+    },
+    "e2e": {
+      "total": 19,
+      "passed": 19,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "S1.0 真实入口加载：模块已安装(random) / 不预置固定池(点击时读游戏网格) / 标题可见 / 选择赛道初始隐藏",
+          "ok": true
+        },
+        {
+          "id": "S1.1 同页直达选车手 → 抽中 viejo（选择赛道 0 帧可见）",
+          "ok": true
+        },
+        {
+          "id": "S1.2 切道 expreso + 自动启动 → 抽中 expreso（选择赛道 0 帧可见）",
+          "ok": true
+        },
+        {
+          "id": "S1.3 第二局同页直达 viejo（排除上局 expreso） → 抽中 viejo（选择赛道 0 帧可见）",
+          "ok": true
+        },
+        {
+          "id": "S1.4 切道 beach + 自动启动（直达发车分支） → 抽中 beach（选择赛道 0 帧可见）",
+          "ok": true
+        },
+        {
+          "id": "S1.5 真实游戏流程无未捕获页面错误 / 零外网 fetch（Google Fonts 等样式请求已被本机路由阻断）",
+          "ok": true
+        },
+        {
+          "id": "S2.1 深链 ?course=expreso：不随机/不拦截，原选择赛道界面照常显示且无跳转",
+          "ok": true
+        },
+        {
+          "id": "S3.1 故事入口 chapter-02 保持原重定向/显式模式，不触发随机抽取",
+          "ok": true
+        },
+        {
+          "id": "S4.1 自由探索页面原样 200 提供且不含随机赛道注入",
+          "ok": true
+        },
+        {
+          "id": "S5.0 实际赛道参考指纹采集（显式加载：viejo 3圈 / expreso 2圈 / beach 3圈，小地图非空）",
+          "ok": true
+        },
+        {
+          "id": "S5.1 常规入口抽中非默认 expreso：整页切到 ?course=expreso&r5track=1 并自动启动；实际加载赛道=expreso（2圈+小地图指纹），家长放行有效/仅一次 start",
+          "ok": true
+        },
+        {
+          "id": "S5.2 expreso 真实完赛→结果页→点击 #homeBtn：游戏内返回菜单不重新加载；标题重现；家长放行仍有效；返回菜单不重复 start 计时",
+          "ok": true
+        },
+        {
+          "id": "S5.3 非默认 expreso 返回菜单后连续再开赛：抽中 beach 整页切到 beach 并自动启动；实际加载赛道=beach（3圈+小地图指纹）；新文档仅一次 start、放行有效",
+          "ok": true
+        },
+        {
+          "id": "S5.4 beach 真实完赛→结果页→点击 #homeBtn：不重新加载；标题重现；loadedTrack 仍 beach；家长放行有效；不重复 start",
+          "ok": true
+        },
+        {
+          "id": "S5.5 非默认 beach 返回菜单后（未重载/URL 无参数）同页直达分支：抽中 beach=loadedTrack → 不跳转不弹选择赛道，实际仍是 beach（非误判 viejo），无重复 start，放行有效",
+          "ok": true
+        },
+        {
+          "id": "S5.6 S5 全程无未捕获页面错误 / 无 gate.html 跳转 / 未出现选择赛道可见帧",
+          "ok": true
+        },
+        {
+          "id": "S6.1 模拟新增第4条「注册且开放」：自动入池 4 条→抽中 desert→整页加载 desert（真实加载=抽中）；返回菜单再抽中同条同页直达",
+          "ok": true
+        },
+        {
+          "id": "S6.2 模拟新增第4条「已注册但未开放」：不入池（池仍3条）、永不抽中，抽中 beach 并真实加载=抽中",
+          "ok": true
+        },
+        {
+          "id": "S6.3 动态注册夹具全程无未捕获页面错误",
+          "ok": true
+        }
+      ]
+    },
+    "pwa_baseline": "10/23 == main baseline 10/23"
+  },
+  "hashes": {
+    "bundle_sha256": "7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec",
+    "index_sha256": "8979351c8f1d943b2e210684b8ea8faa48fbe9b458fb4bf0bf678fec3aeb91d9",
+    "random_track_sha256": "b9dc172796cc319adae5d1a855e62c186b3740089c6226bc75e3183883e3a1f0"
+  },
+  "limits": {
+    "real_device_3": null,
+    "real_device_performance": null,
+    "safari_pwa": null,
+    "merged": false,
+    "deployed": false,
+    "production_write": 0,
+    "new_assets": 0
+  },
+  "finished_at": "2026-12-17T08:13:27Z"
+}

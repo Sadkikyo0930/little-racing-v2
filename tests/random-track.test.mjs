@@ -1,8 +1,9 @@
 // 随机赛道入口（docs/r5/random-track.mjs）— 纯逻辑 + 静态契约 + 伪 DOM 行为测试。
+// 单一真实注册来源（游戏 showCourses 渲染的赛道网格）；不维护任何固定名单。
 // 隔离纯 Node，零外网、零生产写入、零浏览器依赖；真实浏览器链路见 tests/random-track.e2e.mjs。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync, existsSync, readdirSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -16,45 +17,46 @@ const lfHash = rel => sha256(read(rel).toString('utf8').replace(/\r\n/g, '\n'));
 
 const mod = await import('../docs/r5/random-track.mjs');
 const {
-  PLAYABLE_TRACKS, DEFAULT_TRACK, LAST_KEY, AUTO_PARAM, AUTO_VALUE,
-  RANDOM_TRACK_API, resolveMode, currentTrackFromSearch, buildAutoSearch,
-  pickRandomTrack, installRandomTrack,
+  LAST_KEY, AUTO_PARAM, AUTO_VALUE, RANDOM_TRACK_API, RANDOM_TRACK_VERSION,
+  resolveMode, buildAutoSearch, pickRandomTrack,
+  isOpenRegularTrackButton, readTrackPool, readCurrentTrack, installRandomTrack,
 } = mod;
 
 const BUNDLE_REL = 'assets/index-Cam3Integrated.js';
 const BUNDLE_SHA = '7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec';
+const REAL3 = [{id: 'viejo'}, {id: 'expreso'}, {id: 'beach'}];
 
 /* ------------------------------------------------------------------ */
-/* 1. 赛道池与 main 构建产物注册表一致性                                */
+/* 1. 单一真实注册来源：模块无固定名单，bundle 注册表未改动               */
 /* ------------------------------------------------------------------ */
 
-test('T1 可抽赛道池 = 已完成可玩 3 条（viejo/expreso/beach），不含冰雪候选', () => {
-  assert.deepEqual(Array.from(PLAYABLE_TRACKS), ['viejo', 'expreso', 'beach']);
-  assert.equal(DEFAULT_TRACK, 'viejo');
-  assert.equal(RANDOM_TRACK_API, 'r5-random-track-v1');
-  assert.equal(new Set(PLAYABLE_TRACKS).size, PLAYABLE_TRACKS.length);
-  for (const id of PLAYABLE_TRACKS) assert.match(id, /^[a-z0-9_-]+$/);
-  for (const banned of ['ice', 'ice-canyon', 'ice-canyon-lab', 'iceCanyon', 'snow', 'glacier']) {
-    assert.equal(PLAYABLE_TRACKS.includes(banned), false, '不得抽取未完工/冰雪赛道: ' + banned);
+test('T1 模块不维护第二份固定赛道名单：源码不含任何具体赛道 id/白名单数组', () => {
+  const src = text('r5/random-track.mjs');
+  for (const banned of ['viejo', 'expreso', 'beach', 'ice-canyon', 'PLAYABLE_TRACKS', 'DEFAULT_TRACK']) {
+    assert.equal(src.includes(banned), false, '模块不得硬编码固定名单或具体赛道 id: ' + banned);
   }
+  assert.equal(RANDOM_TRACK_API, 'r5-random-track-v2');
+  assert.equal(RANDOM_TRACK_VERSION, '2.0.0');
+  assert.equal(mod.PLAYABLE_TRACKS, undefined, '不再导出固定池常量');
+  assert.equal(src.includes("querySelectorAll('.course[data-id]')"), true, '池来源=游戏渲染的赛道网格');
 });
 
-test('T2 main 构建产物未改动：bundle 哈希基线不变，且注册表仍为 3 条（无随机逻辑/无冰雪）', () => {
+test('T2 main 构建产物未改动：bundle 哈希基线不变，注册表仍由 Gs=[...Us,Ws] 单一来源提供', () => {
   const bundle = text(BUNDLE_REL);
   assert.equal(sha256(read(BUNDLE_REL)), BUNDLE_SHA, 'bundle 不得被本候选修改');
   assert.equal(sha256(read(BUNDLE_REL)), mod.RANDOM_TRACK_STATIC.bundleSha256);
-  assert.ok(bundle.includes('Gs=[...Us,Ws]'));
+  assert.ok(bundle.includes('Gs=[...Us,Ws];'));
+  assert.equal(bundle.includes('showCourses(Gs,tp.id,'), true, '原有赛道网格渲染入口保留');
   const start = bundle.indexOf('Us=[');
   const end = bundle.indexOf('Gs=[...Us,Ws];');
   assert.ok(start > 0 && end > start);
   const registry = bundle.slice(start, end + 'Gs=[...Us,Ws];'.length);
-  // 顶层赛道定义顺序与 id 必须仍是 3 条
+  // 当前正式注册表仍是 3 条常规赛道（本候选只读、不改注册表）
   assert.match(registry, /^Us=\[\{id:`viejo`/);
   assert.ok(registry.includes('},{id:`expreso`'));
   assert.ok(registry.includes('Ws={id:`beach`'));
   assert.equal(registry.includes('id:`ice'), false, '注册表不含冰雪候选');
   assert.equal(registry.includes('random-track'), false, 'bundle 不含本模块');
-  assert.equal(bundle.includes('showCourses(Gs,tp.id,'), true, '原有赛道选择回调仍保留（深链/故事可用）');
 });
 
 test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→随机赛道→游戏包；原入口标记不变', () => {
@@ -62,12 +64,10 @@ test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→随机�
   assert.match(html, /race-guard\.mjs".*await ready.*family-preview\.mjs.*await prepareFamilyPreview\(\).*random-track\.mjs.*await import\("\.\/assets\/index-/s);
   assert.ok(html.includes('const {installRandomTrack} = await import("./r5/random-track.mjs"); installRandomTrack();'));
   assert.equal(html.includes('data-r5-entry="./assets/index-Cam3Integrated.js"'), true);
-  // data-r5-original 保持原始未注入脚本（apply-patch --revert 仍可精确还原）
   const m = html.match(/data-r5-original="([A-Za-z0-9+/=]+)"/);
   assert.ok(m);
   assert.equal(Buffer.from(m[1], 'base64').toString('utf8'),
     '<script type="module" crossorigin src="./assets/index-C6YUYqdI.js"></script>');
-  // 除 index.html 外，docs 下任何 html 都不加载 random-track（自由探索/通行证/备份/家长页不受影响）
   for (const f of readdirSync(DOCS).filter(n => n.endsWith('.html'))) {
     if (f === 'index.html') continue;
     const h = text(f);
@@ -76,9 +76,8 @@ test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→随机�
   }
 });
 
-test('T4 自由探索与原有入口文件保持原样（内容哈希不变，未触碰 explore）', () => {
+test('T4 自由探索与原有入口文件保持原样；清单登记新模块与入口哈希', () => {
   const manifest = JSON.parse(text('production-sha256.json'));
-  // main 基线中既有探索/守卫文件的清单哈希保持不变
   const baseline = {
     'r5/race-guard.mjs': '1cb5dd5501bcdea476bbd41a34cf6baaa625721097ffaf7bfdba7a4909af5fe9',
     'r5/r5-online.mjs': 'd8f9ae2db55b44e33a768f2cf2de03d01c6c08546d408f0ec9a148071a18e17a',
@@ -109,7 +108,6 @@ test('T5 模块静态边界：零联网 / 零生产域名 / 零存档金币写�
     'indexedDB', 'document.cookie', 'localStorage', 'tcloudbase', '/v1/', 'eval(', 'new Function']) {
     assert.equal(src.includes(banned), false, '随机赛道模块不得含: ' + banned);
   }
-  // 仅使用 sessionStorage（经 safeGet/safeSet 包裹）记录上局赛道
   assert.ok(src.includes('sessionStorage'));
   assert.ok(src.includes('safeGet(storage, LAST_KEY)'));
 });
@@ -129,18 +127,13 @@ test('T6 入口模式：常规入口随机；?course= / ?chapter= 深链与故�
   assert.equal(resolveMode('?course=beach&chapter=chapter-02'), 'explicit');
   assert.equal(resolveMode('?course=beach&r5track=1'), 'auto');
   assert.equal(resolveMode('?r5track=1&course=expreso&learn=x'), 'auto');
-  assert.equal(resolveMode('?course=unknown&r5track=1'), 'explicit');
-  assert.equal(resolveMode('?course=ice-canyon&r5track=1'), 'explicit');
   assert.equal(resolveMode('?r5track=1'), 'random');
   assert.equal(resolveMode('?course=beach&chapter=chapter1&r5track=1'), 'explicit');
+  assert.equal(resolveMode('?course=../bad&r5track=1'), 'explicit');
+  assert.equal(resolveMode('?course=&r5track=1'), 'explicit');
 });
 
-test('T7 当前赛道解析与自动启动 URL 构造（保留无关参数、丢弃 chapter、编码安全）', () => {
-  assert.equal(currentTrackFromSearch(''), 'viejo');
-  assert.equal(currentTrackFromSearch('?course=expreso'), 'expreso');
-  assert.equal(currentTrackFromSearch('?course=beach'), 'beach');
-  assert.equal(currentTrackFromSearch('?course=unknown'), 'viejo');
-  assert.equal(currentTrackFromSearch('?course=ice-canyon'), 'viejo');
+test('T7 自动启动 URL 构造（保留无关参数、丢弃 chapter、编码安全）', () => {
   assert.equal(buildAutoSearch('', 'beach'), '?course=beach&r5track=1');
   const s = buildAutoSearch('?learn=https%3A%2F%2Fel.invalid%2Fv6&x=1&course=viejo&chapter=chapter-02', 'expreso');
   const q = new URLSearchParams(s.slice(1));
@@ -163,31 +156,67 @@ test('T8 抽取纯函数：等概率、连续不重复、边界/空池/非法池
   assert.equal(pickRandomTrack(['a', 'b', 'c'], 'a', () => 1), 'c');
   assert.equal(pickRandomTrack(['a', 'b', 'c'], 'a', () => NaN), 'b');
   assert.equal(pickRandomTrack(['a', 'b', 'c'], 'a', () => -3), 'b');
-  // 去重 + 上局不在池中时全池可抽
   assert.equal(pickRandomTrack(['a', 'a', 'b', 'c'], 'b', () => 0), 'a');
   assert.equal(pickRandomTrack(['a', 'b', 'c'], 'zzz', () => 0), 'a');
-  // 3000 次真实 Math.random 轨迹：永不连抽同一赛道，3 条均出现且频率合理
   let seed = 0x12345678;
-  const lcg = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 0x100000000;
-  };
+  const lcg = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 0x100000000; };
   let last = null;
-  const counts = Object.fromEntries(PLAYABLE_TRACKS.map(id => [id, 0]));
+  const counts = {a: 0, b: 0, c: 0};
   for (let i = 0; i < 3000; i++) {
-    const picked = pickRandomTrack(PLAYABLE_TRACKS, last, lcg);
-    assert.ok(PLAYABLE_TRACKS.includes(picked));
+    const picked = pickRandomTrack(['a', 'b', 'c'], last, lcg);
+    assert.ok(picked in counts);
     if (last) assert.notEqual(picked, last, '连续两局不得重复同一条赛道');
     counts[picked] += 1;
     last = picked;
   }
-  for (const id of PLAYABLE_TRACKS) {
-    assert.ok(counts[id] > 750 && counts[id] < 1250, id + ' 频率应接近均匀: ' + counts[id]);
-  }
+  for (const id of Object.keys(counts)) assert.ok(counts[id] > 750 && counts[id] < 1250, id + ' 频率应接近均匀: ' + counts[id]);
+});
+
+test('T9 注册网格读取：只取开放常规赛道；未开放/锁定/隐藏/剧情/探索/非法 id 均排除；当前赛道取 .on', () => {
+  const mk = (id, opts = {}) => {
+    const cls = new Set(['course', ...(opts.cls || [])]);
+    const dataset = {id, ...(opts.ds || {})};
+    return {
+      dataset, disabled: !!opts.disabled, hidden: !!opts.hidden, ariaDisabled: opts.aria || null,
+      classList: {contains: c => cls.has(c), add: c => cls.add(c), remove: c => cls.delete(c)},
+      getAttribute(n) {
+        if (n === 'disabled') return this.disabled ? '' : null;
+        if (n === 'hidden') return this.hidden ? '' : null;
+        if (n === 'aria-disabled') return this.ariaDisabled;
+        if (n.startsWith('data-')) { const k = n.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase()); return k in dataset ? String(dataset[k]) : null; }
+        return null;
+      },
+    };
+  };
+  assert.equal(isOpenRegularTrackButton(mk('alpha')), true);
+  assert.equal(isOpenRegularTrackButton(mk('alpha', {disabled: true})), false);
+  assert.equal(isOpenRegularTrackButton(mk('alpha', {cls: ['locked']})), false);
+  assert.equal(isOpenRegularTrackButton(mk('alpha', {hidden: true})), false);
+  assert.equal(isOpenRegularTrackButton(mk('alpha', {ds: {open: 'false'}})), false);
+  assert.equal(isOpenRegularTrackButton(mk('alpha', {aria: 'true'})), false);
+  assert.equal(isOpenRegularTrackButton(mk('alpha', {ds: {mode: 'story'}})), false);
+  assert.equal(isOpenRegularTrackButton(mk('alpha', {ds: {mode: 'explore'}})), false);
+  assert.equal(isOpenRegularTrackButton(mk('Bad Id!')), false);
+  assert.equal(isOpenRegularTrackButton(null), false);
+
+  const nodes = [
+    mk('alpha', {cls: ['on']}),
+    mk('beta'),
+    mk('gamma', {disabled: true, ds: {open: 'false'}}),
+    mk('story-1', {ds: {mode: 'story'}}),
+    mk('explore-1', {cls: ['explore']}),
+    mk('beta'),
+    mk('delta', {ds: {mode: 'explore'}}),
+  ];
+  const grid = {querySelectorAll: sel => (sel === '.course[data-id]' ? nodes : [])};
+  assert.deepEqual(readTrackPool(grid), ['alpha', 'beta']);
+  assert.equal(readCurrentTrack(grid), 'alpha');
+  assert.deepEqual(readTrackPool(null), []);
+  assert.equal(readCurrentTrack({querySelectorAll() { throw new Error('x'); }}), null);
 });
 
 /* ------------------------------------------------------------------ */
-/* 3. 伪 DOM 行为：点击拦截、同赛道直达、跨赛道跳转、自动启动、深链不动  */
+/* 3. 伪 DOM 行为：真实游戏回调 + 动态注册表                            */
 /* ------------------------------------------------------------------ */
 
 function classListOf(initial = []) {
@@ -199,8 +228,10 @@ function classListOf(initial = []) {
   };
 }
 
-function makeEnv({search = '', storageData = {}, rng = () => 0} = {}) {
-  const ui = {courseSelectShown: 0, selectShown: 0, raceStarted: 0, navs: []};
+/** registry: [{id, open=true, mode='regular'}] — 模拟游戏正式注册表；渲染到游戏自己的 #courseGrid。 */
+function makeEnv({search = '', storageData = {}, rng = () => 0, registry = REAL3} = {}) {
+  const reg = registry.map(r => typeof r === 'string' ? {id: r} : r);
+  const ui = {courseSelectShown: 0, selectShown: 0, raceStarted: 0, navs: [], gridRenders: []};
   const winListeners = {};
   const storageMap = new Map(Object.entries(storageData));
   const storage = {
@@ -210,40 +241,61 @@ function makeEnv({search = '', storageData = {}, rng = () => 0} = {}) {
   };
   const docEl = {dataset: {}, classList: classListOf()};
   const clickCaps = [];
-  const courseButtons = new Map();
+  let courseButtons = [];
   const title = {id: 'title', classList: classListOf()};
   const select = {id: 'select', classList: classListOf(['hidden'])};
   const courseSelect = {id: 'courseSelect', classList: classListOf(['hidden'])};
 
-  function showSelect() {
-    select.classList.remove('hidden');
-    ui.selectShown += 1;
+  function showSelect() { select.classList.remove('hidden'); ui.selectShown += 1; }
+
+  // 与构建产物 Ks() 一致：未知/缺失回落注册表第一条
+  function ks(srch) {
+    const id = new URLSearchParams(srch).get('course');
+    return reg.some(r => r.id === id) ? id : (reg[0] ? reg[0].id : null);
   }
-  function showCourses(currentId, cb) {
+  const loadedTpId = ks(search);
+
+  function showCourses(tpId, cb) {
     ui.courseSelectShown += 1;
     courseSelect.classList.remove('hidden');
-    courseButtons.clear();
-    for (const id of ['viejo', 'expreso', 'beach']) {
+    courseButtons = [];
+    for (const r of reg) {
+      const isOpen = r.open !== false;
+      const cls = ['course'];
+      const ds = {id: r.id};
+      if (r.id === tpId) cls.push('on');
+      if (r.mode === 'story' || r.mode === 'explore' || r.mode === 'free') { cls.push(r.mode); ds.mode = r.mode; }
       const b = {
-        id: '',
-        dataset: {id},
-        classList: classListOf(id === currentId ? ['course', 'on'] : ['course']),
+        id: '', disabled: !isOpen, hidden: r.hidden === true, ariaDisabled: r.ariaDisabled === 'true' ? 'true' : null,
+        dataset: ds, classList: classListOf(cls),
+        getAttribute(n) {
+          if (n === 'disabled') return this.disabled ? '' : null;
+          if (n === 'hidden') return this.hidden ? '' : null;
+          if (n === 'aria-disabled') return this.ariaDisabled;
+          if (n === 'data-open') return isOpen ? 'true' : 'false';
+          if (n === 'data-mode') return ds.mode || null;
+          return null;
+        },
         closest: () => null,
-        click() { dispatchClick(b); },
+        click() { return dispatchClick(b); },
       };
+      if (!isOpen) { b.classList.add('locked'); b.dataset.open = 'false'; }
       b.onclick = () => {
+        if (!isOpen) return;
         courseSelect.classList.add('hidden');
-        cb(id);
+        cb(r.id);
       };
-      courseButtons.set(id, b);
+      courseButtons.push(b);
     }
+    ui.gridRenders.push({tpId, ids: courseButtons.map(b => b.dataset.id)});
   }
   const courseGrid = {
     id: 'courseGrid',
+    querySelectorAll(sel) { return sel === '.course[data-id]' ? courseButtons.slice() : []; },
     querySelector(sel) {
       const m = /^\.course\[data-id="([a-z0-9_-]+)"\]$/.exec(sel);
       if (!m) return null;
-      return courseButtons.get(m[1]) || null;
+      return courseButtons.find(b => b.dataset.id === m[1]) || null;
     },
   };
   const playBtn = {
@@ -252,8 +304,6 @@ function makeEnv({search = '', storageData = {}, rng = () => 0} = {}) {
     closest(sel) { return sel === '#playBtn' ? playBtn : null; },
     click() { return dispatchClick(playBtn); },
   };
-  // 游戏包在主模块求值时只计算一次 tp = Ks(初始 course)，之后 URL 清理/不重载都不会改变它
-  const loadedTpId = currentTrackFromSearch(search);
   // 游戏原有「开始游戏」：隐藏标题 → rm() → showCourses(Gs, tp.id, cb)
   playBtn.onclick = () => {
     title.classList.add('hidden');
@@ -268,13 +318,9 @@ function makeEnv({search = '', storageData = {}, rng = () => 0} = {}) {
   const doc = {
     documentElement: docEl,
     getElementById: id => byId[id] || null,
-    addEventListener(type, fn, capture) {
-      if (type === 'click' && capture) clickCaps.push(fn);
-    },
+    addEventListener(type, fn, capture) { if (type === 'click' && capture) clickCaps.push(fn); },
     removeEventListener(type, fn, capture) {
-      if (type === 'click' && capture) {
-        const i = clickCaps.indexOf(fn); if (i >= 0) clickCaps.splice(i, 1);
-      }
+      if (type === 'click' && capture) { const i = clickCaps.indexOf(fn); if (i >= 0) clickCaps.splice(i, 1); }
     },
   };
 
@@ -320,17 +366,20 @@ function makeEnv({search = '', storageData = {}, rng = () => 0} = {}) {
     get courseButtons() { return courseButtons; }};
 }
 
-test('T9 常规入口·抽中当前赛道：不走选择赛道界面，直接进入选车手/发车', () => {
-  const env = makeEnv({search: '', storageData: {[LAST_KEY]: 'expreso'}, rng: () => 0}); // 排除 expreso → [viejo,beach] → 0 → viejo(当前)
+test('T10 当前 3 条注册赛道·抽中当前赛道：不显示选择界面，直接进原选车手；池取自真实网格', () => {
+  const env = makeEnv({search: '', storageData: {[LAST_KEY]: 'expreso'}, rng: () => 0}); // 排除 expreso → [viejo,beach] → viejo(当前)
   const state = env.install();
   assert.equal(state.mode, 'random');
+  assert.deepEqual(state.pool, [], '安装时不硬编码预置池，点击时再从游戏网格读取');
   const r = env.dispatchClick(env.playBtn);
   assert.equal(r.prevented, true);
   assert.equal(r.stopped, true);
-  assert.equal(env.ui.navs.length, 0, '抽中当前赛道不应整页跳转');
-  assert.equal(env.ui.courseSelectShown, 1, '仅短暂复用原 showCourses 渲染');
-  assert.equal(env.courseSelect.classList.contains('hidden'), true, '选择赛道界面最终必须保持隐藏');
-  assert.equal(env.ui.selectShown, 1, '直接进入原选车手界面');
+  assert.deepEqual(state.pool, ['viejo', 'expreso', 'beach']);
+  assert.equal(state.loadedTrack, 'viejo');
+  assert.equal(env.ui.navs.length, 0);
+  assert.equal(env.ui.courseSelectShown, 1);
+  assert.equal(env.courseSelect.classList.contains('hidden'), true);
+  assert.equal(env.ui.selectShown, 1);
   assert.equal(env.title.classList.contains('hidden'), true);
   assert.equal(state.draws, 1);
   assert.equal(state.chosen, 'viejo');
@@ -338,22 +387,22 @@ test('T9 常规入口·抽中当前赛道：不走选择赛道界面，直接进
   assert.equal(env.storageMap.get(LAST_KEY), 'viejo');
 });
 
-test('T10 常规入口·抽中其他赛道：整页走原 ?course= 机制并清理 URL；上局抽中者不重复', () => {
-  const env = makeEnv({search: '', storageData: {[LAST_KEY]: 'viejo'}, rng: () => 0}); // 排除 viejo → [expreso,beach] → expreso
+test('T11 当前 3 条·抽中其他赛道：整页走原 ?course= 机制并清理页面状态；上局抽中者不重复', () => {
+  const env = makeEnv({search: '', storageData: {[LAST_KEY]: 'viejo'}, rng: () => 0}); // 排除 viejo → expreso
   const state = env.install();
   env.dispatchClick(env.playBtn);
   assert.deepEqual(env.ui.navs, ['?course=expreso&r5track=1']);
-  assert.equal(env.ui.courseSelectShown, 0, '不得显示选择赛道界面');
-  assert.equal(env.ui.selectShown, 0);
+  assert.equal(env.ui.courseSelectShown, 1);
+  assert.equal(env.courseSelect.classList.contains('hidden'), true);
+  assert.equal(env.title.classList.contains('hidden'), false, '整页切换期间恢复标题，避免空白');
   assert.equal(env.docEl.dataset.r5RandomTrack, 'expreso');
   assert.equal(env.storageMap.get(LAST_KEY), 'expreso');
   assert.equal(state.status, 'NAVIGATING_TO_RANDOM_TRACK');
 });
 
-test('T11 自动启动（r5track=1）：不二次抽取、直接进入抽中赛道、清理 URL 后下次开始恢复随机', () => {
+test('T12 自动启动（r5track=1）：读取网格 .on 直接进入实际加载赛道、不二次抽取、清 URL 后恢复随机', () => {
   const env = makeEnv({search: '?course=expreso&r5track=1', storageData: {[LAST_KEY]: 'expreso'}, rng: () => 0});
   const state = env.install();
-  // 伪 DOM 的标题按钮在安装时已就绪，自动启动会在 install 内同步完成（真实浏览器由轮询等待 bundle 就绪）
   assert.equal(state.autoStarted, true);
   assert.equal(state.draws, 0, '自动启动不得二次随机抽取');
   assert.equal(env.ui.selectShown, 1);
@@ -362,56 +411,52 @@ test('T11 自动启动（r5track=1）：不二次抽取、直接进入抽中赛�
   assert.equal(state.status, 'AUTO_STARTED');
   assert.equal(env.win.location.search, '', '自动启动后应清理 course/r5track，保留普通 URL');
   assert.equal(env.docEl.dataset.r5RandomTrack, 'expreso');
-  assert.equal(env.intervals.size, 0, '自动启动后应停止轮询');
-  assert.equal(state.mode, 'random', '自动启动完成后恢复常规随机模式');
-  assert.equal(state.loadedTrack, 'expreso', 'load 时固化的实际加载赛道不因 URL 清理而变成 viejo');
-  // 回到标题（模拟一局结束后游戏内 #homeBtn → $p() → nm()，不整页重载，tp.id 仍为 expreso）：
-  // 再次点开始 → 抽中 viejo ≠ 实际加载的 expreso → 必须整页走 ?course=viejo&r5track=1 自动启动，
-  // 不能误判成同页直达（旧实现按清理后的空 search 推定为 viejo，会误走同页直达并在游戏内回调里无 r5track 跳回选择界面）。
+  assert.deepEqual(state.pool, ['viejo', 'expreso', 'beach']);
+  assert.equal(env.intervals.size, 0);
+  assert.equal(state.mode, 'random');
+  assert.equal(state.loadedTrack, 'expreso');
+  // 回到标题（游戏内返回首页不重载，tp.id 仍 expreso）：再次点开始，抽中 viejo ≠ 实际加载 expreso → 必须整页切换
   env.title.classList.remove('hidden');
   env.select.classList.add('hidden');
   const r = env.dispatchClick(env.playBtn);
   assert.equal(r.stopped, true);
-  assert.equal(env.docEl.dataset.r5RandomTrack, 'viejo', '排除上局 expreso 后 rand=0 命中 viejo');
-  assert.deepEqual(env.ui.navs.filter(Boolean), ['?course=viejo&r5track=1'], '抽中非当前加载赛道必须带 r5track=1 整页切换');
-  assert.equal(env.ui.selectShown, 1, '不得误入同页直达');
+  assert.equal(env.docEl.dataset.r5RandomTrack, 'viejo');
+  assert.deepEqual(env.ui.navs.filter(Boolean), ['?course=viejo&r5track=1']);
+  assert.equal(env.ui.selectShown, 1);
   assert.equal(env.courseSelect.classList.contains('hidden'), true);
   assert.equal(state.status, 'NAVIGATING_TO_RANDOM_TRACK');
   assert.equal(state.draws, 1);
 });
 
-test('T11c 非默认赛道自动启动后游戏内返回标题（无重载）：抽中实际已加载同赛道时仍走同页直达', () => {
+test('T13 非默认赛道自动启动后返回标题（无重载、URL 已清空）：抽中实际已加载同赛道仍同页直达', () => {
   const env = makeEnv({search: '?course=expreso&r5track=1', storageData: {[LAST_KEY]: 'expreso'}});
   const state = env.install();
   assert.equal(state.autoStarted, true);
   assert.equal(state.loadedTrack, 'expreso');
-  assert.equal(env.win.location.search, '', 'finishAuto 已清理 URL');
+  assert.equal(env.win.location.search, '');
   env.title.classList.remove('hidden');
   env.select.classList.add('hidden');
-  // 人为让上局记忆=viejo：池 [expreso,beach] → rand 0 → expreso === loadedTrack
-  env.storageMap.set(LAST_KEY, 'viejo');
+  env.storageMap.set(LAST_KEY, 'viejo'); // 池排除 viejo → [expreso,beach] → rand0 → expreso === loaded
   const beforeSelect = env.ui.selectShown;
   const r = env.dispatchClick(env.playBtn);
   assert.equal(r.stopped, true);
   assert.equal(state.chosen, 'expreso');
   assert.equal(env.ui.navs.filter(Boolean).length, 0, '抽中实际加载赛道应同页直达，无需整页跳转');
-  assert.equal(env.ui.selectShown, beforeSelect + 1, '直接进入选车手界面');
+  assert.equal(env.ui.selectShown, beforeSelect + 1);
   assert.equal(state.status, 'RANDOM_STARTED');
   assert.equal(env.courseSelect.classList.contains('hidden'), true);
-  assert.equal(state.loadedTrack, 'expreso', '同页直达后加载赛道不变');
+  assert.equal(state.loadedTrack, 'expreso');
 });
 
-test('T11b 自动启动等待 bundle 就绪（真实入口时序：模块先安装，游戏 UI 稍后出现）', () => {
+test('T14 自动启动等待游戏 UI 就绪（真实入口时序：模块先安装、游戏按钮稍后出现）', () => {
   const env = makeEnv({search: '?course=expreso&r5track=1', storageData: {[LAST_KEY]: 'expreso'}});
-  const origTitle = env.doc.getElementById('title');
-  const origBtn = env.doc.getElementById('playBtn');
   const map = env.doc.getElementById.bind(env.doc);
   env.doc.getElementById = id => (id === 'title' || id === 'playBtn') ? null : map(id);
   const state = env.install();
   assert.equal(state.mode, 'auto');
   assert.equal(state.status, 'AUTOSTART_WAITING');
   assert.equal(state.autoStarted, false);
-  assert.ok(env.intervals.size >= 1, '应轮询等待游戏标题按钮');
+  assert.ok(env.intervals.size >= 1);
   env.doc.getElementById = map;
   env.win.flushIntervals();
   assert.equal(state.autoStarted, true);
@@ -420,10 +465,9 @@ test('T11b 自动启动等待 bundle 就绪（真实入口时序：模块先安�
   assert.equal(env.docEl.dataset.r5RandomTrack, 'expreso');
   assert.equal(env.win.location.search, '');
   assert.equal(env.intervals.size, 0);
-  assert.ok(origTitle && origBtn);
 });
 
-test('T12 深链 ?course= / 故事 ?chapter= 完全保持原行为（不拦截、不抽取、不写记录）', () => {
+test('T15 深链 ?course= / 故事 ?chapter= 完全保持原行为（不拦截、不抽取、不写记录）', () => {
   for (const search of ['?course=expreso', '?chapter=chapter-02', '?course=beach&chapter=chapter-02']) {
     const env = makeEnv({search});
     const state = env.install();
@@ -438,74 +482,123 @@ test('T12 深链 ?course= / 故事 ?chapter= 完全保持原行为（不拦截�
   }
 });
 
-test('T13 抽中当前 beach 时沿用原发车分支（直接开赛）；UI 缺失时安全降级不困住用户', () => {
-  // 当前 beach 需通过 explicit 进入后手动设置 location 为 auto/random 场景：用随机模式初始 search=course 不适用，
-  // 改为存储 last 排除 viejo/expreso 使 rand=0 命中 beach，但 current 只能是 viejo（无 course）。因此直接测 beach 自动启动路径：
+test('T16 beach 自动启动沿用原发车分支；池为空/全未开放时安全降级不困住用户', () => {
   const env = makeEnv({search: '?course=beach&r5track=1'});
   const state = env.install();
   env.win.flushIntervals();
-  assert.equal(env.ui.raceStarted, 1, 'beach 走原 jp.includes 直达发车分支');
+  assert.equal(env.ui.raceStarted, 1, 'beach 走原直达发车分支');
   assert.equal(env.ui.selectShown, 0);
   assert.equal(state.status, 'AUTO_STARTED');
 
-  // 降级：赛道网格为空（模拟 UI 变更）→ 不抛错、不隐藏选择界面、不伪造完成
-  const env2 = makeEnv({search: '', storageData: {[LAST_KEY]: 'expreso'}, rng: () => 0});
+  // 降级 1：网格无任何可抽赛道（全部未开放）→ 不抛错、保留原选择界面、不伪造完成
+  const env2 = makeEnv({search: '', storageData: {[LAST_KEY]: 'expreso'}, rng: () => 0,
+    registry: [{id: 'a1', open: false}, {id: 'b2', open: false}]});
   const st2 = env2.install();
-  const grid = env2.doc.getElementById('courseGrid');
-  const origQS = grid.querySelector;
-  grid.querySelector = () => null;
   assert.doesNotThrow(() => env2.dispatchClick(env2.playBtn));
   assert.equal(st2.status, 'FALLBACK_SELECT');
-  assert.equal(env2.courseSelect.classList.contains('hidden'), false, '降级时保留原选择界面供用户继续');
-  grid.querySelector = origQS;
+  assert.equal(st2.chosen, null);
+  assert.equal(env2.courseSelect.classList.contains('hidden'), false, '降级时保留原选择界面');
+  assert.equal(env2.ui.navs.length, 0);
+  assert.equal(env2.storageMap.get(LAST_KEY), 'expreso', '降级不写新抽取记录');
+  assert.deepEqual(st2.pool, []);
 });
 
-test('T14 幂等安装、存储异常容错与 dispose 卸载', () => {
+test('T17 模拟新增第 4 条「注册且开放」常规赛道：自动进入随机池，可被抽中并真实切换加载；无需改抽图逻辑', () => {
+  const reg4 = [...REAL3, {id: 'desert'}];
+  // 池出现第 4 条
+  const env = makeEnv({search: '', storageData: {[LAST_KEY]: 'viejo'}, rng: () => 0.99, registry: reg4});
+  const state = env.install();
+  env.dispatchClick(env.playBtn);
+  assert.deepEqual(state.pool, ['viejo', 'expreso', 'beach', 'desert'], '第 4 条注册开放即自动入池');
+  // 排除 viejo → [expreso,beach,desert]，0.99 → desert
+  assert.equal(state.chosen, 'desert');
+  assert.deepEqual(env.ui.navs, ['?course=desert&r5track=1']);
+  // 下一局真实以 ?course=desert&r5track=1 加载 → 自动启动进入 desert（.on=desert），实际加载=抽中
+  const env2 = makeEnv({search: env.ui.navs[0], storageData: {[LAST_KEY]: 'desert'}, rng: () => 0.99, registry: reg4});
+  const st2 = env2.install();
+  assert.equal(st2.autoStarted, true);
+  assert.equal(st2.loadedTrack, 'desert');
+  assert.equal(env2.docEl.dataset.r5RandomTrack, 'desert');
+  assert.equal(st2.status, 'AUTO_STARTED');
+  assert.equal(env2.win.location.search, '');
+  // 返回标题不重载，再强制抽中 desert（last=viejo → 池[expreso,beach,desert] → 0.99 → desert）→ 同页直达
+  env2.title.classList.remove('hidden');
+  env2.select.classList.add('hidden');
+  env2.storage.setItem(LAST_KEY, 'viejo');
+  const env2b = env2; // rng 仍 0.99
+  env2b.dispatchClick(env2b.playBtn);
+  assert.equal(env2b.ui.navs.filter(Boolean).length, 0, '抽中实际加载的第 4 条应同页直达');
+  assert.equal(st2.chosen, 'desert');
+  assert.equal(st2.status, 'RANDOM_STARTED');
+  assert.equal(env2b.ui.selectShown, 2, '同页直达进入原选车手');
+  // 30 局跨页连续：4 条都出现、永不连续重复、只可能抽到注册开放的 4 条
+  let last = null; const seen = new Set(); let seed = 0x0BADF00D;
+  const lcg = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 0x100000000; };
+  for (let i = 0; i < 60; i++) {
+    const startsAt = last ? '?course=' + last + '&r5track=1' : '';
+    const e = makeEnv({search: startsAt, storageData: last ? {[LAST_KEY]: last} : {}, rng: lcg, registry: reg4});
+    const s = e.install();
+    assert.equal(s.autoStarted, !!last);
+    e.title.classList.remove('hidden');
+    e.select.classList.add('hidden');
+    e.dispatchClick(e.playBtn);
+    const chosen = s.last;
+    assert.ok(['viejo', 'expreso', 'beach', 'desert'].includes(chosen));
+    if (last) assert.notEqual(chosen, last, '第 ' + i + ' 局不得与上局重复');
+    assert.equal(s.draws, 1);
+    seen.add(chosen);
+    last = chosen;
+  }
+  assert.deepEqual([...seen].sort(), ['beach', 'desert', 'expreso', 'viejo'], '60 局内 4 条均出现过');
+});
+
+test('T18 模拟新增第 4 条「已注册但未开放」：disabled/locked/data-open=false 均不入池、永不抽中', () => {
+  const cases = [
+    {id: 'moon', open: false},
+    {id: 'moon', open: true, hidden: true},
+    {id: 'moon', open: true, ariaDisabled: 'true'},
+  ];
+  for (const moon of cases) {
+    const reg = [...REAL3, moon];
+    let seenMoon = false;
+    let seed = 0x13572468;
+    const lcg = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 0x100000000; };
+    for (let i = 0; i < 40; i++) {
+      const env = makeEnv({search: '', storageData: {}, rng: lcg, registry: reg});
+      const state = env.install();
+      env.dispatchClick(env.playBtn);
+      assert.deepEqual(state.pool, ['viejo', 'expreso', 'beach'], '未开放赛道不得入池');
+      assert.ok(['viejo', 'expreso', 'beach'].includes(state.chosen));
+      if (state.chosen === 'moon') seenMoon = true;
+    }
+    assert.equal(seenMoon, false, '未开放赛道永不被抽中');
+  }
+  // 其余两条正常开放 + 一条未开放：仍只在开放集合内不重复抽取
+  const env = makeEnv({registry: [{id: 'p1'}, {id: 'p2', open: false}, {id: 'p3'}, {id: 'p4', mode: 'story'}, {id: 'p5', mode: 'explore'}]});
+  const st = env.install();
+  env.dispatchClick(env.playBtn);
+  assert.deepEqual(st.pool, ['p1', 'p3'], '只含注册开放的常规赛道（排除未开放/剧情/探索）');
+});
+
+test('T19 幂等安装、存储异常容错与 dispose 卸载', () => {
   const env = makeEnv({search: '', rng: () => 0.99});
   const a = env.install();
   const b = env.install();
-  assert.equal(a, b, '重复安装返回同一回执');
+  assert.equal(a, b);
   assert.equal(env.docEl.dataset.r5RandomTrackInstalled, '1');
   env.dispatchClick(env.playBtn);
   assert.equal(a.draws, 1, '重复安装不得重复绑定监听（只抽 1 次）');
   assert.equal(env.docEl.dataset.r5RandomTrack, 'beach');
   a.dispose();
   assert.equal(env.docEl.dataset.r5RandomTrackInstalled, undefined);
-  // 卸载后不再拦截
   env.title.classList.remove('hidden');
   const r = env.dispatchClick(env.playBtn);
   assert.equal(r.stopped, false);
 
-  // storage.getItem/setItem 抛异常仍能工作（仅失去不重复记忆）
   const env2 = makeEnv({search: '', rng: () => 0});
   const badStorage = {getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }};
   const st = env2.install({storage: badStorage});
   assert.doesNotThrow(() => env2.dispatchClick(env2.playBtn));
   assert.equal(st.chosen, 'viejo');
   assert.equal(st.status, 'RANDOM_STARTED');
-});
-
-test('T15 连续 30 局（跨整页导航会话）永不连续抽中同一条赛道，且只抽 3 条已完成赛道', () => {
-  let last = null;
-  const seen = new Set();
-  let seed = 0x0BADF00D;
-  const lcg = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 0x100000000; };
-  for (let i = 0; i < 30; i++) {
-    // 模拟上一局抽中 last 后整页重载：URL 变为 ?course=last&r5track=1 → 自动进入该赛道 → 回到标题 → 再次点开始
-    const startsAt = last ? '?course=' + last + '&r5track=1' : '';
-    const env = makeEnv({search: startsAt, storageData: last ? {[LAST_KEY]: last} : {}, rng: lcg});
-    const state = env.install();
-    assert.equal(state.autoStarted, !!last, '第 ' + i + ' 局自动启动状态');
-    env.title.classList.remove('hidden');
-    env.select.classList.add('hidden');
-    const before = state.draws;
-    env.dispatchClick(env.playBtn);
-    const chosen = state.last;
-    assert.ok(PLAYABLE_TRACKS.includes(chosen), '只抽白名单赛道');
-    if (last) assert.notEqual(chosen, last, '第 ' + i + ' 局不得与上局重复');
-    assert.equal(state.draws, before + 1);
-    seen.add(chosen);
-    last = chosen;
-  }
-  assert.deepEqual([...seen].sort(), [...PLAYABLE_TRACKS].sort(), '30 局内 3 条赛道均出现过');
 });

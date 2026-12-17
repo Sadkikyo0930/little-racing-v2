@@ -8,7 +8,7 @@
  *      · 抽中其他赛道（expreso / beach）→ 走游戏原 ?course= 整页切换 + r5track=1 自动启动，
  *        自动启动待 bundle 就绪后完成，清理 URL，进入原选车手/发车流程；
  *      · 选择赛道界面在同一任务内完成隐藏：rAF 逐帧采样 0 帧可见；
- *      · 连续抽取排除上一局赛道，只抽白名单 3 条（冰雪/未完工不在池内）。
+ *      · 连续抽取排除上一局赛道；池直接读取游戏正式注册表渲染出的开放常规赛道（无固定名单）。
  *   2. 显式深链 ?course=expreso：保持原行为，仍显示原「选择赛道」界面，不抽取不写记录。
  *   3. 故事入口 ?chapter=chapter-02：原逻辑重定向到 ?course=viejo 后保持显式模式（不随机）。
  *   4. 自由探索页面/原入口资源零触碰（服务端静态响应内容核对）。
@@ -125,6 +125,68 @@ function servedIndexHtml() {
   return indexHtmlCache;
 }
 
+// 动态注册表模拟夹具：仅隔离 e2e 使用；复用真实 docs/r5/random-track.mjs 与真实浏览器 DOM 事件，
+// 用一个最小「游戏」实现与正式构建相同的 showCourses(注册表, tp.id, cb) → #courseGrid 渲染/回调契约，
+// 模拟新增第 4 条常规赛道的「注册且开放」/「已注册但未开放」两种情况（不改任何正式 bundle）。
+function dynamicHarnessHtml() {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>dynamic-registry-harness</title>
+<style>.hidden{display:none}</style></head><body>
+<div id="title"><button id="playBtn" type="button">开始游戏</button></div>
+<div id="select" class="hidden"><button class="char" data-i="0">车手</button></div>
+<div id="courseSelect" class="hidden"><div id="courseGrid"></div></div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var sim=q.get('sim')||'current3';
+  var reg=[{id:'viejo',open:true},{id:'expreso',open:true},{id:'beach',open:true}];
+  if(sim==='4open') reg.push({id:'desert',open:true});
+  if(sim==='4closed') reg.push({id:'moon',open:false});
+  window.__SIM_REG__=reg.map(function(r){return r.id+(r.open===false?':closed':'');});
+  function ks(s){var p=new URLSearchParams(s).get('course');for(var i=0;i<reg.length;i++){if(reg[i].id===p)return p;}return reg[0].id;}
+  var tpId=ks(location.search);
+  window.__SIM_TP__=tpId;
+  window.__SIM_STARTED__=0; window.__SIM_LOADED__=null; window.__SIM_SHOWSELECT__=0;
+  var title=document.getElementById('title'),select=document.getElementById('select'),
+      courseSelect=document.getElementById('courseSelect'),grid=document.getElementById('courseGrid'),
+      playBtn=document.getElementById('playBtn');
+  function showCourses(tp,cb){
+    courseSelect.classList.remove('hidden');
+    grid.innerHTML='';
+    reg.forEach(function(r){
+      var b=document.createElement('button');
+      b.className='course'+(r.id===tp?' on':'');
+      b.dataset.id=r.id;
+      b.type='button';
+      if(r.open===false){b.disabled=true;b.classList.add('locked');b.dataset.open='false';}
+      b.textContent=r.id;
+      b.onclick=function(){
+        if(r.open===false)return;
+        courseSelect.classList.add('hidden');
+        cb(r.id);
+      };
+      grid.appendChild(b);
+    });
+  }
+  playBtn.onclick=function(){
+    title.classList.add('hidden');
+    showCourses(tpId,function(e){
+      if(e!==tpId){ location.search='?course='+encodeURIComponent(e)+(sim!=='current3'?'&sim='+encodeURIComponent(sim):''); return; }
+      window.__SIM_STARTED__++;
+      window.__SIM_LOADED__=e;
+      select.classList.remove('hidden');
+    });
+  };
+})();
+</script>
+<script type="module">
+import {installRandomTrack} from './r5/random-track.mjs';
+const st=installRandomTrack();
+window.__HARNESS_READY__=true;
+window.__HARNESS_STATE__=st;
+</script>
+</body></html>`;
+}
+
 function readBody(req) {
   return new Promise(resolve => { let raw = ''; req.on('data', c => { raw += c; }); req.on('end', () => resolve(raw)); });
 }
@@ -149,6 +211,11 @@ function startServer() {
         if (rel.endsWith('/')) rel += 'index.html';
         if (rel === 'index.html') {
           const body = Buffer.from(servedIndexHtml(), 'utf8');
+          res.writeHead(200, {'content-type': MIME['.html'], 'content-length': body.length, 'cache-control': 'no-store'});
+          res.end(body); return;
+        }
+        if (rel === '__dynamic_harness.html') {
+          const body = Buffer.from(dynamicHarnessHtml(), 'utf8');
           res.writeHead(200, {'content-type': MIME['.html'], 'content-length': body.length, 'cache-control': 'no-store'});
           res.end(body); return;
         }
@@ -342,8 +409,8 @@ async function main() {
       gameStarted: window.__R5_GAME_STARTED__ === true || !!document.getElementById('playBtn'),
       bundleSame: true,
     }));
-    check('S1.0 真实入口加载：模块已安装(random) / 池 3 条 / 标题可见 / 选择赛道初始隐藏',
-      init.mode === 'random' && init.pool.join(',') === 'viejo,expreso,beach' && init.titleVisible &&
+    check('S1.0 真实入口加载：模块已安装(random) / 不预置固定池(点击时读游戏网格) / 标题可见 / 选择赛道初始隐藏',
+      init.mode === 'random' && Array.isArray(init.pool) && init.pool.length === 0 && init.titleVisible &&
       init.courseVisible === false && init.search === '' && init.gameStarted,
       init);
 
@@ -417,15 +484,17 @@ async function main() {
         racing: document.documentElement.classList.contains('in-race'),
         titleHidden: document.getElementById('title').classList.contains('hidden'),
         rt: window.__R5_RANDOM_TRACK__ ? {mode: window.__R5_RANDOM_TRACK__.mode, draws: window.__R5_RANDOM_TRACK__.draws,
-          autoStarted: window.__R5_RANDOM_TRACK__.autoStarted, status: window.__R5_RANDOM_TRACK__.status} : null,
+          autoStarted: window.__R5_RANDOM_TRACK__.autoStarted, status: window.__R5_RANDOM_TRACK__.status,
+          pool: window.__R5_RANDOM_TRACK__.pool.slice(), loadedTrack: window.__R5_RANDOM_TRACK__.loadedTrack} : null,
         p: window.__R5P__ ? {prodRerouted: window.__R5P__.prodRerouted, externalBlocked: window.__R5P__.externalBlocked.slice(),
           localRequests: window.__R5P__.localRequests} : null,
       }));
       const newNavs = navs.slice(beforeNavCount);
       const navWithTrack = newNavs.some(x => x.includes('r5track=1') && x.includes('course=' + step.expect));
+      const poolFromGameGrid = after.rt && after.rt.pool.join(',') === 'viejo,expreso,beach';
       const okStep = after.chosen === step.expect && (!lastChosen || after.chosen !== lastChosen) &&
         after.courseVisible === false && after.titleHidden === true && after.search === '' &&
-        after.last === step.expect && after.visCourseFrames === 0 &&
+        after.last === step.expect && after.visCourseFrames === 0 && poolFromGameGrid &&
         (step.expectNav ? navWithTrack : newNavs.length === 0) &&
         (after.selectVisible || after.racing);
       check('S1.' + (i + 1) + ' ' + step.label + ' → 抽中 ' + step.expect + '（选择赛道 0 帧可见）', okStep,
@@ -742,6 +811,99 @@ async function main() {
       results.realMenuFlow = {...realFlow, errors: errors5, navs: navs5, loads: loads5, gateStarts: startCount(), gateLogCount: gateLog.length};
     } finally {
       await ctx5.close().catch(() => {});
+    }
+
+    /* ---------------- S6：动态注册表（老板 7798996399）真实 Chromium DOM 夹具 ----------------
+       复用真实 docs/r5/random-track.mjs；最小假游戏遵守与正式构建相同的注册表 → #courseGrid 渲染契约。
+       S6.1 模拟新增第 4 条「注册且开放」(desert)：自动入池、可抽中、真实跳转并加载 desert（与抽中一致）。
+       S6.2 模拟新增第 4 条「已注册但未开放」(moon)：永不入池、永不抽中，池仍 3 条。               */
+    const ctx6 = await makeContext({viewport: {width: 900, height: 600}});
+    const page6 = await ctx6.newPage();
+    const errors6 = [];
+    page6.on('pageerror', e => errors6.push(String(e && e.message || e).slice(0, 200)));
+    const harnessBase = base + '__dynamic_harness.html';
+    const harnessState = p => p.evaluate(() => {
+      const rt = window.__R5_RANDOM_TRACK__;
+      return {
+        search: location.search,
+        ready: window.__HARNESS_READY__ === true,
+        rt: rt ? {mode: rt.mode, status: rt.status, chosen: rt.chosen, last: rt.last, draws: rt.draws,
+          loadedTrack: rt.loadedTrack, autoStarted: rt.autoStarted, pool: rt.pool.slice(), version: rt.version} : null,
+        ds: document.documentElement.dataset.r5RandomTrack || null,
+        started: window.__SIM_STARTED__, loaded: window.__SIM_LOADED__,
+        reg: window.__SIM_REG__, tp: window.__SIM_TP__,
+        courseVisible: !document.getElementById('courseSelect').classList.contains('hidden'),
+        selectVisible: !document.getElementById('select').classList.contains('hidden'),
+        titleHidden: document.getElementById('title').classList.contains('hidden'),
+      };
+    });
+    try {
+      // S6.1 第 4 条注册且开放
+      await page6.goto(harnessBase + '?sim=4open', {waitUntil: 'domcontentloaded', timeout: 60000});
+      await page6.waitForFunction(() => window.__HARNESS_READY__ === true, null, {timeout: 15000});
+      await page6.evaluate(() => { sessionStorage.setItem('r5.randomTrack.last', 'viejo'); Math.random = () => 0.99; });
+      await page6.click('#playBtn');
+      await page6.waitForURL(u => u.search.includes('course=desert') && u.search.includes('r5track=1'), {timeout: 15000, waitUntil: 'commit'});
+      await page6.waitForLoadState('domcontentloaded').catch(() => {});
+      await page6.waitForFunction(() => {
+        const rt = window.__R5_RANDOM_TRACK__;
+        return !!(rt && rt.autoStarted && location.search.indexOf('course=') < 0 && document.documentElement.dataset.r5RandomTrack === 'desert');
+      }, null, {timeout: 15000});
+      await page6.evaluate(() => { window.__S6_DOC__ = 'D4-desert'; });
+      const O1 = await harnessState(page6);
+      // 返回标题（不重载，tp 仍 desert）再抽一次：last=viejo → 排除 viejo 后 0.99 → desert === loaded → 同页直达
+      await page6.evaluate(() => {
+        document.getElementById('title').classList.remove('hidden');
+        document.getElementById('select').classList.add('hidden');
+        sessionStorage.setItem('r5.randomTrack.last', 'viejo');
+        Math.random = () => 0.99;
+      });
+      const marchBefore = await page6.evaluate(() => ({started: window.__SIM_STARTED__, doc: window.__S6_DOC__}));
+      await page6.click('#playBtn');
+      await page6.waitForFunction((n) => window.__SIM_STARTED__ === n + 1, marchBefore.started, {timeout: 10000});
+      const O2 = await harnessState(page6);
+      const O2mark = await page6.evaluate(() => window.__S6_DOC__ || null);
+      check('S6.1 模拟新增第4条「注册且开放」：自动入池 4 条→抽中 desert→整页加载 desert（真实加载=抽中）；返回菜单再抽中同条同页直达',
+        O1.rt && O1.rt.pool.join(',') === 'viejo,expreso,beach,desert' && O1.rt.chosen === 'desert' &&
+        O1.rt.autoStarted === true && O1.rt.loadedTrack === 'desert' && O1.ds === 'desert' &&
+        O1.loaded === 'desert' && O1.started === 1 && O1.tp === 'desert' && O1.search === '?sim=4open' &&
+        O2.rt && O2.rt.pool.length === 4 && O2.rt.chosen === 'desert' && O2.rt.status === 'RANDOM_STARTED' &&
+        O2.rt.loadedTrack === 'desert' && O2.loaded === 'desert' && O2.started === 2 && O2mark === 'D4-desert' &&
+        O2.courseVisible === false && O2.selectVisible === true,
+        {O1: {rt: O1.rt, ds: O1.ds, loaded: O1.loaded, started: O1.started, tp: O1.tp, search: O1.search},
+          O2: {rt: O2.rt, loaded: O2.loaded, started: O2.started, mark: O2mark, courseVisible: O2.courseVisible, selectVisible: O2.selectVisible}});
+
+      // S6.2 第 4 条已注册但未开放（disabled/locked/data-open=false）
+      const p6b = await ctx6.newPage();
+      p6b.on('pageerror', e => errors6.push(String(e && e.message || e).slice(0, 200)));
+      await p6b.goto(harnessBase + '?sim=4closed', {waitUntil: 'domcontentloaded', timeout: 60000});
+      await p6b.waitForFunction(() => window.__HARNESS_READY__ === true, null, {timeout: 15000});
+      const closed0 = await p6b.evaluate(() => ({reg: window.__SIM_REG__}));
+      await p6b.evaluate(() => { sessionStorage.setItem('r5.randomTrack.last', 'viejo'); Math.random = () => 0.99; });
+      await p6b.click('#playBtn');
+      await p6b.waitForURL(u => u.search.includes('course=beach') && u.search.includes('r5track=1'), {timeout: 15000, waitUntil: 'commit'});
+      await p6b.waitForLoadState('domcontentloaded').catch(() => {});
+      await p6b.waitForFunction(() => {
+        const rt = window.__R5_RANDOM_TRACK__;
+        return !!(rt && rt.autoStarted && location.search.indexOf('course=') < 0 && document.documentElement.dataset.r5RandomTrack === 'beach');
+      }, null, {timeout: 15000});
+      const C1 = await p6b.evaluate(() => {
+        const rt = window.__R5_RANDOM_TRACK__;
+        return {rt: rt ? {pool: rt.pool.slice(), chosen: rt.chosen, loadedTrack: rt.loadedTrack, autoStarted: rt.autoStarted, status: rt.status} : null,
+          ds: document.documentElement.dataset.r5RandomTrack || null, loaded: window.__SIM_LOADED__, started: window.__SIM_STARTED__,
+          search: location.search, reg: window.__SIM_REG__, courseVisible: !document.getElementById('courseSelect').classList.contains('hidden')};
+      });
+      check('S6.2 模拟新增第4条「已注册但未开放」：不入池（池仍3条）、永不抽中，抽中 beach 并真实加载=抽中',
+        closed0.reg.join(',') === 'viejo,expreso,beach,moon:closed' &&
+        C1.rt && C1.rt.pool.join(',') === 'viejo,expreso,beach' && C1.rt.chosen === 'beach' &&
+        C1.rt.loadedTrack === 'beach' && C1.rt.autoStarted === true && C1.ds === 'beach' &&
+        C1.loaded === 'beach' && C1.started === 1 && C1.search === '?sim=4closed',
+        {closed0, C1});
+      await p6b.close();
+      check('S6.3 动态注册夹具全程无未捕获页面错误', errors6.length === 0, {errors6});
+      results.dynamicRegistry = {open4: O1, samePage4: O2, closed4: C1, errors: errors6};
+    } finally {
+      await ctx6.close().catch(() => {});
     }
 
   } finally {
