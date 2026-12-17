@@ -169,7 +169,7 @@
   "icons/icon-192.png": "b07596a8e3efe292fc0cc6f222693c04d5b889698fbf037a14d2d491a2ac7c00",
   "icons/icon-512.png": "31fc52eb22ab06dff317b6869a09927216b495c39ccd5842878db486b6e0a114",
   "icons/icon-maskable-512.png": "c8ab27979c3bee1c927e00309661dc70f27f6f6ec212f003c3604a5008b0c214",
-  "index.html": "de01cc19030593c7a47fe1c20696da7e897c22a98aae20c478c88f4dd84d4a5a",
+  "index.html": "8979351c8f1d943b2e210684b8ea8faa48fbe9b458fb4bf0bf678fec3aeb91d9",
   "manifest.webmanifest": "c151c98f664e03319f113fe226ccd07c402ee835205cc12aa3add111687dc735",
   "r5/apply-patch.mjs": "fc1463522d85e925ea3098ad8b96698e7ccbd451348210294d8cf2d80ebb70ee",
   "r5/birthday-claim.mjs": "9344f288f51378872db9b0d909b94b988dfedc2cd9482ff4548024d948220ec0",
@@ -189,5 +189,6 @@
   "r5/r5-family-sync.mjs": "29dbf9c4baeea64f5a845de6804e68430e85e046b77ee30586e06d0c69ac697a",
   "r5/r5-online.mjs": "d8f9ae2db55b44e33a768f2cf2de03d01c6c08546d408f0ec9a148071a18e17a",
   "r5/race-guard.mjs": "1cb5dd5501bcdea476bbd41a34cf6baaa625721097ffaf7bfdba7a4909af5fe9",
-  "r5/regen-production-hash.mjs": "418c63b21e5a9986dc5ce1c61ec4b3c251c656a4569b797a0bbce0996db6757c"
+  "r5/regen-production-hash.mjs": "418c63b21e5a9986dc5ce1c61ec4b3c251c656a4569b797a0bbce0996db6757c",
+  "r5/random-track.mjs": "730f0d32560c6b589721badc21f65c73dfa953375a52a6d4b3b4a41587c93804"
 }

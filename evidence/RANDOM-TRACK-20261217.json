@@ -1,0 +1,210 @@
+{
+  "id": "RANDOM-TRACK-20261217",
+  "title": "常规赛道入口随机抽取（仅已完成可玩赛道；保留自由探索/深链/故事入口）— 隔离候选证据",
+  "generated_at_utc": "2026-12-17T02:18:47Z",
+  "instruction_refs": [
+    "7672376160#4",
+    "7672529287#6",
+    "7791281371#2"
+  ],
+  "base_main": "b1c3685aac8a61c4e68e2569b7bc1fb23c8bff39",
+  "candidate_branch": "work/ago-real002-20261217-random-track",
+  "files": {
+    "modified": [
+      "docs/index.html",
+      "docs/production-sha256.json"
+    ],
+    "added_runtime": [
+      "docs/r5/random-track.mjs"
+    ],
+    "added_tests": [
+      "tests/random-track.test.mjs",
+      "tests/random-track.e2e.mjs"
+    ],
+    "bundle_untouched": true
+  },
+  "hashes_sha256_lf": {
+    "docs/index.html": "8979351c8f1d943b2e210684b8ea8faa48fbe9b458fb4bf0bf678fec3aeb91d9",
+    "docs/r5/random-track.mjs": "730f0d32560c6b589721badc21f65c73dfa953375a52a6d4b3b4a41587c93804",
+    "docs/assets/index-Cam3Integrated.js": "33cbaee85abf34d03c528429ea47fb4f4122ea5d90f4d2baff49d5583a690490"
+  },
+  "bundle_baseline_sha256": "7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec",
+  "pool": [
+    "viejo",
+    "expreso",
+    "beach"
+  ],
+  "excluded": [
+    "ice-canyon-lab（冰雪候选未并入 main Gs 且已停工，不入池）"
+  ],
+  "mode_rules": {
+    "default_entry_no_course_no_chapter": "random（点击 #playBtn 即抽取；抽中当前赛道同页直达，否则整页 ?course=<id>&r5track=1 + 自动启动一次）",
+    "explicit_course_deeplink": "explicit（?course= 保留原行为：仍显示原选择赛道界面）",
+    "story_chapter_entry": "explicit（?chapter= 原逻辑；未通关第一章回落 ?course=viejo 后仍显式）",
+    "avoid_immediate_repeat": "sessionStorage r5.randomTrack.last；池>1 时排除上局赛道",
+    "explore_pages": "不改动、不加载 random-track（explore-v02..v06 契约测试 5/5 exit 0）"
+  },
+  "tests": {
+    "unit": {
+      "file": "tests/random-track.test.mjs",
+      "result": "16/16 PASS",
+      "log": "evidence/random-track-unit-20261217.log"
+    },
+    "browser_e2e": {
+      "file": "tests/random-track.e2e.mjs",
+      "result": "9/9 ALL_OK",
+      "chromium": "C:/Users/Administrator/AppData/Local/ms-playwright/chromium-1148/chrome-win/chrome.exe",
+      "node": "v22.23.4",
+      "started_at": "2026-12-17T02:18:03.139Z",
+      "finished_at": "2026-12-17T02:18:33.393Z",
+      "log": "evidence/random-track-e2e-20261217.log",
+      "checks": [
+        {
+          "id": "S1.0 真实入口加载：模块已安装(random) / 池 3 条 / 标题可见 / 选择赛道初始隐藏",
+          "ok": true
+        },
+        {
+          "id": "S1.1 同页直达选车手 → 抽中 viejo（选择赛道 0 帧可见）",
+          "ok": true
+        },
+        {
+          "id": "S1.2 切道 expreso + 自动启动 → 抽中 expreso（选择赛道 0 帧可见）",
+          "ok": true
+        },
+        {
+          "id": "S1.3 第二局同页直达 viejo（排除上局 expreso） → 抽中 viejo（选择赛道 0 帧可见）",
+          "ok": true
+        },
+        {
+          "id": "S1.4 切道 beach + 自动启动（直达发车分支） → 抽中 beach（选择赛道 0 帧可见）",
+          "ok": true
+        },
+        {
+          "id": "S1.5 真实游戏流程无未捕获页面错误 / 零外网 fetch（Google Fonts 等样式请求已被本机路由阻断）",
+          "ok": true
+        },
+        {
+          "id": "S2.1 深链 ?course=expreso：不随机/不拦截，原选择赛道界面照常显示且无跳转",
+          "ok": true
+        },
+        {
+          "id": "S3.1 故事入口 chapter-02 保持原重定向/显式模式，不触发随机抽取",
+          "ok": true
+        },
+        {
+          "id": "S4.1 自由探索页面原样 200 提供且不含随机赛道注入",
+          "ok": true
+        }
+      ],
+      "draws_observed": [
+        {
+          "round": 1,
+          "expect": "viejo",
+          "chosen": "viejo",
+          "last": "viejo",
+          "search_after": "",
+          "visCourseFrames": 0,
+          "selectVisible": true,
+          "rt": {
+            "mode": "random",
+            "draws": 1,
+            "autoStarted": false,
+            "status": "RANDOM_STARTED"
+          },
+          "navs": []
+        },
+        {
+          "round": 2,
+          "expect": "expreso",
+          "chosen": "expreso",
+          "last": "expreso",
+          "search_after": "",
+          "visCourseFrames": 0,
+          "selectVisible": true,
+          "rt": {
+            "mode": "random",
+            "draws": 0,
+            "autoStarted": true,
+            "status": "AUTO_STARTED"
+          },
+          "navs": [
+            "/little-racing-v2/index.html?course=expreso&r5track=1",
+            "/little-racing-v2/index.html"
+          ]
+        },
+        {
+          "round": 3,
+          "expect": "viejo",
+          "chosen": "viejo",
+          "last": "viejo",
+          "search_after": "",
+          "visCourseFrames": 0,
+          "selectVisible": true,
+          "rt": {
+            "mode": "random",
+            "draws": 1,
+            "autoStarted": false,
+            "status": "RANDOM_STARTED"
+          },
+          "navs": []
+        },
+        {
+          "round": 4,
+          "expect": "beach",
+          "chosen": "beach",
+          "last": "beach",
+          "search_after": "",
+          "visCourseFrames": 0,
+          "selectVisible": true,
+          "rt": {
+            "mode": "random",
+            "draws": 0,
+            "autoStarted": true,
+            "status": "AUTO_STARTED"
+          },
+          "navs": [
+            "/little-racing-v2/index.html?course=beach&r5track=1",
+            "/little-racing-v2/index.html"
+          ]
+        }
+      ],
+      "deep_link_check": {
+        "mode": "explicit",
+        "courseVisible": true,
+        "chosenAttr": null,
+        "last": null,
+        "visCourseFrames": 74
+      },
+      "story_check": {
+        "search": "?course=viejo",
+        "mode": "explicit",
+        "status": "EXPLICIT_LINK_DORMANT",
+        "last": null,
+        "pageErrors": []
+      },
+      "external_aborted_total": 9,
+      "external_aborted_hosts": [
+        "fonts.googleapis.com（本机路由阻断，属页面既有字体链接测试环境外请求，非产品 fetch）"
+      ],
+      "isolation": "仅 127.0.0.1 本机静态服务 + /__iso_gate__ 夹具；生产域名 fetch 全部改写本机并计数；零真实云端/零生产写入"
+    },
+    "regressions": {
+      "pwa-fullscreen.test.mjs": {
+        "main_baseline": "10 pass / 13 fail",
+        "candidate": "10 pass / 13 fail",
+        "failure_ids_identical": true
+      },
+      "explore_contracts": "explore-v02/v03/v04/v06/whitebox 5 项 exit 0",
+      "rigged-karts-contract": "PASS",
+      "verify-cam3": "main 基线既有 manifest 陈旧条目失配（与本候选无关）；本候选新增/修改两项已按 LF 真实哈希登记"
+    }
+  },
+  "limitations": [
+    "真机三设备（妈妈手机/外婆手机/iPad Safari·PWA）实际验收 = null（本轮仅 headless Chromium 隔离）",
+    "手机真机性能/触控/视觉验收 = null；未录制视频/截图",
+    "未合并 main、未部署/发布 Pages、生产写入 0；候选待主管审核与发布授权",
+    "?course= 深链/调试入口按显式模式保留原行为（未随机），是否也要随机化或移除待主管裁决",
+    "beach（chapter2）在 main 原选择列表中即可选且无锁定逻辑，故纳入可抽池；若主管要求按章节进度限制需另行裁决",
+    "冰雪候选（e188ddb9/bd44268）维持停工未并入、未入池；未来完工并入后需按白名单显式登记"
+  ]
+}

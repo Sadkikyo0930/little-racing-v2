@@ -1,0 +1,12 @@
+[PASS] S1.0 真实入口加载：模块已安装(random) / 池 3 条 / 标题可见 / 选择赛道初始隐藏 — {"mode":"random","pool":["viejo","expreso","beach"],"search":"","courseVisible":false,"courseButtons":0,"titleVisible":true,"gameStarted":true,"bundleSame":true}
+[PASS] S1.1 同页直达选车手 → 抽中 viejo（选择赛道 0 帧可见） — {"chosen":"viejo","search":"","last":"viejo","navWithTrack":false,"newNavsCount":0,"selectVisible":true,"racing":false,"visCourseFrames":0,"rt":{"mode":"random","draws":1,"autoStarted":false,"status":"RANDOM_STARTED"},"prodRerouted":3,"externalFetchBlocked":0}
+[PASS] S1.2 切道 expreso + 自动启动 → 抽中 expreso（选择赛道 0 帧可见） — {"chosen":"expreso","search":"","last":"expreso","navWithTrack":true,"newNavsCount":2,"selectVisible":true,"racing":false,"visCourseFrames":0,"rt":{"mode":"random","draws":0,"autoStarted":true,"status":"AUTO_STARTED"},"prodRerouted":3,"externalFetchBlocked":0}
+[PASS] S1.3 第二局同页直达 viejo（排除上局 expreso） → 抽中 viejo（选择赛道 0 帧可见） — {"chosen":"viejo","search":"","last":"viejo","navWithTrack":false,"newNavsCount":0,"selectVisible":true,"racing":false,"visCourseFrames":0,"rt":{"mode":"random","draws":1,"autoStarted":false,"status":"RANDOM_STARTED"},"prodRerouted":3,"externalFetchBlocked":0}
+[PASS] S1.4 切道 beach + 自动启动（直达发车分支） → 抽中 beach（选择赛道 0 帧可见） — {"chosen":"beach","search":"","last":"beach","navWithTrack":true,"newNavsCount":2,"selectVisible":true,"racing":false,"visCourseFrames":0,"rt":{"mode":"random","draws":0,"autoStarted":true,"status":"AUTO_STARTED"},"prodRerouted":3,"externalFetchBlocked":0}
+[PASS] S1.5 真实游戏流程无未捕获页面错误 / 零外网 fetch（Google Fonts 等样式请求已被本机路由阻断） — {"pageErrors":[],"externalAbortedCount":6,"externalHosts":["fonts.googleapis.com"]}
+[PASS] S2.1 深链 ?course=expreso：不随机/不拦截，原选择赛道界面照常显示且无跳转 — {"beforeDeep":{"mode":"explicit","status":"EXPLICIT_LINK_DORMANT","last":null},"afterDeep":{"courseVisible":true,"courseButtons":["viejo","expreso","beach"],"chosenAttr":null,"last":null,"search":"?course=expreso","rt":{"mode":"explicit","status":"EXPLICIT_LINK_DORMANT","draws":0},"visCourseFrames":74},"deepNavs":[]}
+[PASS] S3.1 故事入口 chapter-02 保持原重定向/显式模式，不触发随机抽取 — {"search":"?course=viejo","mode":"explicit","status":"EXPLICIT_LINK_DORMANT","last":null}
+[PASS] S4.1 自由探索页面原样 200 提供且不含随机赛道注入 — {"count":6,"anyBad":[]}
+evidence written: E:\塔防\work\_patrol_1217_1006\evidence\RANDOM-TRACK-E2E-20261217.json
+
+ALL_OK random-track-e2e 9/9
