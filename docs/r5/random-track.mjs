@@ -18,7 +18,7 @@
  * （记录上次抽中赛道以实现「连续两局不重复」）。
  */
 
-export const RANDOM_TRACK_VERSION = '1.0.0';
+export const RANDOM_TRACK_VERSION = '1.0.1';
 export const RANDOM_TRACK_API = 'r5-random-track-v1';
 
 /**
@@ -104,6 +104,10 @@ export function installRandomTrack(options = {}) {
   const loc = win.location || {search: '', pathname: '/', href: '/'};
   const historyObj = win.history;
   const mode = resolveMode(loc.search || '');
+  // 本页实际加载的赛道：游戏包在主模块求值时用初始 location.search 计算一次（tp = Ks(course)），
+  // 之后即使 finishAuto 用 replaceState 清掉 URL 中的 course、或游戏内返回首页不重新加载，tp 也不会变。
+  // 因此必须在安装时固化，不能每次从当前 location.search 反推（否则会误把 expreso/beach 当成 viejo）。
+  const loadedTrack = currentTrackFromSearch(loc.search || '');
 
   const state = {
     api: RANDOM_TRACK_API,
@@ -115,6 +119,7 @@ export function installRandomTrack(options = {}) {
     draws: 0,
     last: safeGet(storage, LAST_KEY),
     chosen: null,
+    loadedTrack,
     autoStarted: false,
     at: Date.now(),
   };
@@ -195,8 +200,9 @@ export function installRandomTrack(options = {}) {
     safeSet(storage, LAST_KEY, chosen);
     state.draws += 1;
     state.last = chosen;
-    const current = currentTrackFromSearch(loc.search || '');
-    if (chosen === current) {
+    // 必须对比本页实际加载并固化的 loadedTrack，而不是清理后的 location.search：
+    // 游戏内返回首页（$p()）不重新加载，tp.id 仍是本页最初加载的赛道。
+    if (chosen === loadedTrack) {
       enterCourse(chosen);
       return;
     }
@@ -219,7 +225,7 @@ export function installRandomTrack(options = {}) {
     const btn = doc.getElementById('playBtn');
     const title = doc.getElementById('title');
     if (!btn || typeof btn.onclick !== 'function' || !title || title.classList.contains('hidden')) return;
-    const chosen = currentTrackFromSearch(loc.search || '');
+    const chosen = loadedTrack;
     if (enterCourse(chosen)) {
       finishAuto(chosen);
       if (autoTimer) { win.clearInterval(autoTimer); autoTimer = null; }

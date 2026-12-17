@@ -252,10 +252,12 @@ function makeEnv({search = '', storageData = {}, rng = () => 0} = {}) {
     closest(sel) { return sel === '#playBtn' ? playBtn : null; },
     click() { return dispatchClick(playBtn); },
   };
+  // 游戏包在主模块求值时只计算一次 tp = Ks(初始 course)，之后 URL 清理/不重载都不会改变它
+  const loadedTpId = currentTrackFromSearch(search);
   // 游戏原有「开始游戏」：隐藏标题 → rm() → showCourses(Gs, tp.id, cb)
   playBtn.onclick = () => {
     title.classList.add('hidden');
-    const tpId = currentTrackFromSearch(win.location.search);
+    const tpId = loadedTpId;
     showCourses(tpId, e => {
       if (e !== tpId) { win.location.search = '?course=' + encodeURIComponent(e); return; }
       if (e === 'beach') { ui.raceStarted += 1; } else { showSelect(); }
@@ -362,16 +364,41 @@ test('T11 自动启动（r5track=1）：不二次抽取、直接进入抽中赛�
   assert.equal(env.docEl.dataset.r5RandomTrack, 'expreso');
   assert.equal(env.intervals.size, 0, '自动启动后应停止轮询');
   assert.equal(state.mode, 'random', '自动启动完成后恢复常规随机模式');
-  // 回到标题（模拟一局结束后 nm()）：再次点开始 → 仍按随机抽取，且排除刚才的 expreso
+  assert.equal(state.loadedTrack, 'expreso', 'load 时固化的实际加载赛道不因 URL 清理而变成 viejo');
+  // 回到标题（模拟一局结束后游戏内 #homeBtn → $p() → nm()，不整页重载，tp.id 仍为 expreso）：
+  // 再次点开始 → 抽中 viejo ≠ 实际加载的 expreso → 必须整页走 ?course=viejo&r5track=1 自动启动，
+  // 不能误判成同页直达（旧实现按清理后的空 search 推定为 viejo，会误走同页直达并在游戏内回调里无 r5track 跳回选择界面）。
   env.title.classList.remove('hidden');
   env.select.classList.add('hidden');
   const r = env.dispatchClick(env.playBtn);
   assert.equal(r.stopped, true);
   assert.equal(env.docEl.dataset.r5RandomTrack, 'viejo', '排除上局 expreso 后 rand=0 命中 viejo');
-  // 清理 URL 后当前页按默认 viejo 运行；抽中 viejo === 当前赛道 → 同页直达（不整页跳转）
-  assert.equal(env.win.location.search, '');
-  assert.equal(env.ui.selectShown, 2);
+  assert.deepEqual(env.ui.navs.filter(Boolean), ['?course=viejo&r5track=1'], '抽中非当前加载赛道必须带 r5track=1 整页切换');
+  assert.equal(env.ui.selectShown, 1, '不得误入同页直达');
+  assert.equal(env.courseSelect.classList.contains('hidden'), true);
+  assert.equal(state.status, 'NAVIGATING_TO_RANDOM_TRACK');
   assert.equal(state.draws, 1);
+});
+
+test('T11c 非默认赛道自动启动后游戏内返回标题（无重载）：抽中实际已加载同赛道时仍走同页直达', () => {
+  const env = makeEnv({search: '?course=expreso&r5track=1', storageData: {[LAST_KEY]: 'expreso'}});
+  const state = env.install();
+  assert.equal(state.autoStarted, true);
+  assert.equal(state.loadedTrack, 'expreso');
+  assert.equal(env.win.location.search, '', 'finishAuto 已清理 URL');
+  env.title.classList.remove('hidden');
+  env.select.classList.add('hidden');
+  // 人为让上局记忆=viejo：池 [expreso,beach] → rand 0 → expreso === loadedTrack
+  env.storageMap.set(LAST_KEY, 'viejo');
+  const beforeSelect = env.ui.selectShown;
+  const r = env.dispatchClick(env.playBtn);
+  assert.equal(r.stopped, true);
+  assert.equal(state.chosen, 'expreso');
+  assert.equal(env.ui.navs.filter(Boolean).length, 0, '抽中实际加载赛道应同页直达，无需整页跳转');
+  assert.equal(env.ui.selectShown, beforeSelect + 1, '直接进入选车手界面');
+  assert.equal(state.status, 'RANDOM_STARTED');
+  assert.equal(env.courseSelect.classList.contains('hidden'), true);
+  assert.equal(state.loadedTrack, 'expreso', '同页直达后加载赛道不变');
 });
 
 test('T11b 自动启动等待 bundle 就绪（真实入口时序：模块先安装，游戏 UI 稍后出现）', () => {

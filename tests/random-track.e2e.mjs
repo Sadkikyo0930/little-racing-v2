@@ -90,15 +90,23 @@ function injectedConfig() {
   window.__R5_TEST_BASE_URL__=BASE;
   window.__R5_ALLOWED_TEST_BASES__=[BASE];
   window.__R5_TEST_DEVICE__=DEV;
-  window.__R5P__={prodRerouted:0,externalBlocked:[],localRequests:0};
+  window.__R5P__={prodRerouted:0,externalBlocked:[],localRequests:0,actions:[]};
   try{localStorage.setItem('r5_device',DEV);}catch(e){}
   try{sessionStorage.setItem('r5.grant',JSON.stringify({device:DEV,at:Date.now(),exp:Date.now()+3600000,isolated:true}));}catch(e){}
   var origFetch=window.fetch.bind(window);
   window.fetch=function(input,init){
     var url=typeof input==='string'?input:(input&&input.url)||'';
     var u; try{u=new URL(url,location.href);}catch(e){return Promise.reject(new TypeError('BAD_URL'));}
-    if(u.origin===location.origin){ window.__R5P__.localRequests++; return origFetch(u.href,init); }
-    if(/(^|\\.)tcloudbase\\.com$/i.test(u.hostname)){ window.__R5P__.prodRerouted++; return origFetch(location.origin+'/__iso_gate__'+u.pathname,init); }
+    if(u.origin===location.origin){
+      window.__R5P__.localRequests++;
+      if(u.pathname.indexOf('/v1/game/action')>=0){ var body=String(init&&init.body||''); var act=''; try{act=JSON.parse(body).action||'';}catch(e){} window.__R5P__.actions.push(act); }
+      return origFetch(u.href,init);
+    }
+    if(/(^|\\.)tcloudbase\\.com$/i.test(u.hostname)){
+      window.__R5P__.prodRerouted++;
+      if(u.pathname.indexOf('/v1/game/action')>=0){ var body2=String(init&&init.body||''); var act2=''; try{act2=JSON.parse(body2).action||'';}catch(e){} window.__R5P__.actions.push('REROUTE:'+act2); }
+      return origFetch(location.origin+'/__iso_gate__'+u.pathname,init);
+    }
     window.__R5P__.externalBlocked.push(u.hostname);
     return Promise.reject(new TypeError('ISOLATION_EXTERNAL_BLOCKED'));
   };
@@ -121,13 +129,17 @@ function readBody(req) {
   return new Promise(resolve => { let raw = ''; req.on('data', c => { raw += c; }); req.on('end', () => resolve(raw)); });
 }
 
+const gateLog = [];
 function startServer() {
   return new Promise(resolve => {
     const server = http.createServer(async (req, res) => {
       try {
         const u = new URL(req.url, 'http://127.0.0.1');
         if (u.pathname.startsWith('/__iso_gate__/')) {
-          await readBody(req);
+          const raw = await readBody(req);
+          let action = null, sessionId = null;
+          try { const j = JSON.parse(raw || '{}'); action = j.action || null; sessionId = j.session_id || null; } catch { /* keep null */ }
+          gateLog.push({ path: u.pathname, action, sessionId, at: gateLog.length });
           const body = JSON.stringify(fixtureGate(u.pathname));
           res.writeHead(200, {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'});
           res.end(body); return;
@@ -180,8 +192,8 @@ async function main() {
   const browser = await pw.chromium.launch({args: ['--no-sandbox'], executablePath: CHROME, headless: true});
 
   const externalAborted = [];
-  const makeContext = async () => {
-    const ctx = await browser.newContext({viewport: {width: 1280, height: 800}});
+  const makeContext = async (opts = {}) => {
+    const ctx = await browser.newContext({viewport: opts.viewport || {width: 1280, height: 800}});
     await ctx.addInitScript(() => {
       // 逐帧监测：选择赛道界面是否曾经在「绘制帧」可见（同步隐藏则应为 0 帧）
       window.__visCourseFrames = 0;
@@ -223,6 +235,91 @@ async function main() {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   const setRng = (page, val) => page.evaluate(v => { Math.random = () => v; }, val);
+
+  // ---- S5（指令 7792763775）辅助：真实菜单返回 / 实际加载赛道指纹 / 家长放行与计时 ----
+  const startCount = () => gateLog.filter(x => x.action === 'start').length;
+  const clickReal = async (page, sel) => {
+    const loc = page.locator(sel).first();
+    await loc.scrollIntoViewIfNeeded().catch(() => {});
+    await loc.click({timeout: 20000});
+  };
+  const waitRaceStarted = async (page, timeout = 60000) => {
+    await page.waitForFunction(() => {
+      return document.documentElement.classList.contains('in-race') &&
+        !document.getElementById('hud').classList.contains('hidden') &&
+        document.getElementById('results').classList.contains('hidden');
+    }, null, {timeout});
+  };
+  const waitRaceResults = async (page, timeout = 150000) => {
+    await page.waitForFunction(() => {
+      const r = document.getElementById('results');
+      return !!(r && !r.classList.contains('hidden'));
+    }, null, {timeout});
+  };
+  const minimapBits = async (page) => page.evaluate(() => {
+    const c = document.getElementById('minimap');
+    const g = c.getContext('2d');
+    if (!g) return {bits: '', w: c.width, h: c.height};
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const N = 22, cw = c.width / N, ch = c.height / N;
+    let bits = '';
+    for (let gy = 0; gy < N; gy++) {
+      for (let gx = 0; gx < N; gx++) {
+        let hit = 0;
+        const y0 = Math.floor(gy * ch), y1 = Math.min(c.height, Math.floor((gy + 1) * ch));
+        const x0 = Math.floor(gx * cw), x1 = Math.min(c.width, Math.floor((gx + 1) * cw));
+        for (let y = y0; y < y1 && !hit; y++) {
+          for (let x = x0; x < x1; x++) {
+            const i = (y * c.width + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2], a = d[i + 3];
+            // 小地图赛道线 rgba(190,220,240,.9) / 起点白块：高亮低饱和；排除彩色车点
+            if (a > 80 && r >= 140 && gg >= 150 && b >= 160 && b >= r - 20) { hit = 1; break; }
+          }
+        }
+        bits += hit ? '1' : '0';
+      }
+    }
+    return {bits, w: c.width, h: c.height};
+  });
+  const bitsSim = (a, b) => {
+    if (!a || !b || a.length !== b.length) return 0;
+    let same = 0;
+    for (let i = 0; i < a.length; i++) if (a[i] === b[i]) same++;
+    return same / a.length;
+  };
+  const trackState = (page) => page.evaluate(() => {
+    const rt = window.__R5_RANDOM_TRACK__;
+    const guard = window.__R5_GUARD__;
+    let grant = null;
+    try { grant = JSON.parse(sessionStorage.getItem('r5.grant') || 'null'); } catch (e) {}
+    return {
+      url: location.href.replace(location.origin, ''),
+      search: location.search,
+      docId: window.__S5_DOC_ID__ || null,
+      rt: rt ? {version: rt.version, mode: rt.mode, status: rt.status, loadedTrack: rt.loadedTrack, draws: rt.draws, last: rt.last, chosen: rt.chosen} : null,
+      dsChosen: document.documentElement.dataset.r5RandomTrack || null,
+      titleHidden: document.getElementById('title').classList.contains('hidden'),
+      selectVisible: !document.getElementById('select').classList.contains('hidden'),
+      courseVisible: !document.getElementById('courseSelect').classList.contains('hidden'),
+      inRace: document.documentElement.classList.contains('in-race'),
+      resultsVisible: !document.getElementById('results').classList.contains('hidden'),
+      lapTotal: document.querySelector('#lap .total') ? document.querySelector('#lap .total').textContent : null,
+      guard: guard ? {
+        phase: guard.state.phase, locked: guard.isLocked(), expired: guard.isExpired(),
+        sessionStarted: guard.state.sessionStarted, failures: guard.state.failures,
+        blocked: guard.state.blocked || null,
+      } : null,
+      grantOk: !!(grant && grant.device === 'iso-device-mom' && Number(grant.exp) > Date.now()),
+      visCourseFrames: window.__visCourseFrames,
+      actions: window.__R5P__ ? window.__R5P__.actions.slice() : null,
+    };
+  });
+  const raceVisual = (page) => page.evaluate(() => ({
+    lap: document.querySelector('#lap .value') ? document.querySelector('#lap .value').textContent : null,
+    lapTotal: document.querySelector('#lap .total') ? document.querySelector('#lap .total').textContent : null,
+    hudVisible: !document.getElementById('hud').classList.contains('hidden'),
+    resultsVisible: !document.getElementById('results').classList.contains('hidden'),
+    speed: document.getElementById('speedValue') ? document.getElementById('speedValue').textContent : null,
+  }));
 
   const results = {checks, draws: [], deepLink: null, story: null, external_aborted: externalAborted};
 
@@ -412,6 +509,240 @@ async function main() {
       {count: exploreChecks.length, anyBad: exploreChecks.filter(x => x.status !== 200 || x.hasRandom)});
     results.explore = exploreChecks;
     await ctx4.close();
+
+    /* ---------------- S5：指令 7792763775 真实菜单返回 + 连续再开赛（实际加载赛道/家长放行/计时） ---------------- */
+    // 先采集三条赛道在真实比赛 HUD 中的「实际赛道指纹」：显式深链加载对应赛道 → 原流程开赛 →
+    // 读取 HUD 圈数 + 小地图 2D 实际绘制内容（不是随机模块自写的 dataset/状态）。
+    const REF = {};
+    const refCtx = await makeContext({viewport: {width: 900, height: 600}});
+    const refErrors = [];
+    for (const id of ['viejo', 'expreso', 'beach']) {
+      const p = await refCtx.newPage();
+      p.on('pageerror', e => refErrors.push(id + ':' + String(e && e.message || e).slice(0, 160)));
+      await p.goto(base + 'index.html?course=' + id, {waitUntil: 'domcontentloaded', timeout: 120000});
+      await waitTitleReady(p);
+      await clickCenter(p, '#playBtn');
+      await p.waitForFunction(() => !document.getElementById('courseSelect').classList.contains('hidden'), null, {timeout: 20000});
+      await clickReal(p, '#courseGrid .course[data-id="' + id + '"]');
+      await p.waitForFunction(() => {
+        const sel = document.getElementById('select');
+        return !!(sel && !sel.classList.contains('hidden')) || document.documentElement.classList.contains('in-race');
+      }, null, {timeout: 30000});
+      const selVisible = await p.evaluate(() => !document.getElementById('select').classList.contains('hidden'));
+      if (selVisible) await clickReal(p, '#charGrid .char');
+      await waitRaceStarted(p);
+      await sleep(400);
+      const rv = await raceVisual(p);
+      const bits = (await minimapBits(p)).bits;
+      REF[id] = {lapTotal: rv.lapTotal, bits, ones: bits.split('').filter(c => c === '1').length};
+      await p.close();
+    }
+    await refCtx.close();
+    check('S5.0 实际赛道参考指纹采集（显式加载：viejo 3圈 / expreso 2圈 / beach 3圈，小地图非空）',
+      REF.viejo.lapTotal === '3' && REF.expreso.lapTotal === '2' && REF.beach.lapTotal === '3' &&
+      REF.viejo.ones > 10 && REF.expreso.ones > 10 && REF.beach.ones > 10 && refErrors.length === 0,
+      {lapTotals: {viejo: REF.viejo.lapTotal, expreso: REF.expreso.lapTotal, beach: REF.beach.lapTotal},
+        ones: {viejo: REF.viejo.ones, expreso: REF.expreso.ones, beach: REF.beach.ones}, refErrors});
+    const simToRefs = bits => ({
+      viejo: +bitsSim(bits, REF.viejo.bits).toFixed(3),
+      expreso: +bitsSim(bits, REF.expreso.bits).toFixed(3),
+      beach: +bitsSim(bits, REF.beach.bits).toFixed(3),
+    });
+    const bestRef = sims => Object.keys(sims).sort((a, b) => sims[b] - sims[a])[0];
+    const actualIs = (lapTotal, bits, id) => {
+      const sims = simToRefs(bits);
+      const best = bestRef(sims);
+      const others = Object.keys(sims).filter(k => k !== id).map(k => sims[k]);
+      return {ok: lapTotal === REF[id].lapTotal && best === id && sims[id] >= 0.9 && sims[id] - Math.max(...others) >= 0.02,
+        sims, best, lapTotal};
+    };
+
+    // 测试用虚拟时钟：仅 S5 隔离上下文；只用于把「真实比赛跑完（等待 DNF 结果）」加速，
+    // 不改变游戏规则/逻辑，rAF 时间戳与 performance.now 同步缩放以保证 UI 动画一致。
+    const ctx5 = await makeContext({viewport: {width: 900, height: 600}});
+    await ctx5.addInitScript(() => {
+      const realNow = performance.now.bind(performance);
+      let vs = 1, vnow = realNow(), lastReal = realNow();
+      const bump = () => { const r = realNow(); vnow += (r - lastReal) * vs; lastReal = r; return vnow; };
+      Object.defineProperty(window, '__setTimeScale', {value: s => { bump(); vs = Number(s) || 1; }, configurable: true});
+      try { Object.defineProperty(performance, 'now', {value: bump, configurable: true}); } catch (e) {}
+      try {
+        const origRAF = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = cb => origRAF(() => cb(performance.now()));
+      } catch (e) {}
+    });
+    const page5 = await ctx5.newPage();
+    const navs5 = [], errors5 = [];
+    let loads5 = 0;
+    page5.on('pageerror', e => errors5.push(String(e && e.message || e).slice(0, 200)));
+    page5.on('framenavigated', f => { if (f === page5.mainFrame()) navs5.push(f.url().replace(origin, '')); });
+    page5.on('load', () => loads5++);
+    const marker = () => page5.evaluate(() => window.__S5_DOC_ID__ || null);
+    const realFlow = {refs: {lapTotals: Object.fromEntries(Object.keys(REF).map(k => [k, REF[k].lapTotal]))}, steps: {}};
+
+    try {
+      /* A：从默认入口出发（预置上局轨道 viejo，模拟真实连续游玩）→ 抽中非默认 expreso → 整页切换自动启动 */
+      await page5.goto(base + 'index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
+      await waitTitleReady(page5);
+      await page5.evaluate(() => { window.__S5_DOC_ID__ = 'D1-viejo'; sessionStorage.setItem('r5.randomTrack.last', 'viejo'); });
+      const A0 = await trackState(page5);
+      const startsBeforeA = startCount();
+      await setRng(page5, 0);
+      await clickCenter(page5, '#playBtn');
+      await page5.waitForURL(u => u.search.includes('course=expreso') && u.search.includes('r5track=1'), {timeout: 30000, waitUntil: 'commit'});
+      await page5.waitForLoadState('domcontentloaded').catch(() => {});
+      await page5.waitForFunction(() => {
+        const rt = window.__R5_RANDOM_TRACK__, sel = document.getElementById('select');
+        return !!(rt && location.search === '' && document.documentElement.dataset.r5RandomTrack === 'expreso' &&
+          ((sel && !sel.classList.contains('hidden')) || document.documentElement.classList.contains('in-race')));
+      }, null, {timeout: 120000});
+      const A1pre = await trackState(page5);
+      const navLenA1 = navs5.length;
+      const loadsA1 = loads5;
+      const startsA1 = startCount();
+      await clickReal(page5, '#charGrid .char');
+      await waitRaceStarted(page5);
+      await sleep(450);
+      const A1race = await trackState(page5);
+      const A1rv = await raceVisual(page5);
+      const A1act = actualIs(A1rv.lapTotal, (await minimapBits(page5)).bits, 'expreso');
+      await page5.evaluate(() => { window.__S5_DOC_ID__ = 'D2-expreso'; window.__setTimeScale(25); });
+      const A1actions = A1race.actions || [];
+      check('S5.1 常规入口抽中非默认 expreso：整页切到 ?course=expreso&r5track=1 并自动启动；实际加载赛道=expreso（2圈+小地图指纹），家长放行有效/仅一次 start',
+        A0.rt.mode === 'random' && A1pre.rt && A1pre.rt.loadedTrack === 'expreso' && A1pre.rt.mode === 'random' &&
+        A1pre.courseVisible === false && A1pre.visCourseFrames === 0 &&
+        A1act.ok && A1race.guard && A1race.guard.phase === 'playing' && !A1race.guard.locked && !A1race.guard.expired &&
+        A1race.guard.sessionStarted === true && A1race.guard.failures === 0 && A1race.grantOk === true &&
+        (startsA1 - startsBeforeA) === 1 && A1actions.filter(x => /start$/.test(x)).length === 1,
+        {A0rt: A0.rt, A1pre: {rt: A1pre.rt, courseVisible: A1pre.courseVisible, visCourseFrames: A1pre.visCourseFrames, selectVisible: A1pre.selectVisible},
+          A1race: {rt: A1race.rt, guard: A1race.guard, grantOk: A1race.grantOk, actions: A1actions},
+          actual: A1act, startsDelta: startsA1 - startsBeforeA, navs: navs5.slice()});
+      realFlow.steps.A_expreso = {loadedTrack: A1pre.rt && A1pre.rt.loadedTrack, actual: A1act, guard: A1race.guard, startsDelta: startsA1 - startsBeforeA};
+
+      /* A2：等待真实完赛（AI 完赛后 45s DNF 结算）→ 结果页 → 真实点击「返回首页」验证不重新加载 */
+      const tA = Date.now();
+      await waitRaceResults(page5);
+      const waitAms = Date.now() - tA;
+      const resTextA = await page5.evaluate(() => document.getElementById('results').innerText.slice(0, 220));
+      const A2 = await trackState(page5);
+      const startsA2 = startCount();
+      const loadsBeforeHomeA = loads5;
+      const navLenBeforeHomeA = navs5.length;
+      await clickReal(page5, '#homeBtn');
+      await page5.waitForFunction(() => { const t = document.getElementById('title'); return !!(t && !t.classList.contains('hidden')); }, null, {timeout: 20000});
+      await sleep(450);
+      const A3 = await trackState(page5);
+      const A3mark = await marker();
+      const startsA3 = startCount();
+      const homeNoReloadA = A3mark === 'D2-expreso' && navs5.length === navLenBeforeHomeA && loads5 === loadsBeforeHomeA;
+      check('S5.2 expreso 真实完赛→结果页→点击 #homeBtn：游戏内返回菜单不重新加载；标题重现；家长放行仍有效；返回菜单不重复 start 计时',
+        waitAms > 0 && /返回首页/.test(resTextA) && /再来一局/.test(resTextA) &&
+        A2.docId === 'D2-expreso' && A2.resultsVisible === true && startsA2 === startsA1 &&
+        homeNoReloadA && A3.titleHidden === false && A3.resultsVisible === false && A3.courseVisible === false &&
+        A3.rt && A3.rt.loadedTrack === 'expreso' && A3.rt.mode === 'random' &&
+        A3.guard && A3.guard.phase === 'playing' && !A3.guard.locked && !A3.guard.expired && A3.guard.sessionStarted === true && A3.grantOk === true &&
+        startsA3 === startsA1,
+        {waitAms, resText: resTextA.slice(0, 80), A2doc: A2.docId, A2results: A2.resultsVisible, homeNoReloadA,
+          A3: {titleHidden: A3.titleHidden, rt: A3.rt, guard: A3.guard, grantOk: A3.grantOk, docId: A3mark},
+          starts: {beforeA: startsBeforeA, A1: startsA1, A2: startsA2, A3: startsA3}});
+      realFlow.steps.A_home = {waitMs: waitAms, noReload: homeNoReloadA, loadedTrack: A3.rt && A3.rt.loadedTrack, guard: A3.guard, starts: startsA3};
+
+      /* B：返回菜单（未重载、loadedTrack 仍 expreso）后连续再开赛：抽中 beach ≠ loadedTrack → 必须整页切换到 beach */
+      await setRng(page5, 0.99);
+      await clickCenter(page5, '#playBtn');
+      await page5.waitForURL(u => u.search.includes('course=beach') && u.search.includes('r5track=1'), {timeout: 30000, waitUntil: 'commit'});
+      await page5.waitForLoadState('domcontentloaded').catch(() => {});
+      await page5.waitForFunction(() => {
+        const rt = window.__R5_RANDOM_TRACK__, sel = document.getElementById('select');
+        return !!(rt && location.search === '' && document.documentElement.dataset.r5RandomTrack === 'beach' &&
+          ((sel && !sel.classList.contains('hidden')) || document.documentElement.classList.contains('in-race')));
+      }, null, {timeout: 120000});
+      const Bpre = await trackState(page5);
+      const startsB1 = startCount();
+      await clickReal(page5, '#charGrid .char');
+      await waitRaceStarted(page5);
+      await sleep(450);
+      const Brace = await trackState(page5);
+      const Brv = await raceVisual(page5);
+      const Bact = actualIs(Brv.lapTotal, (await minimapBits(page5)).bits, 'beach');
+      await page5.evaluate(() => { window.__S5_DOC_ID__ = 'D3-beach'; window.__setTimeScale(25); });
+      check('S5.3 非默认 expreso 返回菜单后连续再开赛：抽中 beach 整页切到 beach 并自动启动；实际加载赛道=beach（3圈+小地图指纹）；新文档仅一次 start、放行有效',
+        Bpre.docId === null && Bpre.rt && Bpre.rt.loadedTrack === 'beach' && Bpre.rt.mode === 'random' &&
+        Bpre.courseVisible === false && Bpre.visCourseFrames === 0 && Bact.ok &&
+        Brace.guard && Brace.guard.phase === 'playing' && !Brace.guard.locked && !Brace.guard.expired &&
+        Brace.guard.sessionStarted === true && Brace.guard.failures === 0 && Brace.grantOk === true &&
+        (startsB1 - startsA3) === 1 && (Brace.actions || []).filter(x => /start$/.test(x)).length === 1,
+        {Bpre: {docId: Bpre.docId, rt: Bpre.rt, courseVisible: Bpre.courseVisible, visCourseFrames: Bpre.visCourseFrames},
+          Brace: {rt: Brace.rt, guard: Brace.guard, grantOk: Brace.grantOk, actions: Brace.actions},
+          actual: Bact, startsDelta: startsB1 - startsA3, navs: navs5.slice()});
+      realFlow.steps.B_beach = {loadedTrack: Bpre.rt && Bpre.rt.loadedTrack, actual: Bact, guard: Brace.guard, startsDelta: startsB1 - startsA3};
+
+      /* B2：beach 完赛 → 返回首页（不重载） */
+      const tB = Date.now();
+      await waitRaceResults(page5);
+      const waitBms = Date.now() - tB;
+      const startsB2 = startCount();
+      const loadsBeforeHomeB = loads5, navLenBeforeHomeB = navs5.length;
+      await clickReal(page5, '#homeBtn');
+      await page5.waitForFunction(() => { const t = document.getElementById('title'); return !!(t && !t.classList.contains('hidden')); }, null, {timeout: 20000});
+      await sleep(450);
+      const B3 = await trackState(page5);
+      const B3mark = await marker();
+      const homeNoReloadB = B3mark === 'D3-beach' && navs5.length === navLenBeforeHomeB && loads5 === loadsBeforeHomeB;
+      check('S5.4 beach 真实完赛→结果页→点击 #homeBtn：不重新加载；标题重现；loadedTrack 仍 beach；家长放行有效；不重复 start',
+        waitBms > 0 && homeNoReloadB && B3.titleHidden === false && B3.resultsVisible === false && B3.courseVisible === false &&
+        B3.rt && B3.rt.loadedTrack === 'beach' && B3.rt.mode === 'random' &&
+        B3.guard && B3.guard.phase === 'playing' && !B3.guard.locked && !B3.guard.expired && B3.guard.sessionStarted === true && B3.grantOk === true &&
+        startCount() === startsB2 && startsB2 === startsB1,
+        {waitBms, homeNoReloadB, B3: {titleHidden: B3.titleHidden, rt: B3.rt, guard: B3.guard, grantOk: B3.grantOk, docId: B3mark},
+          starts: {B1: startsB1, B2: startsB2, B3: startCount()}});
+      realFlow.steps.B_home = {waitMs: waitBms, noReload: homeNoReloadB, loadedTrack: B3.rt && B3.rt.loadedTrack, guard: B3.guard};
+
+      /* C：bug 复核核心场景——页面实际加载的是非默认 beach、URL 已被 finishAuto 清空、游戏内返回菜单且未重载；
+            令上局记录与 loadedTrack 不同（模拟另一标签页/历史记录），抽中 beach === loadedTrack：
+            新逻辑应同页直达 beach（不整页跳转、不弹选择赛道），而不是按空 URL 误判为 viejo 走错分支。 */
+      await page5.evaluate(() => sessionStorage.setItem('r5.randomTrack.last', 'viejo'));
+      const startsBeforeC = startCount();
+      const navLenBeforeC = navs5.length, loadsBeforeC = loads5;
+      const drawsBeforeC = B3.rt ? B3.rt.draws : null;
+      await setRng(page5, 0.99);
+      await clickCenter(page5, '#playBtn');
+      await page5.waitForFunction(() => {
+        const rt = window.__R5_RANDOM_TRACK__, sel = document.getElementById('select');
+        return !!(rt && rt.draws > 0 && document.documentElement.dataset.r5RandomTrack === 'beach' &&
+          ((sel && !sel.classList.contains('hidden')) || document.documentElement.classList.contains('in-race')));
+      }, null, {timeout: 30000});
+      await sleep(350);
+      const Cpre = await trackState(page5);
+      const Cmark = await marker();
+      await clickReal(page5, '#charGrid .char');
+      await waitRaceStarted(page5);
+      await sleep(450);
+      const Crace = await trackState(page5);
+      const Crv = await raceVisual(page5);
+      const Cact = actualIs(Crv.lapTotal, (await minimapBits(page5)).bits, 'beach');
+      const Cmark2 = await marker();
+      check('S5.5 非默认 beach 返回菜单后（未重载/URL 无参数）同页直达分支：抽中 beach=loadedTrack → 不跳转不弹选择赛道，实际仍是 beach（非误判 viejo），无重复 start，放行有效',
+        Cmark === 'D3-beach' && Cmark2 === 'D3-beach' && navs5.length === navLenBeforeC && loads5 === loadsBeforeC &&
+        Cpre.titleHidden === true && Cpre.selectVisible === true && Cpre.courseVisible === false && Cpre.visCourseFrames === 0 &&
+        Cpre.rt && Cpre.rt.loadedTrack === 'beach' && Cpre.rt.chosen === 'beach' && Cpre.rt.status === 'RANDOM_STARTED' &&
+        Cpre.rt.draws === (drawsBeforeC + 1) && Crace.rt && Crace.rt.loadedTrack === 'beach' && Cact.ok &&
+        startCount() === startsBeforeC && Crace.guard && Crace.guard.phase === 'playing' && !Crace.guard.locked && !Crace.guard.expired &&
+        Crace.guard.sessionStarted === true && Crace.guard.failures === 0 && Crace.grantOk === true &&
+        (Crace.actions || []).filter(x => /start$/.test(x)).length === 1,
+        {Cmark, Cmark2, navsDelta: navs5.length - navLenBeforeC, loadsDelta: loads5 - loadsBeforeC,
+          Cpre: {titleHidden: Cpre.titleHidden, selectVisible: Cpre.selectVisible, courseVisible: Cpre.courseVisible, visCourseFrames: Cpre.visCourseFrames, rt: Cpre.rt, guard: Cpre.guard},
+          Crace: {rt: Crace.rt, guard: Crace.guard, grantOk: Crace.grantOk, actions: Crace.actions},
+          actual: Cact, startsDelta: startCount() - startsBeforeC});
+      realFlow.steps.C_samePage = {noNav: navs5.length === navLenBeforeC, actual: Cact, guard: Crace.guard, startsDelta: startCount() - startsBeforeC};
+
+      check('S5.6 S5 全程无未捕获页面错误 / 无 gate.html 跳转 / 未出现选择赛道可见帧',
+        errors5.length === 0 && !navs5.some(u => /gate\.html/.test(u)) && (await page5.evaluate(() => window.__visCourseFrames)) === 0,
+        {errors5, navs5, visCourseFrames: await page5.evaluate(() => window.__visCourseFrames)});
+      results.realMenuFlow = {...realFlow, errors: errors5, navs: navs5, loads: loads5, gateStarts: startCount(), gateLogCount: gateLog.length};
+    } finally {
+      await ctx5.close().catch(() => {});
+    }
 
   } finally {
     await browser.close().catch(() => {});
