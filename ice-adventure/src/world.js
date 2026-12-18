@@ -6,6 +6,7 @@ import { buildRibbon } from './ribbon.js'
 import { villageKit, populate } from './village.js'
 import { glaciers } from './glacier.js'
 import { skyWhale } from './whale.js'
+import { SleighShow } from './sleigh.js'
 
 // Small studio reflection probe for the original metallic karts. No extra network
 // requests or per-frame scene copies. The renderer prefilters this texture once.
@@ -46,6 +47,7 @@ export class World {
     await breathe()
     map.glow=glaciers(scene,track,set,kit,weather,tex,map.actors)
     map.whale=skyWhale(scene,track,weather.tint)
+    map.sleigh=new SleighShow(scene,track)
     set.commit()
     map.scenery=set
     scene.environment=lightProbe()

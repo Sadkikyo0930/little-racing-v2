@@ -21,7 +21,12 @@ void main(){
   float h=d.y;
   float a=atan(d.z,d.x);
   vec2 coord=vec2(a*.31830989+.13,clamp(.335+h*1.21,0.,1.));
-  vec3 day=texture2D(panorama,coord).rgb;
+  // The mirrored panorama repeats every two units. Wrap the derivative
+  // across the atan seam to avoid a bright mipmap stripe on the climb.
+  vec2 dx=dFdx(coord),dy=dFdy(coord);
+  dx.x-=2.*floor(.5*dx.x+.5);
+  dy.x-=2.*floor(.5*dy.x+.5);
+  vec3 day=textureGrad(panorama,coord,dx,dy).rgb;
   day=mix(day,vec3(.026,.175,.83),smoothstep(.39,.83,h));
   vec3 sun=normalize(vec3(-.28,.45,.83));
   float spec=max(0.,dot(d,sun));

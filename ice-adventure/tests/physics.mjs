@@ -27,7 +27,22 @@ function race(mode='kids',idx=1){
 
 assert.equal(track.sections.length,10)
 assert.equal(track.course.laps,2)
-assert.ok(track.length>1500&&track.length<1530)
+assert.ok(track.length>1780&&track.length<1840)
+let high=-Infinity,low=Infinity,climb=0,gradeMax=0,gradeMin=0
+const bends=[]
+for(let i=0;i<track.n;i++){
+  const y=track.getPos(i).y,f=track.getTangent(i),prev=track.getTangent(i-1)
+  high=Math.max(high,y);low=Math.min(low,y)
+  climb+=Math.max(0,y-track.getPos(i-1).y)
+  const grade=f.y/Math.hypot(f.x,f.z)
+  gradeMax=Math.max(gradeMax,grade);gradeMin=Math.min(gradeMin,grade)
+  const delta=angle(Math.atan2(f.x,f.z)-Math.atan2(prev.x,prev.z))
+  if(!bends.length||Math.sign(delta)!==Math.sign(bends.at(-1)))bends.push(0)
+  bends[bends.length-1]+=delta
+}
+assert.ok(high-low>64&&climb>88)
+assert.ok(gradeMax>.18&&gradeMax<.25&&gradeMin<-.18&&gradeMin>-.25)
+assert.ok(bends.filter(b=>Math.abs(b)>Math.PI/10).length>=14)
 assert.equal(track.kind[track.at(7)],ICE)
 assert.ok(track.course.surfaceLateral[ICE]<track.course.surfaceLateral[0])
 assert.deepEqual(track.getPos(0),track.getPos(track.n))
@@ -82,6 +97,50 @@ for(let i=0;i<track.n;i++){
   assert.ok(events.driftBoost&&k.boostTime>0)
 }
 
+// Approach the bridge with the actual kart controller. Keeping to the
+// passing side or braking must change the outcome. A stopped car must not
+// keep Santa trapped in the lane. Mirror the same cases for the second lap.
+function cross(lap,choice){
+  const {run,k,events}=race('normal')
+  for(let i=0;i<185;i++)run.step(dt,idle)
+  const sign=lap===0?1:-1
+  const lane=choice==='side'?-sign*8.1:0
+  const i=k.trackIndex=k.lastIndex=track.index(track.crossing-126)
+  k.placeAt(track.pointAt(i,lane),track.getTangent(i))
+  k.position.y+=track.y(i,lane)
+  k.groundY=k.position.y;k.grounded=true;k.speed=31
+  k.lap=lap;k.meters=track.meters(i)+lap*track.length
+  k.progressTotal=k.meters/track.length
+  const s=run.sleigh
+  let struck=0,passed=false,before=false,after=false
+  for(let frame=0;frame<60*12;frame++){
+    const gap=track.crossing-track.meters(k.trackIndex)
+    const goal=track.pointAt(k.trackIndex+Math.round((7+Math.abs(k.speed)*.49)/track.step),lane).sub(k.position)
+    const steer=clamp(angle(k.yaw-Math.atan2(goal.x,goal.z))*3.1,-1,1)
+    const yieldNow=choice==='wait'&&s.active&&s.elapsed<1.54
+    const previous=k.speed
+    run.step(dt,yieldNow?{...idle,steer,brake:k.speed>3?1:0}:{...gas,steer})
+    if(k.powderTime>0)struck=Math.max(struck,previous-k.speed)
+    if(s.active){
+      assert.equal(s.sign,sign)
+      assert.ok(Number.isFinite(s.height+s.x)&&s.height>0)
+      if(sign*s.x< -16)before=true
+      if(sign*s.x>16)after=true
+    }
+    if(gap< -8)passed=true
+    if(passed&&after)break
+  }
+  assert.ok(before&&after&&passed)
+  assert.equal(events.sleigh,1)
+  assert.equal(s.outcome,choice==='center'?'snow':'clear')
+  assert.equal(events.sleighWind||0,choice==='center'?1:0)
+  assert.equal(events.sleighClear||0,choice==='center'?0:1)
+  assert.equal(k.spinTime,0)
+  assert.ok(choice==='center'?struck>3:struck===0)
+  assert.equal(run.resets,0)
+}
+for(const lap of [0,1])for(const path of ['center','side','wait'])cross(lap,path)
+
 function drive(mode,idx,hz,assist){
   const {run,k,events}=race(mode,idx)
   const locations=new Set()
@@ -109,6 +168,8 @@ function drive(mode,idx,hz,assist){
   assert.equal(events.lap,1)
   assert.equal(events.tone,32)
   assert.equal(events.land,2)
+  assert.equal(events.sleigh,2)
+  assert.equal((events.sleighWind||0)+(events.sleighClear||0),2)
   assert.equal(k.jumpCount,2)
   assert.ok(maxAir>2&&maxAir<10)
   assert.ok(k.finalRank>=1&&k.finalRank<=8)
@@ -138,4 +199,4 @@ if(process.argv.includes('--fleet'))for(let idx=0;idx<pilots.length;idx++){
     drive('normal',idx,hz,true)
   }
 }
-console.log('PASS  10 sections, track mesh, timer, reverse crossings, recovery, drift, full races')
+console.log('PASS  hill grades, bends, sleigh, yielding, 10 sections, track mesh, timer, reverse crossings, recovery, drift, full races')

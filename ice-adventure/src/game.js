@@ -21,6 +21,13 @@ const actions={
     ui.setMuted(!ui.settings.muted);sound.enable(!ui.settings.muted)
     if(!ui.settings.muted)sound.cue('tap')
   },
+  music(){
+    ui.settings.music=!ui.settings.music
+    sound.enableMusic(ui.settings.music)
+    if(ui.settings.music&&ui.settings.muted)actions.mute()
+    else actions.tap()
+    $('musicSetting').textContent=ui.settings.music?'开':'关'
+  },
   quality(){scale=1;resize();actions.tap()},
   choose(delta){if(!run&&!ui.dialog){actions.tap();choose(delta)}},
   play(){if(!run&&!ui.dialog&&!$('play').disabled)start()},
@@ -115,6 +122,9 @@ function notify(key,value){
       fx.burst(k,key);ui.pickup()
       if(value===6)ui.message(run,'集齐六颗星！',2.1)
       break
+    case 'sleigh':ui.message(run,'圣诞雪橇来了！',1.56,true);break
+    case 'sleighWind':fx.burst(k,'land');break
+    case 'sleighClear':fx.burst(k,'star');ui.message(run,'躲过雪橇，加速！',1.4,true);break
     case 'lap':ui.message(run,'最后一圈 · 极光来了！',2.65);fx.burst(k,'star');break
     case 'pickup':
       fx.burst(k,key)
@@ -185,6 +195,7 @@ function renderRace(dt,instant=false){
   const zoom=1-portrait*.31
   if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix()}
   world.update(camera,player,dt,time,run.stars,run.night,instant)
+  world.sleigh.update(run.sleigh,world.weather.night)
   fx.tick(run,dt,time,canvas.height)
   renderer.render(world.scene,camera)
   ui.update(run)

@@ -1,18 +1,15 @@
 import { clamp, ICE } from './course.js'
+import { WinterMusic } from './score.js'
 
 // No streaming, codecs or sound files. The snow theme and its cave variation
 // are played by a few light Web Audio voices after the first real gesture.
 const hz=n=>440*Math.pow(2,(n-69)/12)
-const phrasing=[
-  [72,76,79,81,84,81,79,76],[74,79,83,86,83,79,74,71],
-  [72,76,79,84,88,84,79,76],[77,81,84,88,86,84,81,77]
-]
-const tune=[72,76,79,81,79,76,74,72,74,76,79,83,81,79,76,72]
-const chords=[48,43,45,41,48,43,41,43,45,41,48,43,45,41,43,48]
+const tune=[74,78,81,83,81,78,76,74,76,78,81,85,83,78,76,74]
 export class Sound {
   constructor(){
     this.muted=false
-    this.bar=-1
+    this.musicOn=true
+    this.chime=-1
     this.last=-1
   }
   init(){
@@ -23,6 +20,8 @@ export class Sound {
         const c=this.ctx=new Type()
         this.out=c.createGain();this.out.gain.value=.47
         this.out.connect(c.destination)
+        this.music=new WinterMusic(c,this.out)
+        this.music.enabled=this.musicOn
         this.motor=c.createOscillator();this.motor.type='triangle'
         this.motorLevel=c.createGain();this.motorLevel.gain.value=0
         this.motor.connect(this.motorLevel).connect(this.out);this.motor.start()
@@ -38,14 +37,22 @@ export class Sound {
       if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{})
     }catch{this.ctx=null}
   }
+  enableMusic(value){
+    this.musicOn=value
+    if(!this.music)return
+    this.music.enabled=value
+    if(!value)this.music.stop()
+  }
   enable(value){
     this.muted=!value
     if(value)this.init()
+    else this.music?.stop()
     if(this.ctx)this.out.gain.setTargetAtTime(value?.47:0,this.ctx.currentTime,.014)
   }
   stop(){
     if(!this.ctx)return
     const now=this.ctx.currentTime
+    this.music?.stop()
     this.motorLevel.gain.setTargetAtTime(0,now,.04)
     this.wind.gain.setTargetAtTime(0,now,.03)
     this.last=-1
@@ -76,11 +83,18 @@ export class Sound {
     switch(key){
       case 'tap':this.tone(79,.13,.16,0,'sine',84);break
       case 'countdown':this.tone(71,.24,.27,0,'triangle');break
-      case 'go':this.phrase([72,76,79,84]);break
-      case 'lap':this.phrase([79,83,86,91,86],.14);break
+      case 'go':this.phrase([62,66,69,74]);break
+      case 'lap':this.phrase([81,85,88,93,88],.14);break
       case 'pickup':this.phrase([78,86],.1);break
-      case 'star':this.phrase(n===6?[72,76,79,84,88,91,96]:[76,81,88],.073);break
-      case 'tone':this.bell(tune[clamp(n,0,15)],.012,.23);break
+      case 'star':this.phrase(n===6?[74,78,81,86,90,93,98]:[78,83,90],.073);break
+      case 'tone':this.bell(tune[clamp(n,0,15)],.012,.195);break
+      case 'sleigh':
+        this.chime=-1
+        this.phrase([86,81,90],.157,.139);break
+      case 'sleighWind':
+        this.tone(79,.126,.313,0,'sine',53)
+        this.bell(81,.18,.095);break
+      case 'sleighClear':this.phrase([78,81,86,90],.076,.145);break
       case 'fly':this.tone(53,.14,.67,0,'sine',84);this.bell(88,.38);break
       case 'land':
       case 'wall':this.tone(52,.21,.19,0,'triangle',32);break
@@ -89,7 +103,7 @@ export class Sound {
       case 'iceBoost':
       case 'pad':this.tone(49,.12,.6,0,'triangle',78);this.bell(86,.102,.084);break
       case 'respawn':this.phrase([79,74,81]);break
-      case 'finish':this.phrase([67,72,76,79,84,76,79,84,88,91,96],.116,.22);break
+      case 'finish':this.phrase([69,74,78,81,86,78,81,86,90,93,98],.116,.22);break
     }
   }
   tick(run,throttle){
@@ -103,20 +117,28 @@ export class Sound {
     this.motor.frequency.setTargetAtTime(58+speed*98+throttle*10-shift+(boost?15:0),at,.075)
     this.motorLevel.gain.setTargetAtTime(.024+speed*.041+throttle*.028,at,.055)
     this.air.frequency.setTargetAtTime((ice?1950:990)+speed*800,at,.1)
-    this.wind.gain.setTargetAtTime(speed*(k.drifting?.168:boost?.11:ice?.082:.035),at,.072)
+    this.wind.gain.setTargetAtTime(speed*(k.powderTime>0?.31:k.drifting?.168:boost?.11:ice?.082:.035),at,.072)
     if(!run.running)return
-    const b=Math.floor(run.race.raceTime*4.16)
-    if(b===this.bar)return
-    this.bar=b
-    const j=(b>>3)%chords.length
     const cave=run.track.sectionAt(k.trackIndex).id==='cave'
-    const bright=k.lap>0
-    const vol=cave?.019:.056
-    if(b%4===0)this.tone(chords[j]+(b%8?7:0),vol*1.34,.48,0,'triangle')
-    if(!cave&&(b%2===0||bright&&b%8===5)){
-      const note=phrasing[[0,1,2,3,0,1,3,1,2,3,0,1,2,3,1,0][j]][b%8]
-      this.tone(note-(bright?0:12),vol,.43,0,'triangle')
-      if(b%8===0)this.bell(note+12,.11,.027)
+    this.music.tick(run.race.raceTime,run.night,cave)
+    const s=run.sleigh
+    if(s.active){
+      const beat=Math.floor(s.elapsed*4.45)
+      if(this.chime!==beat){
+        this.chime=beat
+        // The team has a travelling set of harness bells independent of
+        // the score, audible also when the music preference is off.
+        const bell=c.createBufferSource(),level=c.createGain()
+        const pan=c.createStereoPanner?.()
+        bell.buffer=this.music.bank.bells.b
+        bell.playbackRate.value=(beat%2?.993:.797)*(s.elapsed>s.travel?.94:1)
+        const offset=clamp((s.x+s.sign*3.4)/23,-1,1)
+        level.gain.value=(beat%2?.26:.157)*(1-.72*Math.abs(offset))
+        bell.connect(level)
+        if(pan){pan.pan.value=offset*.86;level.connect(pan).connect(this.out)}
+        else level.connect(this.out)
+        bell.start(at)
+      }
     }
   }
 }

@@ -186,6 +186,26 @@ function arrow(dir){
   return a.geometry()
 }
 
+function gradeSign(uphill){
+  const g=new Clay(),ink=0x163569
+  g.box(ink,0,1.73,0,.19,3.63,.19)
+  g.box(white,0,3.5,0,3.02,3.02,.22,0,0,PI/4)
+  g.box(ink,0,3.5,.116,2.89,2.89,.094,0,0,PI/4)
+  g.box(0xffc233,0,3.5,.164,2.66,2.66,.061,0,0,PI/4)
+  const a=uphill?.464:-.464
+  const at=(x,y,z=.241)=>[x*Math.cos(a)-y*Math.sin(a),3.5+y*Math.cos(a)+x*Math.sin(a),z]
+  g.beam(ink,at(-1.18,-.49),at(1.18,-.49),.142,4,true)
+  g.box(ink,...at(-.01,-.052),1.571,.338,.067,0,0,a)
+  g.box(ink,...at(-.082,.223),.965,.35,.074,0,0,a)
+  g.box(0xffe17d,...at(.009,.223,.286),.65,.198,.041,0,0,a)
+  for(const x of [-.492,.492]){
+    g.egg(ink,...at(x,-.204,.27),.191,.196,.048,0,0,0,8)
+    g.egg(white,...at(x,-.204,.313),.089,.094,.026,0,0,0,7)
+  }
+  g.box(white,...at(.687,-.03,.284),.147,.102,.033,0,0,a)
+  return g.geometry()
+}
+
 export function villageKit(){
   return {
     houses:paint.map((_,i)=>chalet(i)), trees:[fir(0),fir(1),fir(2),fir(3)],far:fir(1,true),
@@ -306,8 +326,13 @@ export function populate(scene,t,scenery,kit,mat,actors){
       }
     }
   }
+  const warning=[gradeSign(false),gradeSign(true)]
+  for(const [c,side,rise] of [[2.49,1,0],[8.78,-1,1],[17.77,1,1],[20.48,1,0],[24.23,1,1],[26.38,-1,0]]){
+    const d=t.m(c)
+    placeAt(t,scenery,warning[rise],d,side*(t.width[t.index(d)]+2.91),.15,PI-side*.326,.941)
+  }
   // A curve reads before it is reached. Signs go on the outside of each bend.
-  for(const c of [1.89,4.4,5.5,6.1,7.07,8.4,9.8,10.86,12.47,14.18,15.9,17.37,18.9,20.02,21.6,22.95,23.74,25.08,26.22,27.32]){
+  for(const c of [.94,1.94,3.83,4.99,5.98,6.91,8.01,9.11,10.13,10.94,11.87,12.93,13.9,15.1,17.16,18.1,19.1,20.16,21.88,22.96,23.87,24.97,25.87,27.06,27.94]){
     const i=t.at(c),dir=-Math.sign(t.curvature[i])
     if(!dir)continue
     for(let j=-1;j<=1;j+=2){

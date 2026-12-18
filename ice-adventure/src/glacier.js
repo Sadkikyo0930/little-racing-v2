@@ -247,6 +247,22 @@ function snowFields(scene,t,scenery,kit,mat){
   scene.add(m.mesh(mat))
 }
 function summit(scene,t,scenery,kit,mat,actors){
+  // The far end of the bridge now climbs above the valley. Carry the
+  // snow shelf under every tree and chalet until it meets the high bank.
+  const shelf=new Clay()
+  for(const s of [-1,1]){
+    for(let j=0;j<10;j++){
+      const d=t.m(17.724+j*.126),w=t.width[t.index(d)]
+      const p=t.position(d,s*(w+13.2),-.54)
+      const h=p.y+4
+      shelf.cylinder(j%2?0x6c98ca:0x92b8df,p.x,p.y-h/2-1,p.z,12.6,16.5,h,9,0,j*1.12,0,.54,true)
+      shelf.cylinder(0xd3eaff,p.x,p.y-2,p.z,12.43,13,3.28,10,0,j*.38,0,.26,true)
+      shelf.cylinder(white,p.x,p.y-.4,p.z,12.54,12.64,1.04,11,0,j*.4)
+      const q=t.position(d,s*(w+3.4),-1.66)
+      shelf.rock(0xd8eaff,q.x,q.y,q.z,3.2,2.08,5.52,.04,0,.13)
+    }
+  }
+  scene.add(shelf.mesh(mat))
   // Brass observatory and turning telescope on the last ridge.
   const tower=new Clay(),r=7.2
   tower.cylinder(0x395784,0,4,0,r,r+2.6,16,14)
@@ -288,7 +304,7 @@ function summit(scene,t,scenery,kit,mat,actors){
   balloon.cylinder(white,0,.43,0,5.99,5.99,1.68,18)
   const hot=balloon.geometry()
   for(let j=0;j<4;j++){
-    const b=new T.Mesh(hot,mat),p=t.position(t.m(15.99+j*1.38),j%2?68:-56,21+j*3)
+    const b=new T.Mesh(hot,mat),p=t.position(t.m(15.99+j*1.38),j%2?90:-84,23+j*5.7)
     b.position.copy(p);b.rotation.y=1.57;b.scale.setScalar(.78+.24*j)
     scene.add(b)
     actors.push(time=>{b.position.y=p.y+4*Math.cos(time*.46+j*3);b.rotation.y=1.29+.25*Math.sin(time*.24+j)})

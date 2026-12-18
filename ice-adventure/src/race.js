@@ -1,6 +1,7 @@
 import { Race, Phase, profile, tuning, collide, WrongWay } from './v2/engine.js'
 import { clamp, damp, angle, smooth, lerp, wrap, stations, turboSpots, boosterSpots, ICE } from './course.js'
 import { padLane } from './ribbon.js'
+import { SleighPass } from './crossing.js'
 
 export const idle=Object.freeze({throttle:0,brake:0,steer:0,drift:false,driftPressed:false,item:false})
 export const formatTime=s=>{
@@ -50,7 +51,7 @@ class AdventureRace extends Race {
     k.drifting=false;k.driftCharge=0;k.driftTier=0;k._driftWanted=false;k._hopSteerLatch=false
     k.airTime=0;k.grounded=false;k._steerSmooth=0;k._counterT=0
     k.boostTime=0;k.boostPower=0;k.wrongSeconds=0;k.driftDir=0
-    k.jumpPending=false;k.landed=false
+    k.jumpPending=false;k.landed=false;k.roadGrade=0;k.powderTime=0
     k._surfaceNormal.copy(this.track.getUp(k.trackIndex))
   }
 }
@@ -72,7 +73,9 @@ function assist(t,k,cmd){
   const needed=smooth(.036,.18,Math.abs(error))
   const headingOut=loc.lat*cmd.steer>0
   const outer=headingOut?smooth(.69,.98,edge):0
-  const help=clamp(Math.max(outer*.94,handsOff*approach*.86,handsOff*needed*(.065+.815*smooth(.33,.79,edge)),handsOff*smooth(.66,.93,edge)),0,.94)
+  const bend=smooth(.004,.021,Math.abs(t.curvature[t.sampleAt(i+Math.round(look/t.step))]))
+  const follow=needed*(.105+.11*bend+.73*smooth(.24,.73,edge))
+  const help=clamp(Math.max(outer*.94,handsOff*approach*.86,handsOff*follow,handsOff*smooth(.64,.91,edge)),0,.94)
   return {...cmd,steer:lerp(cmd.steer,correction,help)}
 }
 
@@ -80,7 +83,22 @@ function assist(t,k,cmd){
 // a small carry of sideways momentum on the lake, keeping brakes authoritative.
 function drive(t,k,dt,cmd){
   const old=k.trackIndex,before=t.meters(old),wasGrounded=k.grounded,air=k.airTime
+  // Project gravity along the direction of travel. The motor's sustainable
+  // speed changes smoothly with grade, even on full throttle. Flat ice, a
+  // stopped kart and braking retain the original V2 behaviour.
+  const dot=k.forward.dot(t.getTangent(old)),cap=k.speedCap
+  const grade=wasGrounded?t.tan[old*3+1]*dot:0
+  k.roadGrade=damp(k.roadGrade??0,grade,5.5,dt)
+  if(wasGrounded&&!cmd.brake&&Math.abs(k.speed)>2){
+    k.speed-=9.81*grade*smooth(2,6,Math.abs(k.speed))*dt
+  }
+  if(k.speed>0)k.speedCap=cap*(1-clamp(.63*k.roadGrade,-.132,.128))
+  if(k.powderTime>0){
+    k.powderTime=Math.max(0,k.powderTime-dt)
+    k.speedCap*=1-.21*smooth(0,.31,k.powderTime)
+  }
   const hit=k.update(dt,cmd,t)
+  k.speedCap=cap
   const d=t.meters(k.trackIndex)
   if(wasGrounded&&!cmd.driftPressed&&k.vy<=0&&k.position.y-hit.y<.29&&k.position.y>=hit.y){
     k.position.y=hit.y;k.grounded=true;k.airTime=0;k.vy=0
@@ -147,6 +165,7 @@ export class Expedition {
     this.stations=stations.map((entry,i)=>({...entry,id:i,d:track.m(entry.at)}))
     this.items=boosterSpots.map((a,j)=>({id:j,d:track.m(a)}))
     this.lastSection=null;this.lastNote=-1
+    this.sleigh=new SleighPass(track)
     // Count one tap per contact, not one camera shove per overlapping physics step.
     this.lastContact=-1
     this.rig={addShake:power=>{
@@ -249,6 +268,7 @@ export class Expedition {
       k.wrongSeconds=k.forward.dot(t.getTangent(k.trackIndex))<-.25?k.wrongSeconds+dt:0
       if(k.wrongSeconds>1.6)this.race.respawn(k)
     }
+    this.sleigh.update(this,dt)
     // A real aerial pass should not push a kart on the road below.
     const road=this.cars.filter(k=>!k.finished&&k.position.y-(k.groundY??k.position.y)<1.1)
     this.map.karts=road

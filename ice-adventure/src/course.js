@@ -16,44 +16,65 @@ export function randomSource(seed) {
 }
 
 export const SNOW=0, ICE=1, GLACIER=2, BRIDGE=3, POWDER=4
-// Same [x,y,z,halfWidth,surface] and arc-mapped section format as V2 chapter 2.
+// Station numbers stay in landmark space, so the road, chevrons, pickups and
+// camera share the same arc distances. Round the survey points before passing
+// them to V2. Each anchor contributes six evenly spaced spline samples.
+// [east, elevation, south, half-width, road material]
+const survey=[
+  [-120,18,158,11.4,SNOW],[-59,18,164,11.4,SNOW],[-3,28,126,11,SNOW],
+  [47,27,195,11.5,POWDER],[111,12,204,11.6,POWDER],
+  [153,4,149,14.1,ICE],[219,4,156,15,ICE],[238,4,87,14.7,ICE],
+  [186,4,27,14.3,ICE],[198,4,-29,12.7,POWDER],[253,18,-66,12.1,POWDER],
+  [243,28,-128,11.6,GLACIER],[188,24,-163,11.9,GLACIER],
+  [138,17,-113,12,GLACIER],[88,17,-114,11.7,GLACIER],
+  [38,28,-164,11.5,BRIDGE],[-23,38,-176,14,BRIDGE],[-86,42,-183,14.6,BRIDGE],
+  [-136,53,-253,11.7,SNOW],[-210,67,-227,12,SNOW],[-216,73,-153,12.2,SNOW],
+  [-164,61,-93,12.4,SNOW],[-96,50,-91,12.6,SNOW],[-85,37,-19,12.8,SNOW],
+  [-145,28,35,11.8,POWDER],[-211,39,-18,11.7,POWDER],[-264,39,42,11.9,POWDER],
+  [-188,28,103,11.7,SNOW],[-198,18,158,11.4,SNOW]
+]
+const resolution=6
+function surveyPoint(j){
+  const i=Math.floor(j/resolution),u=j/resolution-i,v=1-u
+  const p=survey[wrap(i-1,survey.length)],a=survey[i]
+  const b=survey[wrap(i+1,survey.length)],q=survey[wrap(i+2,survey.length)]
+  const pt=[]
+  for(let c=0;c<4;c++){
+    // Cubic B-spline with continuous grade and curvature across crests.
+    pt.push((p[c]*v**3+a[c]*(4-6*u*u+3*u**3)+b[c]*(4-6*v*v+3*v**3)+q[c]*u**3)/6)
+  }
+  pt.push(a[4])
+  return pt
+}
+const controls=Array.from({length:survey.length*resolution},(_,i)=>surveyPoint(i))
+
 // The timing line is on a straight. Heading is +X. Positive offsets are camera right.
 export const course = {
   id:'aurora', name:'冰雪大冒险', subtitle:'星鲸雪谷', laps:2, intro:'铃铛雪村',
   surface:'snow', scenery:'aurora', borders:'snowbank', arcScalars:true, multiSurface:true,
   surfaceGrips:[1,.99,.975,1,.95], surfaceLateral:[.92,.24,.55,1,.81], offroadFactor:.77,
-  control:[
-    [-120,15,158,11.4,0],[-55,15,158,11.4,0],[0,14,165,11,0],
-    [55,10,185,10.6,4],[115,6,188,11.4,4],[166,4,169,14.5,1],
-    [196,4,133,15,1],[205,4,84,14,1],[193,4,35,15,1],
-    [198,5,-13,12.5,4],[225,9,-65,11.5,4],[226,14,-117,11,2],
-    [199,18,-155,11.6,2],[150,21,-170,11.2,2],[96,22,-156,11,2],
-    [40,25,-150,10.2,3],[-10,31,-165,10,3],[-53,40,-199,10,3],
-    [-104,48,-207,11.2,0],[-155,54,-182,11.5,0],[-181,57,-139,11.8,0],
-    [-172,54,-90,11.8,0],[-144,46,-50,12.6,0],[-136,39,-6,12.2,0],
-    [-158,33,28,11,4],[-199,30,48,11,4],[-226,27,81,11.2,4],
-    [-220,23,122,11.5,0],[-184,18,149,11.4,0]
-  ],
+  control:controls,
   sections:[
     ['village','铃铛雪村',0,3,SNOW],['spruce','松果下坡',3,5,POWDER],
     ['lake','星鲸冰湖',5,9,ICE],['falls','冰瀑峡谷',9,11,POWDER],
     ['cave','音乐水晶洞',11,15,GLACIER],['viaduct','云上长桥',15,18,BRIDGE],
     ['ridge','摘星山顶',18,21,SNOW],['jump','飞雪大跳台',21,24,SNOW],
     ['forest','企鹅弯道',24,27,POWDER],['finish','暖灯归途',27,29,SNOW]
-  ].map(([id,name,from,to,kind])=>({id,name,from,to,kind})),
+  ].map(([id,name,from,to,kind])=>({id,name,from:from*resolution,to:to*resolution,kind})),
 }
 // These coordinates use control-point space, so art and gameplay track edits stay together.
 export const stations = [
   {at:1.42, lanes:[1.3,-5.7]},
   {at:7.32, lanes:[5.8,-5.3]},
   {at:13.32,lanes:[-3.4,4.1]},
-  {at:16.28,lanes:[3.7,-.6]},
+  {at:17.46,lanes:[3.7,-.6]},
   {at:21.82,lanes:[0,0]},
   {at:26.64,lanes:[-4.2,-2.8]},
 ]
-export const boosterSpots = [2.55,5.42,9.25,12.14,15.52,18.46,22.95,27.72]
-export const turboSpots = [3.28,8.22,14.56,17.36,20.8,24.55,28.33]
-export const rampStart=21.12, rampEnd=21.53
+export const boosterSpots = [2.55,5.42,9.25,12.14,14.45,18.65,22.95,27.72]
+export const turboSpots = [3.28,8.22,14.98,17.86,20.8,24.55,28.33]
+export const crossingAt=16.55
+export const rampStart=21.17, rampEnd=21.53
 export const crown=(lat,width)=>.14*Math.cos(clamp(lat/width,-1,1)*Math.PI*.5)
 export class SnowTrack extends Track {
   constructor(){
@@ -71,9 +92,11 @@ export class SnowTrack extends Track {
       right.toArray(this.right,i*3);up.toArray(this.up,i*3)
     }
     this.ramp=[this.m(rampStart),this.m(rampEnd)]
+    this.crossing=this.m(crossingAt)
     this.sectionAt=i=>this.sections[this.sectionOwner[this.sampleAt(i)]]
   }
   m(c){
+    c*=resolution
     const end=course.control.length
     if(c===end)return this.length
     c=wrap(c,end)
@@ -99,7 +122,7 @@ export class SnowTrack extends Track {
     const [base,lip]=this.ramp
     if(d<base||d>lip)return 0
     const f=(d-base)/(lip-base)
-    return 2.45*f*f*(1-smooth(3.5,5.8,Math.abs(x)))
+    return 2.96*f*f*(1-smooth(3.5,5.8,Math.abs(x)))
   }
   y(i,x){return crown(x,this.width[i])+this.rampRise(this.meters(i),x)}
   surfaceAt(position,hint=-1){

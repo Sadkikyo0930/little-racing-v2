@@ -143,7 +143,7 @@ export function skyWhale(scene,track,tint){
     // Anchors and timing are in metres so the encounter remains visible at both speeds.
     [-23,4.27,2.64,22.6,-1],
     [4.34,9.62,2.16,10.5,1],
-    [14.24,18.25,2.17,19.5,-1],
+    [14.05,16.25,2.17,19.5,-1],
     [19.93,23.85,2.32,13.6,1],
     [26.28,29,1.78,14.7,1],
   ].map(([a,b,scale,height,side])=>({start:a<0?a:track.m(a),end:track.m(b),scale,height,side}))

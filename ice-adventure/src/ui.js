@@ -56,7 +56,7 @@ export class Interface {
     this.dialog=''
     this.lastSpeed=-1
     this.lastFrame=0
-    this.settings={muted:false,quality:'auto'}
+    this.settings={muted:false,music:true,quality:'auto'}
     this.setMode('kids')
     document.querySelectorAll('[data-mode]').forEach(el=>{
       el.onclick=()=>{this.setMode(el.dataset.mode);actions.tap()}
@@ -139,10 +139,12 @@ export class Interface {
     this.backToPause=this.dialog==='pause'
     this.open('settings','设置',
       row('游戏声音','audioSetting',this.settings.muted?'关':'开')+
+      row('音乐 · 雪橇追星曲','musicSetting',this.settings.music?'开':'关')+
       row('画面质量','quality',quality[this.settings.quality])+
       (canFull?row('全屏显示','fullscreen',active()?'退出':'开启'):'')+
       button('done','完成',true))
     press('audioSetting',this.actions.mute)
+    press('musicSetting',this.actions.music)
     press('quality',()=>{
       const next={auto:'smooth',smooth:'crisp',crisp:'auto'}[this.settings.quality]
       this.settings.quality=next
@@ -175,6 +177,7 @@ export class Interface {
     const html=guide.map(([a,b])=>'<p><strong>'+a+'</strong><span>'+b+'</span></p>').join('')
     this.open('help','怎么玩',
       '<div class="help">'+html+
+      '<p><strong>雪橇</strong><span>听见铃声，绕开雪橇或让它先过。</span></p>'+
       '<p>'+icon('boost')+'<span>捡到冰晶，'+(tactile?'点道具':'按 E')+'加速。</span></p>'+
       '<p>'+icon('star')+'<span>跑完两圈，试试收集六颗大星星！</span></p></div>'+
       button('done','知道了',true))

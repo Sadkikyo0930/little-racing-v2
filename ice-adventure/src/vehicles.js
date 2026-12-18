@@ -169,14 +169,25 @@ export function driverField(scene,choice,model,mode,course,fleet){
 // down the tangent and keep a little space between the camera and the snow.
 export function fitCamera(cam,vehicle,track,dt,back){
   const camera=cam.camera
-  const pitch=track.getTangent(vehicle.trackIndex).y*(back?-1:1)
+  const forward=vehicle.forward
+  const tangent=track.getTangent(vehicle.trackIndex)
+  const direction=forward.dot(tangent)
+  const pitch=tangent.y*direction*(back?-1:1)
+  const ahead=track.sampleAt(vehicle.trackIndex+Math.round(17*direction/track.step))
+  const drop=track.tan[ahead*3+1]*direction
+  const crest=T.MathUtils.smoothstep(pitch-drop,.018,.132)
+  const down=T.MathUtils.smoothstep(-drop,.046,.203)
+  // Raise the viewpoint just before a crest. Keep a visible horizon so
+  // children can see both the next bend and the change in elevation.
+  const lift=vehicle.grounded?Math.max(.85*crest,1.22*down):0
+  cam.hillView=T.MathUtils.damp(cam.hillView??lift,lift,4.9,dt)
   cam.pitchOffset=T.MathUtils.damp(cam.pitchOffset||0,pitch,6,dt)
   const slope=cam.pitchOffset
   const extra=vehicle.model.camShort&&innerHeight<481?vehicle.model.camShort:vehicle.model.cam
   if(!back){
-    camera.position.y-=slope*(extra?.dist??7)*.69
+    camera.position.y+=cam.hillView-slope*(extra?.dist??7)*.45
     const target=cam.look.clone()
-    target.y+=slope*(extra?.lookAhead??6.5)*.74
+    target.y+=slope*(extra?.lookAhead??6.5)*.36
     // Slightly higher follow angle keeps the reverse spoiler and the road readable.
     camera.position.y+=extra?.height?0:.42
     camera.lookAt(target);camera.rotateZ(cam._roll||0)
