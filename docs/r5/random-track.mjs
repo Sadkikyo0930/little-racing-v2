@@ -1,5 +1,5 @@
 /**
- * r5/random-track.mjs — 开始游戏时随机抽取「游戏正式注册且开放的可玩常规赛道」（隔离候选，未上线）
+ * r5/random-track.mjs — 开始游戏时随机抽取「游戏正式注册且开放的可玩常规赛道」
  *
  * 需求（Issue30 指令 7672376160 第 4 项 / 7672529287 第 6 项 / 7791281371 第②项 /
  *       7792763775 随机赛道复核 / 7798996399 老板追加：单一真实注册来源）：
@@ -16,7 +16,7 @@
  *   不影响自由探索、故事模式、?course= / ?chapter= 深链入口。
  *
  * 实现边界：
- *   - 不修改游戏构建产物，不改注册表；仅由 docs/index.html 的唯一 module loader 在加载游戏包前安装本模块；
+ *   - 不修改游戏构建产物，不改注册表；仅由 docs/index.html 在游戏包完成初始化后安装本模块；
  *   - 点击「开始游戏」时在捕获阶段同步调用原按钮 onclick（= 原 rm() → showCourses），
  *     从渲染出的赛道网格读取注册表条目与「当前实际加载赛道」（.course.on，由游戏按 tp.id 标记），
  *     随即同步点选抽中的赛道按钮；跨赛道走游戏原有 `?course=` 整页切换机制（附 r5track=1 自动启动一次）；
@@ -166,11 +166,15 @@ export function pickRandomTrack(pool = [], last = null, rand = Math.random) {
 }
 
 /** 构造切换到抽中赛道的 URL：保留无关查询参数，仅覆盖 course 与 r5track。 */
-export function buildAutoSearch(search, chosen) {
+export function buildAutoSearch(search, chosen, mode = 'kids') {
   const q = new URLSearchParams(search || '');
   q.delete('chapter');
   q.set('course', chosen);
   q.set(AUTO_PARAM, AUTO_VALUE);
+  // A different map loads a new document. Carry only the race difficulty
+  // selected on the title screen, never a preference in a family save.
+  if (mode === 'normal') q.set('raceMode', 'normal');
+  else q.delete('raceMode');
   return '?' + q.toString();
 }
 
@@ -308,6 +312,7 @@ export function installRandomTrack(options = {}) {
         const u = new URL(loc.href);
         u.searchParams.delete(AUTO_PARAM);
         u.searchParams.delete('course');
+        u.searchParams.delete('raceMode');
         historyObj.replaceState(historyObj.state, '', u.pathname + (u.search || '') + (u.hash || ''));
       }
     } catch { /* 清理失败不影响安全回退：模式已切为 explicit，不再自动点击 */ }
@@ -322,6 +327,7 @@ export function installRandomTrack(options = {}) {
         const u = new URL(loc.href);
         u.searchParams.delete(AUTO_PARAM);
         u.searchParams.delete('course');
+        u.searchParams.delete('raceMode');
         historyObj.replaceState(historyObj.state, '', u.pathname + (u.search || '') + (u.hash || ''));
       }
     } catch { /* 清理失败不影响后续：session 模式仍按 random 处理 */ }
@@ -381,7 +387,8 @@ export function installRandomTrack(options = {}) {
     // 不在 URL 上放任何授权参数，也不凭前端标记本身放行（服务端校验 sid + 已按 navigate 关闭的会话）。
     try { if (win.__R5_NAV__ && typeof win.__R5_NAV__.arm === 'function') win.__R5_NAV__.arm(); } catch { /* ignore */ }
     try {
-      loc.search = buildAutoSearch(loc.search || '', chosen);
+      const mode = titleEl.querySelector?.('.modeBtn.on')?.dataset?.mode;
+      loc.search = buildAutoSearch(loc.search || '', chosen, mode);
     } catch { /* 导航失败时保持页面原状 */ }
   }
 
@@ -471,5 +478,5 @@ export const RANDOM_TRACK_STATIC = Object.freeze({
   bundle: 'assets/index-Cam3Integrated.js',
   entry: 'index.html',
   source: 'game-course-grid',
-  bundleSha256: '7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec',
+  bundleSha256: 'd34823d47827a6592de631bf2d94c7ed98bd280e2563922bfe134c69cfe3cb84',
 });
