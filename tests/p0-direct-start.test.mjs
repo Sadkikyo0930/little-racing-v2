@@ -269,13 +269,13 @@ test('D5 独立车型矩阵：turtle / moto / frag_common / frag_rare / tiger-ka
   }
 });
 
-test('D6 静态边界：random-track 不硬编码具体车型/颜色名单，不修改默认车规则；bundle 哈希未变、清单已登记', () => {
+test('D6 静态边界：random-track 不硬编码具体车型/颜色名单，不修改默认车规则；核验新版 bundle 哈希、清单已登记', () => {
   const src = readFileSync(path.join(ROOT, 'docs/r5/random-track.mjs'), 'utf8');
   for (const banned of ['tiger-kart', 'monster-truck', 'frag_rare', 'keepsCharacterSelect', 'charGrid']) {
     assert.equal(src.includes(banned), false, '入口层不得硬编码/篡改具体车型或赛车手选择规则: ' + banned);
   }
   assert.equal(src.includes('isGameReady'), true);
-  assert.equal(RANDOM_TRACK_STATIC.bundleSha256, '7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec');
+  assert.equal(RANDOM_TRACK_STATIC.bundleSha256, 'd34823d47827a6592de631bf2d94c7ed98bd280e2563922bfe134c69cfe3cb84');
   const manifest = JSON.parse(readFileSync(path.join(ROOT, 'docs/production-sha256.json'), 'utf8'));
   assert.equal(manifest['assets/index-Cam3Integrated.js'], RANDOM_TRACK_STATIC.bundleSha256, 'bundle 未被修改');
   const lfHash = crypto.createHash('sha256').update(src.replace(/\r\n/g, '\n')).digest('hex');

@@ -23,7 +23,7 @@ const {
 } = mod;
 
 const BUNDLE_REL = 'assets/index-Cam3Integrated.js';
-const BUNDLE_SHA = '7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec';
+const BUNDLE_SHA = 'd34823d47827a6592de631bf2d94c7ed98bd280e2563922bfe134c69cfe3cb84';
 const REAL3 = [{id: 'viejo'}, {id: 'expreso'}, {id: 'beach'}];
 
 /* ------------------------------------------------------------------ */
@@ -41,21 +41,21 @@ test('T1 模块不维护第二份固定赛道名单：源码不含任何具体�
   assert.equal(src.includes("querySelectorAll('.course[data-id]')"), true, '池来源=游戏渲染的赛道网格');
 });
 
-test('T2 main 构建产物未改动：bundle 哈希基线不变，注册表仍由 Gs=[...Us,Ws] 单一来源提供', () => {
+test('T2 四条常规赛道使用同一个正式注册表，核对漂移版资源摘要', () => {
   const bundle = text(BUNDLE_REL);
-  assert.equal(sha256(read(BUNDLE_REL)), BUNDLE_SHA, 'bundle 不得被本候选修改');
+  assert.equal(sha256(read(BUNDLE_REL)), BUNDLE_SHA, '游戏包应与已核验版本一致');
   assert.equal(sha256(read(BUNDLE_REL)), mod.RANDOM_TRACK_STATIC.bundleSha256);
-  assert.ok(bundle.includes('Gs=[...Us,Ws];'));
+  assert.ok(bundle.includes('Gs=[...Us,Ws,{id:`aurora`'));
   assert.equal(bundle.includes('showCourses(Gs,tp.id,'), true, '原有赛道网格渲染入口保留');
   const start = bundle.indexOf('Us=[');
-  const end = bundle.indexOf('Gs=[...Us,Ws];');
+  const end = bundle.indexOf('];function Ks(',start);
   assert.ok(start > 0 && end > start);
-  const registry = bundle.slice(start, end + 'Gs=[...Us,Ws];'.length);
-  // 当前正式注册表仍是 3 条常规赛道（本候选只读、不改注册表）
+  const registry = bundle.slice(start, end + 2);
+  // 老城、高速、沙滩与冰雪赛道共用同一注册表
   assert.match(registry, /^Us=\[\{id:`viejo`/);
   assert.ok(registry.includes('},{id:`expreso`'));
   assert.ok(registry.includes('Ws={id:`beach`'));
-  assert.equal(registry.includes('id:`ice'), false, '注册表不含冰雪候选');
+  assert.equal(registry.split('id:`aurora`').length, 2, '冰雪赛道仅注册一次');
   assert.equal(registry.includes('random-track'), false, 'bundle 不含本模块');
 });
 
@@ -137,6 +137,8 @@ test('T6 入口模式：常规入口随机；?course= / ?chapter= 深链与故�
 
 test('T7 自动启动 URL 构造（保留无关参数、丢弃 chapter、编码安全）', () => {
   assert.equal(buildAutoSearch('', 'beach'), '?course=beach&r5track=1');
+  assert.equal(buildAutoSearch('', 'aurora', 'normal'), '?course=aurora&r5track=1&raceMode=normal');
+  assert.equal(buildAutoSearch('?raceMode=normal', 'beach', 'kids'), '?course=beach&r5track=1');
   const s = buildAutoSearch('?learn=https%3A%2F%2Fel.invalid%2Fv6&x=1&course=viejo&chapter=chapter-02', 'expreso');
   const q = new URLSearchParams(s.slice(1));
   assert.equal(q.get('course'), 'expreso');

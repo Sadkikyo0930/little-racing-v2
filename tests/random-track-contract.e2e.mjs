@@ -6,17 +6,17 @@
  * 仅在浏览器路由层拦截非同源请求并计数（零外网/零生产写入）；不安装任何软件。
  *
  * 真实游戏注册→渲染路径的隔离临时夹具（运行时在内存中生成，不落库、不改提交内 bundle）：
- *   - open4   ：真实 bundle 的 `Gs=[...Us,Ws]` 追加第 4 条正式开放常规赛道 desert（克隆真实 beach
- *               赛道对象，仅改 id/名称/文案）→ 真实 Ks/showCourses/地图加载链路模拟「新增并开放第 4 条」；
- *   - closed4 ：真实 bundle 的 `Gs` 追加第 4 条 moon（open:false），并在真实 showCourses 渲染模板中按
+ *   - open5   ：真实 bundle 的 `Gs` 追加第 5 条正式开放常规赛道 desert（克隆真实 beach
+ *               赛道对象，仅改 id/名称/文案）→ 真实 Ks/showCourses/地图加载链路模拟「新增并开放第 5 条」；
+ *   - closed5 ：真实 bundle 的 `Gs` 追加第 5 条 moon（open:false），并在真实 showCourses 渲染模板中按
  *               真实开放状态渲染为 disabled + class=locked + data-open=false 且不绑定启动回调
  *               → 模拟「注册表保留未开放条目，由真实渲染/筛选状态排除」。
  *
  * 覆盖（定向，不重复全量）：
- *   C1 open4 真实渲染网格 4 条 → 池=4 条；抽中 desert → 整页 ?course=desert&r5track=1 → auto 校验
+ *   C1 open5 真实渲染网格 5 条 → 池=4 条；抽中 desert → 整页 ?course=desert&r5track=1 → auto 校验
  *      请求===实际 .on → 真实加载 desert 地图并启动（记录实际加载/启动证据）。
- *   C2 closed4 真实渲染网格 4 条含未开放 moon → 真实 DOM 状态 disabled/locked → 池仅 3 条；连续 12 局永不抽中 moon。
- *   C3 closed4 旧缓存/直达 ?course=moon&r5track=1 → .on 不可用（locked）→ 不自动启动、AUTOSTART_MISMATCH、
+ *   C2 closed5 真实渲染网格 5 条含未开放 moon → 真实 DOM 状态 disabled/locked → 池仅 4 条；连续 12 局永不抽中 moon。
+ *   C3 closed5 旧缓存/直达 ?course=moon&r5track=1 → .on 不可用（locked）→ 不自动启动、AUTOSTART_MISMATCH、
  *      URL 清理、LAST_KEY 不写错上局、保留游戏原选择界面；手动点原按钮仍可正常进游戏。
  *   C4 真实标准包 ?course=ghost&r5track=1 → Ks 回落默认 viejo（.on=viejo ≠ ghost）→ 同样安全回退，不写错上局。
  *   C5 标准包 3 条：抽中当前赛道同页直达成功后才写 LAST_KEY；跨页切换期间不提前写。
@@ -118,36 +118,37 @@ function mustReplace(src, oldStr, newStr, label) {
   if (c !== 1) throw new Error('fixture patch count mismatch ' + label + ': ' + c);
   return src.replace(oldStr, newStr);
 }
-const REG_OLD = 'Gs=[...Us,Ws]';
+const REG_OLD = BASE_BUNDLE.match(/Gs=\[\.\.\.Us,Ws,\{id:`aurora`[^\]]+\]/)?.[0];
+if (!REG_OLD) throw new Error('Missing the four-track registry');
 const SHOW_OLD_BTN = '<button class="course${e.id===t?` on`:``}" data-id="${e.id}">';
 const SHOW_OLD_BIND = 'for(let e of this.el.courseGrid.querySelectorAll(`.course`))e.onclick=';
 const VARIANTS = (() => {
   if (BASE_BUNDLE.split(REG_OLD).length - 1 !== 1) throw new Error('real bundle Gs registration source not found');
   if (BASE_BUNDLE.split(SHOW_OLD_BTN).length - 1 !== 1) throw new Error('real bundle showCourses button template not found');
   if (BASE_BUNDLE.split(SHOW_OLD_BIND).length - 1 !== 1) throw new Error('real bundle showCourses bind loop not found');
-  // open4：真实 Gs 追加第 4 条正式开放常规赛道（克隆真实 beach 赛道对象，仅换 id/名称/文案）
-  const open4 = mustReplace(BASE_BUNDLE, REG_OLD,
-    'Gs=[...Us,Ws,{...Ws,id:`desert`,name:`沙漠绿洲环线`,subtitle:`沙丘与绿洲`,blurb:`模拟第 4 条正式开放常规赛道（隔离夹具）`,flag:`🏜️`,chapter:void 0}]',
-    'open4-reg');
-  // closed4：真实 Gs 追加第 4 条未开放条目（open:false），由真实 showCourses 渲染为真实关闭状态且不绑定启动
-  let closed4 = mustReplace(BASE_BUNDLE, REG_OLD,
-    'Gs=[...Us,Ws,{...Ws,id:`moon`,open:!1,name:`月球基地`,subtitle:`尚未开放`,blurb:`模拟第 4 条已注册但未开放常规赛道（隔离夹具）`,flag:`🌙`,chapter:void 0}]',
-    'closed4-reg');
-  closed4 = mustReplace(closed4, SHOW_OLD_BTN,
+  // open5：真实 Gs 追加第 5 条正式开放常规赛道（克隆真实 beach 赛道对象，仅换 id/名称/文案）
+  const open5 = mustReplace(BASE_BUNDLE, REG_OLD,
+    REG_OLD.slice(0,-1) + ',{...Ws,id:`desert`,name:`沙漠绿洲环线`,subtitle:`沙丘与绿洲`,blurb:`模拟第 5 条正式开放常规赛道（隔离夹具）`,flag:`🏜️`,chapter:void 0}]',
+    'open5-reg');
+  // closed5：真实 Gs 追加第 5 条未开放条目（open:false），由真实 showCourses 渲染为真实关闭状态且不绑定启动
+  let closed5 = mustReplace(BASE_BUNDLE, REG_OLD,
+    REG_OLD.slice(0,-1) + ',{...Ws,id:`moon`,open:!1,name:`月球基地`,subtitle:`尚未开放`,blurb:`模拟第 5 条已注册但未开放常规赛道（隔离夹具）`,flag:`🌙`,chapter:void 0}]',
+    'closed5-reg');
+  closed5 = mustReplace(closed5, SHOW_OLD_BTN,
     '<button class="course${e.id===t?` on`:``}${e.open===!1?` locked`:``}" data-id="${e.id}"${e.open===!1?` disabled data-open="false"`:``}>',
-    'closed4-btn');
-  closed4 = mustReplace(closed4, SHOW_OLD_BIND,
+    'closed5-btn');
+  closed5 = mustReplace(closed5, SHOW_OLD_BIND,
     'for(let e of this.el.courseGrid.querySelectorAll(`.course:not([disabled])`))e.onclick=',
-    'closed4-bind');
+    'closed5-bind');
   return {
-    open4: {descr: '真实 bundle Gs 追加开放第4条 desert（克隆真实 beach 赛道对象）', code: open4},
-    closed4: {descr: '真实 bundle Gs 追加未开放第4条 moon（open:false），真实 showCourses 渲染 disabled+locked+data-open=false 且不绑定点击', code: closed4},
+    open5: {descr: '真实 bundle Gs 追加开放第5条 desert（克隆真实 beach 赛道对象）', code: open5},
+    closed5: {descr: '真实 bundle Gs 追加未开放第5条 moon（open:false），真实 showCourses 渲染 disabled+locked+data-open=false 且不绑定点击', code: closed5},
   };
 })();
 
 function readBody(req) { return new Promise(resolve => { let raw = ''; req.on('data', c => { raw += c; }); req.on('end', () => resolve(raw)); }); }
 const gateLog = [];
-const PREFIX_RE = /^\/little-racing-v2\/(?:__v\/(open4|closed4)\/)?(.*)$/;
+const PREFIX_RE = /^\/little-racing-v2\/(?:__v\/(open5|closed5)\/)?(.*)$/;
 function startServer() {
   return new Promise(resolve => {
     const server = http.createServer(async (req, res) => {
@@ -258,29 +259,29 @@ async function main() {
   const clickPlay = page => page.evaluate(() => { document.getElementById('playBtn').click(); });
 
   try {
-    // ---------------- C1 open4：真实注册→渲染 4 条；抽中第 4 条 → 真实加载并启动 ----------------
+    // ---------------- C1 open5：真实注册→渲染 5 条；抽中第 5 条 → 真实加载并启动 ----------------
     {
       const ctx = await makeContext();
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', e => errors.push(String(e && e.message || e)));
-      await page.goto(base + '__v/open4/index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
+      await page.goto(base + '__v/open5/index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
       await waitTitleReady(page);
       await setLast(page, null);
-      await setRng(page, 0.99); // 池 [viejo,expreso,beach,desert] → 0.99 → desert
+      await setRng(page, 0.99); // 池 [viejo,expreso,beach,aurora,desert] → 0.99 → desert
       await clickPlay(page);
       await page.waitForFunction(() => window.__R5_RANDOM_TRACK__ && window.__R5_RANDOM_TRACK__.status === 'AUTO_STARTED'
         && window.__R5_RANDOM_TRACK__.autoStarted === true, null, {timeout: 60000});
       await sleep(1200);
       const s = await snap(page);
-      check('C1.1 open4 真实 showCourses 渲染第 4 条开放赛道 + 池 4 条',
-        s.grid.length === 4 && s.grid.map(b => b.id).join(',') === 'viejo,expreso,beach,desert' &&
-        s.rt.pool.join(',') === 'viejo,expreso,beach,desert' && s.grid.every(b => !b.disabled && b.hasClick),
+      check('C1.1 open5 真实 showCourses 渲染第 5 条开放赛道 + 池 5 条',
+        s.grid.length === 5 && s.grid.map(b => b.id).join(',') === 'viejo,expreso,beach,aurora,desert' &&
+        s.rt.pool.join(',') === 'viejo,expreso,beach,aurora,desert' && s.grid.every(b => !b.disabled && b.hasClick),
         {gridIds: s.grid.map(b => b.id), pool: s.rt.pool});
       check('C1.2 抽中 desert → 整页 ?course=desert&r5track=1 → auto 校验请求===实际 .on → 启动并清 URL',
         s.rt.chosen === 'desert' && s.rt.requested === 'desert' && s.rt.loadedTrack === 'desert' &&
         s.on && s.on.id === 'desert' && s.on.cls.includes('on') &&
-        s.search === '' && s.pathname.includes('/__v/open4/'),
+        s.search === '' && s.pathname.includes('/__v/open5/'),
         {chosen: s.rt.chosen, requested: s.rt.requested, loadedTrack: s.rt.loadedTrack, on: s.on, search: s.search, pathname: s.pathname});
       check('C1.3 真实 desert 地图进入启动流程（过标题：选车手或已发车）且无页面错误',
         (s.selectHidden === false || s.inRace === true) && s.titleHidden === true && errors.length === 0,
@@ -304,15 +305,15 @@ async function main() {
       await ctx.close();
     }
 
-    // ---------------- C2 closed4：真实渲染状态排除未开放第 4 条；连续多局永不抽中 ----------------
+    // ---------------- C2 closed5：真实渲染状态排除未开放第 5 条；连续多局永不抽中 ----------------
     {
       const ctx = await makeContext();
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', e => errors.push(String(e && e.message || e)));
-      await page.goto(base + '__v/closed4/index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
+      await page.goto(base + '__v/closed5/index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
       await waitTitleReady(page);
-      // 网格真实渲染 4 条：moon 为 disabled + locked + data-open=false 且无 onclick
+      // 网格真实渲染 5 条：moon 为 disabled + locked + data-open=false 且无 onclick
       const gridInfo = await page.evaluate(() => {
         const g = document.getElementById('courseGrid');
         // 触发原网格渲染：读取已加载页面中游戏面板状态不可得 → 由点击开始游戏后读取（见下）
@@ -321,11 +322,11 @@ async function main() {
       void gridInfo;
       const seen = new Set();
       let moonSeen = false;
-      let allPool3 = true;
+      let allPool4 = true;
       let moonDetail = null;
-      // 第 1 局：点击开始游戏 → 真实渲染含 moon（关闭态）→ 池仅 3 条 → 跨页
+      // 第 1 局：点击开始游戏 → 真实渲染含 moon（关闭态）→ 池仅 4 条 → 跨页
       await setLast(page, 'viejo');
-      await setRng(page, 0.99);
+      await setRng(page, 0.5);
       await clickPlay(page);
       await page.waitForFunction(() => window.__R5_RANDOM_TRACK__ && window.__R5_RANDOM_TRACK__.status === 'AUTO_STARTED', null, {timeout: 60000});
       await sleep(900);
@@ -333,23 +334,23 @@ async function main() {
         const s = await snap(page);
         const moon = s.grid.find(b => b.id === 'moon');
         moonDetail = moon || null;
-        allPool3 = s.rt.pool.join(',') === 'viejo,expreso,beach';
+        allPool4 = s.rt.pool.join(',') === 'viejo,expreso,beach,aurora';
         seen.add(s.rt.chosen);
         if (s.rt.chosen === 'moon') moonSeen = true;
-        check('C2.1 closed4 真实渲染网格 4 条，未开放 moon 被真实渲染为 disabled+locked+data-open=false 且无启动回调',
-          s.grid.length === 4 && !!moon && moon.disabled === true && moon.cls.includes('locked') && moon.open === 'false' && moon.hasClick === false,
+        check('C2.1 closed5 真实渲染网格 5 条，未开放 moon 被真实渲染为 disabled+locked+data-open=false 且无启动回调',
+          s.grid.length === 5 && !!moon && moon.disabled === true && moon.cls.includes('locked') && moon.open === 'false' && moon.hasClick === false,
           {grid: s.grid.map(b => ({id: b.id, disabled: b.disabled, cls: b.cls, open: b.open, click: b.hasClick}))});
-        check('C2.2 未开放 moon 不入池：池仅 3 条真实开放常规赛道，抽中 beach 并真实加载',
-          allPool3 && s.rt.chosen === 'beach' && s.rt.loadedTrack === 'beach' && s.on && s.on.id === 'beach',
+        check('C2.2 未开放 moon 不入池：池仅 4 条真实开放常规赛道，抽中 beach 并真实加载',
+          allPool4 && s.rt.chosen === 'beach' && s.rt.loadedTrack === 'beach' && s.on && s.on.id === 'beach',
           {pool: s.rt.pool, chosen: s.rt.chosen, loadedTrack: s.rt.loadedTrack, on: s.on});
       }
-      // 连续多局（跨页真实点击）：每局池恒为 3、永不出现 moon
+      // 连续多局（跨页真实点击）：每局池恒为 4、永不出现 moon
       let seed = 0x2468ACE1;
       for (let i = 0; i < 11; i++) {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         const r = seed / 0x100000000;
         // 返回标题（游戏内首页按钮或重新加载变体首页），保持同一上下文
-        await page.goto(base + '__v/closed4/index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
+        await page.goto(base + '__v/closed5/index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
         await waitTitleReady(page);
         await setRng(page, r);
         await clickPlay(page);
@@ -359,21 +360,21 @@ async function main() {
         const s = await snap(page);
         seen.add(s.rt.chosen);
         if (s.rt.chosen === 'moon' || (s.rt.pool || []).includes('moon')) moonSeen = true;
-        if (!(s.rt.pool.join(',') === 'viejo,expreso,beach')) allPool3 = false;
+        if (!(s.rt.pool.join(',') === 'viejo,expreso,beach,aurora')) allPool4 = false;
       }
-      check('C2.3 closed4 连续 12 局：池始终 3 条、moon 永不被抽中、抽中与实际加载一致、无页面错误',
-        !moonSeen && allPool3 && seen.size >= 2 && errors.length === 0,
-        {moonSeen, allPool3, seen: [...seen].sort(), errors, moon: moonDetail});
+      check('C2.3 closed5 连续 12 局：池始终 4 条、moon 永不被抽中、抽中与实际加载一致、无页面错误',
+        !moonSeen && allPool4 && seen.size >= 2 && errors.length === 0,
+        {moonSeen, allPool4, seen: [...seen].sort(), errors, moon: moonDetail});
       await ctx.close();
     }
 
-    // ---------------- C3 closed4 旧缓存直链 ?course=moon&r5track=1 → 安全回退 ----------------
+    // ---------------- C3 closed5 旧缓存直链 ?course=moon&r5track=1 → 安全回退 ----------------
     {
       const ctx = await makeContext();
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', e => errors.push(String(e && e.message || e)));
-      await page.goto(base + '__v/closed4/index.html?course=moon&r5track=1', {waitUntil: 'domcontentloaded', timeout: 120000});
+      await page.goto(base + '__v/closed5/index.html?course=moon&r5track=1', {waitUntil: 'domcontentloaded', timeout: 120000});
       await page.waitForFunction(() => window.__R5_RANDOM_TRACK__ && window.__R5_RANDOM_TRACK__.status === 'AUTOSTART_MISMATCH', null, {timeout: 60000});
       await sleep(600);
       const s = await snap(page);
@@ -428,7 +429,7 @@ async function main() {
       await page.goto(base + 'index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
       await waitTitleReady(page);
       await setLast(page, 'expreso');
-      await setRng(page, 0); // 排除 expreso → [viejo,beach] → 0 → viejo === 实际加载 → 同页直达
+      await setRng(page, 0); // 排除 expreso → [viejo,beach,aurora] → 0 → viejo === 实际加载 → 同页直达
       await clickPlay(page);
       await sleep(900);
       const s = await snap(page);
@@ -439,7 +440,7 @@ async function main() {
       // 重新加载标准首页，抽中其他赛道 → 跳转前不提前写 LAST_KEY（读跳转前的 sessionStorage 由页面自身观察）
       await page.goto(base + 'index.html', {waitUntil: 'domcontentloaded', timeout: 120000});
       await waitTitleReady(page);
-      await page.evaluate(() => { sessionStorage.setItem('r5.randomTrack.last', 'viejo'); Math.random = () => 0.99; });
+      await page.evaluate(() => { sessionStorage.setItem('r5.randomTrack.last', 'viejo'); Math.random = () => 0.5; });
       await page.evaluate(() => {
         window.__lastBeforeNav = null;
         const orig = history.replaceState; void orig;
@@ -470,8 +471,8 @@ async function main() {
       module_sha256_lf: lfHash('r5/random-track.mjs'),
       bundle_sha256_lf: lfHash(BUNDLE_REL),
       fixtures: {
-        open4: VARIANTS.open4.descr,
-        closed4: VARIANTS.closed4.descr,
+        open5: VARIANTS.open5.descr,
+        closed5: VARIANTS.closed5.descr,
         mechanism: '运行时内存中在真实 docs bundle 的 Gs 注册表与真实 showCourses 渲染模板上打点，不落库、不改提交内 bundle',
       },
       external_aborted: externalAborted.length,

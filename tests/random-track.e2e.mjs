@@ -415,14 +415,14 @@ async function main() {
       init);
 
     // 期望序列：初始 last=null → rand 0 → viejo（同页直达）
-    // 第 2 局：last=viejo → 池[expreso,beach] → rand 0 → expreso（整页切换 + 自动启动）
-    // 第 3 局：last=expreso → 池[viejo,beach] → rand 0 → viejo（整页切换 + 自动启动）
-    // 第 4 局：last=viejo → 池[expreso,beach] → rand 0.99 → beach（整页切换 + 自动启动，原发车分支）
+    // 第 2 局：last=viejo → 池[expreso,beach,aurora] → rand 0 → expreso（整页切换 + 自动启动）
+    // 第 3 局：last=expreso → 池[viejo,beach,aurora] → rand 0 → viejo（整页切换 + 自动启动）
+    // 第 4 局：last=viejo → 池[expreso,beach,aurora] → rand 0.5 → beach（整页切换 + 自动启动，原发车分支）
     const plan = [
       {rand: 0, expect: 'viejo', expectNav: false, label: '同页直达选车手'},
       {rand: 0, expect: 'expreso', expectNav: true, label: '切道 expreso + 自动启动'},
       {rand: 0, expect: 'viejo', expectNav: false, label: '第二局同页直达 viejo（排除上局 expreso）'},
-      {rand: 0.99, expect: 'beach', expectNav: true, label: '切道 beach + 自动启动（直达发车分支）'},
+      {rand: 0.5, expect: 'beach', expectNav: true, label: '切道 beach + 自动启动（直达发车分支）'},
     ];
     let lastChosen = null;
     for (let i = 0; i < plan.length; i++) {
@@ -491,7 +491,7 @@ async function main() {
       }));
       const newNavs = navs.slice(beforeNavCount);
       const navWithTrack = newNavs.some(x => x.includes('r5track=1') && x.includes('course=' + step.expect));
-      const poolFromGameGrid = after.rt && after.rt.pool.join(',') === 'viejo,expreso,beach';
+      const poolFromGameGrid = after.rt && after.rt.pool.join(',') === 'viejo,expreso,beach,aurora';
       const okStep = after.chosen === step.expect && (!lastChosen || after.chosen !== lastChosen) &&
         after.courseVisible === false && after.titleHidden === true && after.search === '' &&
         after.last === step.expect && after.visCourseFrames === 0 && poolFromGameGrid &&
@@ -538,7 +538,7 @@ async function main() {
     }));
     const deepNavs = navs2.slice(1);
     const deepOk = beforeDeep.mode === 'explicit' && afterDeep.courseVisible === true &&
-      afterDeep.courseButtons.join(',') === 'viejo,expreso,beach' && afterDeep.chosenAttr === null &&
+      afterDeep.courseButtons.join(',') === 'viejo,expreso,beach,aurora' && afterDeep.chosenAttr === null &&
       afterDeep.last === null && afterDeep.search === '?course=expreso' && afterDeep.rt.draws === 0 &&
       deepNavs.length === 0 && afterDeep.visCourseFrames > 0 && errs2.length === 0;
     check('S2.1 深链 ?course=expreso：不随机/不拦截，原选择赛道界面照常显示且无跳转', deepOk,
@@ -585,7 +585,7 @@ async function main() {
     const REF = {};
     const refCtx = await makeContext({viewport: {width: 900, height: 600}});
     const refErrors = [];
-    for (const id of ['viejo', 'expreso', 'beach']) {
+    for (const id of ['viejo', 'expreso', 'beach', 'aurora']) {
       const p = await refCtx.newPage();
       p.on('pageerror', e => refErrors.push(id + ':' + String(e && e.message || e).slice(0, 160)));
       await p.goto(base + 'index.html?course=' + id, {waitUntil: 'domcontentloaded', timeout: 120000});
@@ -607,15 +607,16 @@ async function main() {
       await p.close();
     }
     await refCtx.close();
-    check('S5.0 实际赛道参考指纹采集（显式加载：viejo 3圈 / expreso 2圈 / beach 3圈，小地图非空）',
-      REF.viejo.lapTotal === '3' && REF.expreso.lapTotal === '2' && REF.beach.lapTotal === '3' &&
-      REF.viejo.ones > 10 && REF.expreso.ones > 10 && REF.beach.ones > 10 && refErrors.length === 0,
-      {lapTotals: {viejo: REF.viejo.lapTotal, expreso: REF.expreso.lapTotal, beach: REF.beach.lapTotal},
-        ones: {viejo: REF.viejo.ones, expreso: REF.expreso.ones, beach: REF.beach.ones}, refErrors});
+    check('S5.0 实际赛道参考指纹采集（显式加载：viejo 3圈 / expreso 2圈 / beach 3圈 / aurora 2圈，小地图非空）',
+      REF.viejo.lapTotal === '3' && REF.expreso.lapTotal === '2' && REF.beach.lapTotal === '3' && REF.aurora.lapTotal === '2' &&
+      REF.viejo.ones > 10 && REF.expreso.ones > 10 && REF.beach.ones > 10 && REF.aurora.ones > 10 && refErrors.length === 0,
+      {lapTotals: {viejo: REF.viejo.lapTotal, expreso: REF.expreso.lapTotal, beach: REF.beach.lapTotal, aurora: REF.aurora.lapTotal},
+        ones: {viejo: REF.viejo.ones, expreso: REF.expreso.ones, beach: REF.beach.ones, aurora: REF.aurora.ones}, refErrors});
     const simToRefs = bits => ({
       viejo: +bitsSim(bits, REF.viejo.bits).toFixed(3),
       expreso: +bitsSim(bits, REF.expreso.bits).toFixed(3),
       beach: +bitsSim(bits, REF.beach.bits).toFixed(3),
+      aurora: +bitsSim(bits, REF.aurora.bits).toFixed(3),
     });
     const bestRef = sims => Object.keys(sims).sort((a, b) => sims[b] - sims[a])[0];
     const actualIs = (lapTotal, bits, id) => {
@@ -717,7 +718,7 @@ async function main() {
       realFlow.steps.A_home = {waitMs: waitAms, noReload: homeNoReloadA, loadedTrack: A3.rt && A3.rt.loadedTrack, guard: A3.guard, starts: startsA3};
 
       /* B：返回菜单（未重载、loadedTrack 仍 expreso）后连续再开赛：抽中 beach ≠ loadedTrack → 必须整页切换到 beach */
-      await setRng(page5, 0.99);
+      await setRng(page5, 0.5);
       await clickCenter(page5, '#playBtn');
       await page5.waitForURL(u => u.search.includes('course=beach') && u.search.includes('r5track=1'), {timeout: 30000, waitUntil: 'commit'});
       await page5.waitForLoadState('domcontentloaded').catch(() => {});
@@ -774,7 +775,7 @@ async function main() {
       const startsBeforeC = startCount();
       const navLenBeforeC = navs5.length, loadsBeforeC = loads5;
       const drawsBeforeC = B3.rt ? B3.rt.draws : null;
-      await setRng(page5, 0.99);
+      await setRng(page5, 0.5);
       await clickCenter(page5, '#playBtn');
       await page5.waitForFunction(() => {
         const rt = window.__R5_RANDOM_TRACK__, sel = document.getElementById('select');
