@@ -1,0 +1,128 @@
+{
+  "item": "p0-public-preview-verify",
+  "generatedAt": "2026-12-18T03:08:56.478Z",
+  "linkHost": "racing-p0-preview.app.workbuddy.host",
+  "target": "https://racing-p0-preview.app.workbuddy.host/?sharecode=***",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "failedReq": [
+    {
+      "url": "https://racing-p0-preview.app.workbuddy.host/r5/v1/parent/session",
+      "status": 401
+    }
+  ],
+  "checks": [
+    {
+      "name": "P1 公网分享链接首访：落到 gate.html 且未达标显示学习锁屏（不自动进游戏）",
+      "ok": true,
+      "detail": {
+        "url": "https://racing-p0-preview.app.workbuddy.host/gate.html",
+        "state": "st-lock",
+        "status": ""
+      }
+    },
+    {
+      "name": "P2 公网错误家长密码：提示失败且仍停留 gate",
+      "ok": true,
+      "detail": {
+        "url": "https://racing-p0-preview.app.workbuddy.host/gate.html",
+        "msg": "账号或密码不正确。"
+      }
+    },
+    {
+      "name": "P3 公网正确家长密码：进入真实游戏页且守卫 playing，随机赛道模块已安装",
+      "ok": true,
+      "detail": {
+        "url": "https://racing-p0-preview.app.workbuddy.host/index.html",
+        "phase": "playing",
+        "rt": {
+          "status": "INSTALLED",
+          "chosen": null,
+          "loaded": null,
+          "pool": []
+        }
+      }
+    },
+    {
+      "name": "P4 公网同局随机赛道启动（同页直达或跨页 auto）：无家长密码弹窗，守卫 playing，URL 已清理，handoff 不残留",
+      "ok": true,
+      "detail": {
+        "url": "https://racing-p0-preview.app.workbuddy.host/index.html",
+        "phase": "playing",
+        "rt": {
+          "status": "AUTO_STARTED",
+          "chosen": "beach",
+          "loaded": "beach",
+          "autoStarted": true
+        },
+        "handoffLeft": null
+      }
+    },
+    {
+      "name": "P5 [核心] 公网退出后余额仍>0再次打开入口：仍显示学习锁屏，不自动进入（需重新输入家长密码）",
+      "ok": true,
+      "detail": {
+        "url": "https://racing-p0-preview.app.workbuddy.host/gate.html",
+        "state": "st-lock"
+      }
+    },
+    {
+      "name": "P6 公网重新输入正确家长密码：再次进入游戏且守卫 playing",
+      "ok": true,
+      "detail": {
+        "url": "https://racing-p0-preview.app.workbuddy.host/index.html",
+        "phase": "playing"
+      }
+    },
+    {
+      "name": "P7a 公网 /r5/health 可达且无票据时 child/entry 拒绝（无无密码续进）",
+      "ok": true,
+      "detail": {
+        "health": {
+          "ok": true,
+          "version": "p0-preview-memory-20261218"
+        },
+        "entry": {
+          "allowed": false,
+          "reason": "STUDY_INCOMPLETE_OR_SCORE_UNVERIFIED"
+        }
+      }
+    },
+    {
+      "name": "P7b 公网隔离网关语义：一次性票据→start放行；navigate→entry拒绝+旧sid一次性handoff换新sid；旧sid重放拒绝",
+      "ok": true,
+      "detail": {
+        "pw": true,
+        "e1": true,
+        "start": true,
+        "eNav": false,
+        "hand": {
+          "allowed": true,
+          "resumed": true,
+          "rotated": true
+        },
+        "replayOld": false
+      }
+    },
+    {
+      "name": "P7c 公网隔离网关语义：exit 后 entry 拒绝、无票据 start 拒绝、旧 sid 重放拒绝",
+      "ok": true,
+      "detail": {
+        "stopExit": "exit",
+        "eAfterExit": false,
+        "startAfterExit": false,
+        "replaySid": false
+      }
+    },
+    {
+      "name": "P8 公网暴露面：/server.js 带分享码外不可读（403/404），无访问码请求受控拒绝",
+      "ok": true,
+      "detail": {
+        "serverJs": 403,
+        "nocodeStatus": 403,
+        "nocodeLocation": null
+      }
+    }
+  ]
+}
