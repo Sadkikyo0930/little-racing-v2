@@ -24,6 +24,7 @@
  *     并核对服务端会话为同局 handoff 续接；附截图；
  *  B2 默认红车（原行为）：随机跨页启动后进入原车手选择界面，不强制直达；
  *  B3 旧缓存/未知赛道 auto 请求：AUTOSTART_MISMATCH 安全回退，不自动发车、不写上局记录。
+ *  B4 移动版车型请求无响应：可点按或自动用内置车发车，迟到响应不能重开比赛或改动车库。
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -718,6 +719,51 @@ for (const vid of ['tiger-kart', 'monster-truck', 'frag_rare']) {
   }));
   chk('B3 旧缓存/未知赛道 auto 请求：AUTOSTART_MISMATCH 安全回退，不自动发车、不写上局记录、不停在遮挡层', b3.rt && b3.rt.status === 'AUTOSTART_MISMATCH' && b3.rt.autoStarted === false && b3.last === null && b3.inRace === false, b3);
   await ctx.close();
+}
+
+// Simulate the empty starting grid seen on an iPhone. The server session is
+// real in the isolated DB, but the selected kart request never completes
+// until after a local kart has already started.
+for (const [vehicle, manual] of [['tiger-kart', false], ['monster-truck', true]]) {
+  await resetDb({ planPublished: true });
+  const ctx = await seedCtxWithGrant(vehicle);
+  let releaseModel, requestedAt;
+  const hold = new Promise(resolve => { releaseModel = resolve; });
+  await ctx.route('**/karts/' + vehicle + '-mobile.glb', async route => {
+    requestedAt = Date.now();
+    await hold;
+    await route.fallback();
+  });
+  try {
+    const page = await openGameWithTicket(ctx);
+    await tapStartForMap(page, '', 0.99);
+    const shortcut = page.locator('#raceLaunch button');
+    await shortcut.waitFor({ timeout: 10000 });
+    if (manual) await shortcut.tap();
+    await page.waitForFunction(() => __P0DBG__.player?.inRace && __P0DBG__.player.karts > 0
+      && document.querySelector('#btnGas')?.getClientRects().length, null, { timeout: 9000 });
+    const elapsed = Date.now() - requestedAt;
+    const session = await dbState();
+    const late = page.waitForResponse(r => r.url().endsWith('/' + vehicle + '-mobile.glb'));
+    releaseModel();
+    await (await late).finished();
+    await sleep(1200);
+    const after = await page.evaluate(() => ({
+      player: __P0DBG__.player, track: __P0DBG__.track, vehicle: __P0DBG__.veh,
+      selected: JSON.parse(localStorage.getItem('lrv2.garage.current')).vehicle,
+      phase: __R5_GUARD__.state.phase, loading: !!document.querySelector('#raceLaunch'),
+    }));
+    const final = await dbState();
+    chk('B4-' + vehicle + ' 车型下载卡住后能发车，保留原装备和本局会话',
+      elapsed > 0 && (manual ? elapsed < 5000 : elapsed < 9000)
+        && after.track === 'aurora' && after.player.inRace && after.player.karts === 8
+        && after.player.model !== vehicle && after.selected === vehicle && after.vehicle === vehicle
+        && !after.loading && after.phase === 'playing' && final.usg.active
+        && final.ses.session_id === session.ses.session_id, { elapsed, after });
+  } finally {
+    releaseModel();
+    await ctx.close();
+  }
 }
 
 /* ---------- 汇总 ---------- */

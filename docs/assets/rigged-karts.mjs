@@ -25,24 +25,41 @@ const prototypes = new Map();
 
 export const isRiggedKart = id => Object.hasOwn(configs, id);
 
+async function loadKartScene(id, config) {
+  // The mobile copy keeps the same joints and triangles, with smaller texture
+  // atlases. The tiger's driver is already attached to its original mount.
+  const touch = navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches;
+  if (touch && typeof WebAssembly === 'object') {
+    const { MeshoptDecoder } = await import('./vendor/meshopt-0.24.module.js');
+    if (MeshoptDecoder.supported) {
+      const mobile = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const { scene } = await mobile.loadAsync(new URL('./karts/' + id + '-mobile.glb', import.meta.url).href);
+      if (config.driver && !scene.getObjectByName('DriverMount')?.getObjectByName('HeroADriving')) {
+        throw new Error('Missing mobile driver');
+      }
+      return scene;
+    }
+  }
+  const [{ scene }, hero] = await Promise.all([
+    loader.loadAsync(new URL('./karts/' + id + '-final.glb', import.meta.url).href),
+    config.driver ? loadHeroA() : null,
+  ]);
+  if (config.driver && (!hero || !scene.getObjectByName('DriverMount'))) throw new Error('Missing tiger driver or mount');
+  return scene;
+}
+
 export function loadRiggedKart(id) {
   if (!isRiggedKart(id)) return Promise.reject(new Error('Unknown kart: ' + id));
   if (prototypes.has(id)) return Promise.resolve(prototypes.get(id));
   if (loads.has(id)) return loads.get(id);
   const config = configs[id];
-  const ready = Promise.all([
-    loader.loadAsync(new URL('./karts/' + id + '-final.glb', import.meta.url).href),
-    config.driver ? loadHeroA() : null,
-  ]).then(([{ scene }, hero]) => {
+  const ready = loadKartScene(id, config).then(scene => {
     for (const code of codes) {
       const spin = scene.getObjectByName('Wheel_' + code);
       const pivot = scene.getObjectByName((code.startsWith('F') ? 'Steer_' : 'Axle_') + code);
       if (!spin || !pivot || spin.parent !== pivot || !(spin.userData.radius > 0)) {
         throw new Error('Invalid wheel joint ' + id + ' ' + code);
       }
-    }
-    if (config.driver && (!hero || !scene.getObjectByName('DriverMount'))) {
-      throw new Error('Missing tiger driver or mount');
     }
     scene.traverse(node => {
       if (!node.isMesh) return;
@@ -83,7 +100,7 @@ export function createRiggedKart(id, { garage = false } = {}) {
 
   // The main race animator expects a driver transform. The empty handle needs no mesh.
   const driver = new Group();
-  if (config.driver) {
+  if (config.driver && !model.getObjectByName('DriverMount').getObjectByName('HeroADriving')) {
     const hero = createHeroADriver({ y: 0, z: 0, scale: 1 });
     model.getObjectByName('DriverMount').add(hero);
   }
