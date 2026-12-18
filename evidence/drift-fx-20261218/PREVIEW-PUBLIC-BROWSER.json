@@ -1,0 +1,123 @@
+{
+  "checked_at": "2026-12-18T05:56:23Z",
+  "site": "racing-drift-fx-tryout.app.workbuddy.host",
+  "entry_status": 200,
+  "titleShot": true,
+  "modeOk": true,
+  "preset": {
+    "flag": {
+      "applied": true,
+      "at": 1797573361651,
+      "backedUp": false
+    },
+    "coins": {
+      "coins": 100000,
+      "updatedAt": 1797573360651,
+      "appliedRewards": []
+    },
+    "owned": [
+      "turtle",
+      "moto",
+      "tiger-kart",
+      "monster-truck",
+      "frag_common",
+      "frag_rare"
+    ],
+    "seed": true,
+    "device": "drift-fx-preview-mom",
+    "isolated": true,
+    "base": "https://racing-drift-fx-tryout.app.workbuddy.host/__offline_r5__"
+  },
+  "during": {
+    "active": true,
+    "segments": 75,
+    "smoke": 45,
+    "live": 75,
+    "partsActive": 59,
+    "meshInfo": {
+      "type": "Mesh",
+      "ctor": "di",
+      "isMesh": true,
+      "inst": false,
+      "matType": "ShaderMaterial",
+      "idxCount": 1920,
+      "posCount": 1280,
+      "alpCount": 1280
+    },
+    "mark": {
+      "ax": -14.129,
+      "ay": 17.811,
+      "az": -0.417,
+      "bx": -14.665,
+      "by": 17.8,
+      "bz": -0.318,
+      "ray": 17.766,
+      "ry": 17.755,
+      "base": 0.78,
+      "life": 1.9
+    },
+    "smokeLast": {
+      "x": -14.621,
+      "y": 17.876,
+      "z": -1.599,
+      "ry": 17.766
+    },
+    "audio": {
+      "ready": true,
+      "enabled": true,
+      "muted": false,
+      "master": 0.75,
+      "noise": 0.1298,
+      "squeal": 0.0799,
+      "filter": 2632,
+      "osc": 1459,
+      "osc2": 2188,
+      "ctxState": "running",
+      "target": {
+        "active": true,
+        "intensity": 1,
+        "noise": 0.13,
+        "squeal": 0.08
+      }
+    },
+    "player": {
+      "x": -15.884,
+      "y": 17.759,
+      "z": -0.475,
+      "speed": 32.76,
+      "lateral": -6.05,
+      "grounded": false,
+      "drifting": true,
+      "gap": 0.004,
+      "air": 0.017
+    }
+  },
+  "after": {
+    "active": false,
+    "audio": {
+      "active": false,
+      "intensity": 0.242,
+      "noise": 0,
+      "squeal": 0
+    },
+    "live": 121,
+    "player": {
+      "x": -33.011,
+      "y": 17.093,
+      "z": 6.162,
+      "speed": 7.93,
+      "lateral": -0.29,
+      "grounded": false,
+      "drifting": false,
+      "gap": -0.004,
+      "air": 0.017
+    }
+  },
+  "errors": [],
+  "consoleErrorCount": 0,
+  "consoleErrors": [],
+  "externalBlocked": [],
+  "productionApiRequests": [],
+  "requestsTotal": 42,
+  "ok": true
+}

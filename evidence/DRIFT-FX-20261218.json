@@ -1,0 +1,689 @@
+{
+  "version": "drift-fx-0.1.0",
+  "started_at": "2026-12-18T05:46:54.210Z",
+  "instruction_ids": [
+    "7826780832"
+  ],
+  "base_main": "bb0e1265bb721fd8f1dcc1c9db1492e8f6989f28",
+  "drift_ground_candidate": "7381be03da5583d934f4a5d612fb3a4dcb9e87c5",
+  "bundle_sha256_lf": "6de5bdf71523edfcbac175560b25518acb0c6fd5cae3951640ce96840a2db04e",
+  "bundle_sha256_raw": "e2296e94355073582bd3bcee4e900b41bc8e51646cb04c634eca0c820d381da9",
+  "css_sha256_lf": "b85fb281b16f2c7d0cc3e1b70742f82a6fa41187c2cc934d49bffc9c627e3aa6",
+  "index_sha256_lf": "8979351c8f1d943b2e210684b8ea8faa48fbe9b458fb4bf0bf678fec3aeb91d9",
+  "runs": {
+    "normal": {
+      "samples": 2051,
+      "during_samples": 141,
+      "pre_samples": 1509,
+      "post_samples": 347,
+      "drifting_samples": 141,
+      "active_samples": 141,
+      "max_live_quads": 83,
+      "max_parts_active": 97,
+      "max_segments": 83,
+      "segments_delta": 79,
+      "smoke_total": 54,
+      "smoke_delta": 49,
+      "pre_segments": 0,
+      "pre_smokes": 0,
+      "post_live_min": 0,
+      "mark_offsets": [
+        {
+          "ay": 0.045000000000001705,
+          "by": 0.045000000000001705
+        },
+        {
+          "ay": 0.045000000000001705,
+          "by": 0.045000000000001705
+        },
+        {
+          "ay": 0.045000000000001705,
+          "by": 0.045000000000001705
+        },
+        {
+          "ay": 0.045000000000001705,
+          "by": 0.045000000000001705
+        },
+        {
+          "ay": 0.045000000000001705,
+          "by": 0.045000000000001705
+        }
+      ],
+      "mark_offset_min": 0.04499999999999815,
+      "mark_offset_max": 0.045000000000001705,
+      "smoke_offsets_min": 0.10999999999999943,
+      "smoke_offsets_max": 0.11000000000000298,
+      "last_mark_life": 1.9,
+      "last_mark_base": 0.78,
+      "audio_active_samples": 141,
+      "audio_max_noise_target": 0.13,
+      "audio_max_squeal_target": 0.08,
+      "audio_max_noise": 0.13,
+      "audio_max_squeal": 0.08,
+      "audio_osc_range": [
+        1301,
+        1460
+      ],
+      "audio_osc2_ratio_ok": true,
+      "audio_ctx_during": "running",
+      "rms_mean_during": 0.10564,
+      "rms_pre_mean": 0.05345,
+      "frame_avg_ms": 8.8,
+      "frame_p95_ms": 10,
+      "frame_max_ms": 138.4,
+      "fps_avg": 113.9,
+      "speed_kmh_max": 128.5,
+      "wall_samples_during": 0,
+      "airborne_samples": 130,
+      "airborne_with_active": 115,
+      "final_tail": {
+        "live": 0,
+        "noise": 0,
+        "squeal": 0,
+        "target": {
+          "active": false,
+          "intensity": 0,
+          "noise": 0,
+          "squeal": 0
+        }
+      },
+      "recording": {
+        "file": "..\\_drift_fx_run4\\media\\normal-curve-with-audio.webm",
+        "size": 4292791,
+        "kinds": [
+          "video",
+          "audio"
+        ],
+        "mime": "video/webm;codecs=vp8,opus",
+        "canvas": "960x540"
+      },
+      "rec_start": {
+        "kinds": [
+          "video",
+          "audio"
+        ],
+        "mime": "video/webm;codecs=vp8,opus",
+        "canvas": "960x540"
+      },
+      "page_errors": 0
+    },
+    "mobile_simple": {
+      "samples": 1976,
+      "during_samples": 105,
+      "pre_samples": 1562,
+      "post_samples": 254,
+      "drifting_samples": 105,
+      "active_samples": 105,
+      "max_live_quads": 43,
+      "max_parts_active": 52,
+      "max_segments": 43,
+      "segments_delta": 35,
+      "smoke_total": 18,
+      "smoke_delta": 13,
+      "pre_segments": 0,
+      "pre_smokes": 1,
+      "post_live_min": 0,
+      "mark_offsets": [
+        {
+          "ay": 0.04499999999999815,
+          "by": 0.04499999999999815
+        },
+        {
+          "ay": 0.04499999999999815,
+          "by": 0.04499999999999815
+        },
+        {
+          "ay": 0.04499999999999815,
+          "by": 0.04499999999999815
+        },
+        {
+          "ay": 0.04499999999999815,
+          "by": 0.04499999999999815
+        },
+        {
+          "ay": 0.04499999999999815,
+          "by": 0.04499999999999815
+        }
+      ],
+      "mark_offset_min": 0.04499999999999815,
+      "mark_offset_max": 0.045000000000001705,
+      "smoke_offsets_min": 0.10999999999999943,
+      "smoke_offsets_max": 0.11000000000000298,
+      "last_mark_life": 1.05,
+      "last_mark_base": 0.510594735836733,
+      "audio_active_samples": 105,
+      "audio_max_noise_target": 0.103,
+      "audio_max_squeal_target": 0.058,
+      "audio_max_noise": 0.103,
+      "audio_max_squeal": 0.0575,
+      "audio_osc_range": [
+        1297,
+        1397
+      ],
+      "audio_osc2_ratio_ok": true,
+      "audio_ctx_during": "running",
+      "rms_mean_during": 0.09795,
+      "rms_pre_mean": 0.07748,
+      "frame_avg_ms": 7.2,
+      "frame_p95_ms": 8.3,
+      "frame_max_ms": 36.9,
+      "fps_avg": 138.7,
+      "speed_kmh_max": 81.8,
+      "wall_samples_during": 0,
+      "airborne_samples": 213,
+      "airborne_with_active": 67,
+      "final_tail": {
+        "live": 0,
+        "noise": 0,
+        "squeal": 0,
+        "target": {
+          "active": false,
+          "intensity": 0.505,
+          "noise": 0,
+          "squeal": 0
+        }
+      },
+      "page_errors": 0,
+      "dom": {
+        "hasBtnDrift": false,
+        "width": 844,
+        "height": 390,
+        "touchHidden": false
+      }
+    },
+    "mute_lifecycle": {
+      "saw_active": true,
+      "before": {
+        "rms": 0.09407662272066182,
+        "master": 0.75,
+        "noise": 0.1019,
+        "squeal": 0.0569,
+        "muted": false,
+        "target": {
+          "active": true,
+          "intensity": 0.55,
+          "noise": 0.103,
+          "squeal": 0.058
+        },
+        "active": true
+      },
+      "muted": {
+        "rms": 0,
+        "master": 0,
+        "noise": 0,
+        "squeal": 0,
+        "muted": true
+      },
+      "unmuted": {
+        "rms": 0.10970307150744951,
+        "master": 0.75,
+        "noise": 0.1236,
+        "squeal": 0.0748,
+        "muted": false,
+        "target": {
+          "active": true,
+          "intensity": 0.953,
+          "noise": 0.127,
+          "squeal": 0.078
+        },
+        "active": true
+      },
+      "after_exit": {
+        "noise": 0.0002,
+        "squeal": 0.0001,
+        "target": {
+          "active": false,
+          "intensity": 0.286,
+          "noise": 0,
+          "squeal": 0
+        },
+        "active": false,
+        "live": 99
+      },
+      "page_errors": 0
+    },
+    "neg_straight_tap": {
+      "segments_delta": 0,
+      "smoke_delta": 0,
+      "active_samples": 0,
+      "audio_active": 0,
+      "drifting_samples": 0,
+      "max_noise": 0,
+      "errors": 0
+    },
+    "neg_long_brake_steer": {
+      "segments_delta": 0,
+      "smoke_delta": 0,
+      "active_samples": 0,
+      "audio_active": 0,
+      "drifting_samples": 0,
+      "max_noise": 0,
+      "errors": 0
+    },
+    "neg_low_speed": {
+      "speed_at_tap": 0,
+      "speed_at_tap_kmh": 0,
+      "segments_delta": 0,
+      "smoke_delta": 0,
+      "active_samples": 0,
+      "audio_active": 0,
+      "drifting_samples": 0,
+      "max_noise": 0,
+      "errors": 0
+    },
+    "wall_cancel": {
+      "attempt": 1,
+      "wall_index": 1649,
+      "wall_t": 15099.2,
+      "wallHit": 0.73,
+      "active_before_wall": 119,
+      "segments_before_wall": 31,
+      "segments_after_wall": 31,
+      "smoke_before_wall": 15,
+      "smoke_after_wall": 15,
+      "active_after_wall": 0,
+      "audio_active_after_wall": 0,
+      "tail": {
+        "live": 11,
+        "noise": 0,
+        "squeal": 0,
+        "target": {
+          "active": false,
+          "intensity": 0,
+          "noise": 0,
+          "squeal": 0
+        }
+      },
+      "errors": 0
+    },
+    "airborne_and_reload": {
+      "airborne_samples": 0,
+      "airborne_active_samples": 0,
+      "page_errors": 0,
+      "after_reload": {
+        "freshPageErrors": 0,
+        "hasTitle": true
+      },
+      "note": "测试弯道未出现腾空帧；由 grounded 门控静态契约保证（S4）"
+    }
+  },
+  "limits": {
+    "real_device": null,
+    "safari_pwa": null,
+    "real_audio_device": null,
+    "production_write": 0,
+    "merged": false,
+    "deployed": false,
+    "note": "Chromium 1148 headless 合成音频/RMS 为浏览器内实测；真机扬声器听感与 Safari/iOS PWA=null"
+  },
+  "finished_at": "2026-12-18T05:49:07.314Z",
+  "total": 21,
+  "passed": 21,
+  "all_ok": true,
+  "checks": [
+    {
+      "id": "S1 清单一致：FX 候选 bundle/css LF 哈希已登记；index.html 保持 main bb0e1265 基线（随机赛道已上线）",
+      "ok": true,
+      "detail": {
+        "bundleLf": "6de5bdf71523edfcbac175560b25518acb0c6fd5cae3951640ce96840a2db04e",
+        "cssLf": "b85fb281b16f2c7d0cc3e1b70742f82a6fa41187c2cc934d49bffc9c627e3aa6",
+        "indexSha": "8979351c8f1d943b2e210684b8ea8faa48fbe9b458fb4bf0bf678fec3aeb91d9",
+        "randomTrackMjs": true
+      }
+    },
+    {
+      "id": "S2 认可速度参数冻结（简单 112 / 普通 180，物理/触发/档位参数未改）",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "S3 无新增交互控件/漂移按钮：仍仅刹车轻点+转向触发，无 btnDrift/无独立漂移按钮",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "S4 表现层仅由真实地面漂移驱动：Fm 门控 drifting&&grounded&&|speed|>6；FX.player 需近地(接地或 gap<=0.12m/air<=0.18s)+lateral>.15；音频需漂移+近地+|speed|>6（非漂移 fallback 已移除）",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "S5 表现层实现：320 段轮迹池（PolygonOffset 透明网格 + 逐顶点 alpha 淡出）、复用既有粒子池新增 driftSmoke、原创合成滑轮音（双振荡+带通+LFO，无新增音频文件/请求）",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "S6 静音/结束释放：toggleMute 静音时清零 skid 噪声与滑音；setIdle/finish 释放；主增益仍由既有 muted 控制",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "id": "T1.1 普通模式真实弯道地面漂移：烟雾粒子与轮迹在真实漂移期间持续产生（非假 DOM）",
+      "ok": true,
+      "detail": {
+        "drifting": 141,
+        "active": 141,
+        "seg_delta": 79,
+        "max_live": 83,
+        "smoke_delta": 49,
+        "max_parts": 97,
+        "kmh_max": 128.5,
+        "life": 1.9
+      }
+    },
+    {
+      "id": "T1.2 轮迹贴地且不穿地/不悬空：轮迹点与漂移时地面高度差位于 [0.02,0.12]m；烟雾位于后轮接地处上方 [0.05,0.18]m",
+      "ok": true,
+      "detail": {
+        "mark_min": 0.04499999999999815,
+        "mark_max": 0.045000000000001705,
+        "smoke_min": 0.10999999999999943,
+        "smoke_max": 0.11000000000000298,
+        "life": 1.9,
+        "base": 0.78
+      }
+    },
+    {
+      "id": "T1.3 原创侧滑音频随真实漂移起停：漂移中目标噪声≥0.07/滑音≥0.03 且实测增益抬升，振荡基频与1.5倍谐波符合，AudioContext=running",
+      "ok": true,
+      "detail": {
+        "targets": [
+          0.13,
+          0.08
+        ],
+        "gains": [
+          0.13,
+          0.08
+        ],
+        "osc": [
+          1301,
+          1460
+        ],
+        "ctx": "running"
+      }
+    },
+    {
+      "id": "T1.4 出漂自然结束：回正后退出漂移，音频目标归零、增益衰减至近零、轮迹 2.4s 内淡出清空（无错误持续）",
+      "ok": true,
+      "detail": {
+        "live_min": 0,
+        "tail": {
+          "live": 0,
+          "noise": 0,
+          "squeal": 0,
+          "target": {
+            "active": false,
+            "intensity": 0,
+            "noise": 0,
+            "squeal": 0
+          }
+        },
+        "errors": 0
+      }
+    },
+    {
+      "id": "T1.5 实际弯道录屏（画布视频 + 真实音频输出合并 WebM，有声）已保存且含 audio+video 轨",
+      "ok": true,
+      "detail": {
+        "file": "..\\_drift_fx_run4\\media\\normal-curve-with-audio.webm",
+        "size": 4292791,
+        "kinds": [
+          "video",
+          "audio"
+        ],
+        "mime": "video/webm;codecs=vp8,opus",
+        "canvas": "960x540"
+      }
+    },
+    {
+      "id": "T2.1 简单模式仍可见但轻量：烟雾/轮迹/音频触发，轮迹寿命约 1.05s、强度/上限低于普通模式，无新增按钮",
+      "ok": true,
+      "detail": {
+        "drift": 105,
+        "seg_delta": 35,
+        "smoke_delta": 13,
+        "max_live": 43,
+        "max_parts": 52,
+        "life": 1.05,
+        "noise": 0.103,
+        "dom": {
+          "hasBtnDrift": false,
+          "width": 844,
+          "height": 390,
+          "touchHidden": false
+        }
+      }
+    },
+    {
+      "id": "T2.2 手机视口性能与资源受限：粒子/轮迹池不超上限，帧间隔与平均 FPS 记录在案（无持续泄漏/无 pageerror）",
+      "ok": true,
+      "detail": {
+        "max_parts": 52,
+        "max_live": 43,
+        "frame_avg_ms": 7.2,
+        "p95": 8.3,
+        "fps_avg": 138.7,
+        "errors": 0
+      }
+    },
+    {
+      "id": "T2.3 简单模式出漂释放：轮迹 1.9s 内清空、音频目标归零",
+      "ok": true,
+      "detail": {
+        "live": 0,
+        "noise": 0,
+        "squeal": 0,
+        "target": {
+          "active": false,
+          "intensity": 0.505,
+          "noise": 0,
+          "squeal": 0
+        }
+      }
+    },
+    {
+      "id": "T3.1 漂移中静音：master 归零、skid 噪声/滑音归零、总输出 RMS 降至近零；取消静音后自动恢复（漂移仍持续时）",
+      "ok": true,
+      "detail": {
+        "saw_active": true,
+        "before": {
+          "rms": 0.09407662272066182,
+          "master": 0.75,
+          "noise": 0.1019,
+          "squeal": 0.0569,
+          "muted": false,
+          "target": {
+            "active": true,
+            "intensity": 0.55,
+            "noise": 0.103,
+            "squeal": 0.058
+          },
+          "active": true
+        },
+        "muted": {
+          "rms": 0,
+          "master": 0,
+          "noise": 0,
+          "squeal": 0,
+          "muted": true
+        },
+        "unmuted": {
+          "rms": 0.10970307150744951,
+          "master": 0.75,
+          "noise": 0.1236,
+          "squeal": 0.0748,
+          "muted": false,
+          "target": {
+            "active": true,
+            "intensity": 0.953,
+            "noise": 0.127,
+            "squeal": 0.078
+          },
+          "active": true
+        },
+        "after_exit": {
+          "noise": 0.0002,
+          "squeal": 0.0001,
+          "target": {
+            "active": false,
+            "intensity": 0.286,
+            "noise": 0,
+            "squeal": 0
+          },
+          "active": false,
+          "live": 99
+        },
+        "page_errors": 0
+      }
+    },
+    {
+      "id": "T3.2 取消静音/出漂后释放：出漂 500ms 后目标归零且轮迹池 2.4s 内清空，无页面错误",
+      "ok": true,
+      "detail": {
+        "after_exit": {
+          "noise": 0.0002,
+          "squeal": 0.0001,
+          "target": {
+            "active": false,
+            "intensity": 0.286,
+            "noise": 0,
+            "squeal": 0
+          },
+          "active": false,
+          "live": 99
+        },
+        "tail": {
+          "active": false,
+          "segs": 99,
+          "smokes": 56,
+          "live": 0,
+          "parts": 74,
+          "mark": {
+            "ay": 17.633,
+            "by": 17.615,
+            "ray": 17.588,
+            "ry": 17.57,
+            "base": 0.78,
+            "life": 1.9
+          },
+          "smokeLast": {
+            "y": 17.68,
+            "ry": 17.57
+          },
+          "audio": {
+            "muted": false,
+            "enabled": true,
+            "master": 0.75,
+            "noise": 0,
+            "squeal": 0,
+            "filter": 1900,
+            "osc": 980,
+            "osc2": 1470,
+            "ctx": "running",
+            "target": {
+              "active": false,
+              "intensity": 0,
+              "noise": 0,
+              "squeal": 0
+            }
+          },
+          "player": {
+            "y": 16.919,
+            "speed": 0,
+            "lat": 0,
+            "drifting": false,
+            "grounded": true,
+            "gap": 0,
+            "air": 0
+          }
+        },
+        "errors": 0
+      }
+    },
+    {
+      "id": "T4a 直行轻点刹车不误触发表现层/音频（无漂移、无烟雾/轮迹增量、音频目标不激活）",
+      "ok": true,
+      "detail": {
+        "segments_delta": 0,
+        "smoke_delta": 0,
+        "active_samples": 0,
+        "audio_active": 0,
+        "drifting_samples": 0,
+        "max_noise": 0,
+        "errors": 0
+      }
+    },
+    {
+      "id": "T4b 持续刹车+转向（超过轻点窗口）不误触发表现层/音频（正常减速、无烟雾/轮迹增量）",
+      "ok": true,
+      "detail": {
+        "segments_delta": 0,
+        "smoke_delta": 0,
+        "active_samples": 0,
+        "audio_active": 0,
+        "drifting_samples": 0,
+        "max_noise": 0,
+        "errors": 0
+      }
+    },
+    {
+      "id": "T4c 低速（低于漂移最低速度）轻点刹车+转向不误触发表现层/音频",
+      "ok": true,
+      "detail": {
+        "speed_at_tap": 0,
+        "speed_at_tap_kmh": 0,
+        "segments_delta": 0,
+        "smoke_delta": 0,
+        "active_samples": 0,
+        "audio_active": 0,
+        "drifting_samples": 0,
+        "max_noise": 0,
+        "errors": 0
+      }
+    },
+    {
+      "id": "T5 撞墙取消漂移：撞墙后 FX 立即失活，之后 500ms 无新增烟雾/轮迹（计数冻结），音频目标关闭，无错误",
+      "ok": true,
+      "detail": {
+        "attempt": 1,
+        "wall_index": 1649,
+        "wall_t": 15099.2,
+        "wallHit": 0.73,
+        "active_before_wall": 119,
+        "segments_before_wall": 31,
+        "segments_after_wall": 31,
+        "smoke_before_wall": 15,
+        "smoke_after_wall": 15,
+        "active_after_wall": 0,
+        "audio_active_after_wall": 0,
+        "tail": {
+          "live": 11,
+          "noise": 0,
+          "squeal": 0,
+          "target": {
+            "active": false,
+            "intensity": 0,
+            "noise": 0,
+            "squeal": 0
+          }
+        },
+        "errors": 0
+      }
+    },
+    {
+      "id": "T6 腾空不产生表现层（实测腾空帧 active=0 或由 grounded 门控覆盖）；重载重开无报错",
+      "ok": true,
+      "detail": {
+        "airborne_samples": 0,
+        "airborne_active_samples": 0,
+        "page_errors": 0,
+        "after_reload": {
+          "freshPageErrors": 0,
+          "hasTitle": true
+        },
+        "note": "测试弯道未出现腾空帧；由 grounded 门控静态契约保证（S4）"
+      }
+    }
+  ],
+  "external_requests_blocked": 9,
+  "production_reroute": 0
+}

@@ -1,0 +1,33 @@
+{
+  "checked_at": "2026-12-18T05:54:54Z",
+  "site_host": "racing-drift-fx-tryout.app.workbuddy.host",
+  "no_sharecode_status": 403,
+  "share_entry": {
+    "status": 200,
+    "len": 9679,
+    "cookies": [
+      "__wb_rsc"
+    ]
+  },
+  "index_markers": {
+    "preview_stub": true,
+    "offline_fixture": true,
+    "trial_preset": true,
+    "title_shaoxiao": true,
+    "has_random_track_entry": true,
+    "has_btnDrift": false
+  },
+  "bundle": {
+    "status": 200,
+    "len": 812829,
+    "raw_sha256": "e2296e94355073582bd3bcee4e900b41bc8e51646cb04c634eca0c820d381da9",
+    "lf_sha256": "6de5bdf71523edfcbac175560b25518acb0c6fd5cae3951640ce96840a2db04e",
+    "matches_candidate_raw": true,
+    "matches_candidate_lf": true
+  },
+  "random_track_mjs": {
+    "status": 200,
+    "len": 18485
+  },
+  "ok": true
+}

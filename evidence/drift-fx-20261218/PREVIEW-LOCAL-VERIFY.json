@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-12-18T05:54:13Z",
+  "origin": "http://127.0.0.1:49289",
+  "modeOk": true,
+  "preset": {
+    "flag": {
+      "applied": true,
+      "at": 1797573234296,
+      "backedUp": false
+    },
+    "coins": {
+      "coins": 100000,
+      "updatedAt": 1797573233296,
+      "appliedRewards": []
+    },
+    "owned": [
+      "turtle",
+      "moto",
+      "tiger-kart",
+      "monster-truck",
+      "frag_common",
+      "frag_rare"
+    ],
+    "seed": true,
+    "device": "drift-fx-preview-mom",
+    "isolated": true,
+    "base": "http://127.0.0.1:49289/__offline_r5__"
+  },
+  "start": {
+    "active": true,
+    "audio": {
+      "active": true,
+      "intensity": 0.479,
+      "noise": 0.099,
+      "squeal": 0.054
+    }
+  },
+  "during": {
+    "active": true,
+    "segments": 89,
+    "smoke": 51,
+    "live": 89,
+    "partsActive": 69,
+    "meshInfo": {
+      "type": "Mesh",
+      "ctor": "di",
+      "isMesh": true,
+      "inst": false,
+      "matType": "ShaderMaterial",
+      "idxCount": 1920,
+      "posCount": 1280,
+      "alpCount": 1280
+    },
+    "mark": {
+      "ax": -17.926,
+      "ay": 17.722,
+      "az": 0.547,
+      "bx": -18.474,
+      "by": 17.706,
+      "bz": 0.73,
+      "ray": 17.677,
+      "ry": 17.661,
+      "base": 0.78,
+      "life": 1.9
+    },
+    "smokeLast": {
+      "x": -18.558,
+      "y": 17.787,
+      "z": -0.566,
+      "ry": 17.677
+    },
+    "audio": {
+      "ready": true,
+      "enabled": true,
+      "muted": false,
+      "master": 0.75,
+      "noise": 0.13,
+      "squeal": 0.08,
+      "filter": 2638,
+      "osc": 1460,
+      "osc2": 2190,
+      "ctxState": "running",
+      "target": {
+        "active": true,
+        "intensity": 1,
+        "noise": 0.13,
+        "squeal": 0.08
+      }
+    },
+    "player": {
+      "x": -19.703,
+      "y": 17.67,
+      "z": 0.706,
+      "speed": 34.38,
+      "lateral": -6.3,
+      "grounded": false,
+      "drifting": true,
+      "gap": 0.009,
+      "air": 0.033
+    }
+  },
+  "after": {
+    "active": false,
+    "audio": {
+      "active": false,
+      "intensity": 0.253,
+      "noise": 0,
+      "squeal": 0
+    },
+    "live": 123,
+    "player": {
+      "x": -33.155,
+      "y": 17.094,
+      "z": 6.15,
+      "speed": 8.29,
+      "lateral": -0.23,
+      "grounded": true,
+      "drifting": false,
+      "gap": 0,
+      "air": 0
+    }
+  },
+  "errors": [],
+  "consoleErrorCount": 1,
+  "consoleErrors": [
+    "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT.Inspector"
+  ],
+  "external": [
+    "https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap"
+  ],
+  "requests": 39,
+  "ok": true
+}
