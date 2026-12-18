@@ -1,0 +1,869 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_ids": [
+    "7826862371",
+    "7826957553"
+  ],
+  "item": "p0-parent-entry-session-handoff-isolated-gateway",
+  "generated_at_utc": "2026-12-18T02:39:31.309Z",
+  "engine": "PGlite isolated PostgreSQL + real gateway exports.main routes + mock CloudBase Auth (R5_AUTH_BASE local only)",
+  "production_writes": 0,
+  "merged": false,
+  "deployed": false,
+  "gateway_sha256": "787057fee3bf3ef26980720098c670f8d38139b77d3ce897166367cf99e05044",
+  "candidate_sql_sha256": "07de8bd50c07621e5a287e36db6551ff014996122e25b949fd7ed4378b3dfa40",
+  "fixtures_declared": [
+    "PGlite clock_timestamp overridden inside isolated DB only (controlled clock)",
+    "CloudBase Auth password endpoint replaced by local mock via R5_AUTH_BASE; gateway parentSession/verifyAccountPassword/issue chain is real code",
+    "P0 candidate SQL applied verbatim on NEW db; C4 candidate SQL applied verbatim on OLD db (regression proof)",
+    "r5_assert_member/r5_status are minimal stubs; r5_gate_status_core/r5_child_entry/r5_override_*/r5_session_*/r5_game_action_v2(4-arg)/r5_game_action_md_v2(4-arg) verbatim from repo migrations/candidate"
+  ],
+  "results": {
+    "OLD": {
+      "expected_fail_ids": [
+        "OLD:3b",
+        "OLD:3g",
+        "OLD:4a",
+        "OLD:4b",
+        "OLD:4c",
+        "OLD:8a"
+      ],
+      "failed_ids": [
+        "OLD:3b",
+        "OLD:3g",
+        "OLD:3h",
+        "OLD:4a",
+        "OLD:4b",
+        "OLD:4c",
+        "OLD:8a",
+        "OLD:8b"
+      ],
+      "bugs_reproduced": true,
+      "checks": [
+        {
+          "id": "OLD:1a 未输入密码 parent/session 401 拒绝且不签发票据",
+          "code": "OLD:1a",
+          "pass": true,
+          "detail": {
+            "st": 401,
+            "err": "R5_PARENT_CREDENTIALS_REQUIRED"
+          }
+        },
+        {
+          "id": "OLD:1b 错密码 parent/session 401 R5_PARENT_AUTH_FAILED，不签发票据",
+          "code": "OLD:1b",
+          "pass": true,
+          "detail": {
+            "st": 401,
+            "err": "R5_PARENT_AUTH_FAILED"
+          }
+        },
+        {
+          "id": "OLD:1c 未验证通过时 child/entry 拒绝、start 拒绝",
+          "code": "OLD:1c",
+          "pass": true,
+          "detail": {
+            "es": 200,
+            "entry": false,
+            "ss": 200,
+            "start": false,
+            "er": "PLAN_UNPUBLISHED",
+            "se": null
+          }
+        },
+        {
+          "id": "OLD:2a 正确密码 parent/session 200 签发未消费一次性票据",
+          "code": "OLD:2a",
+          "pass": true,
+          "detail": {
+            "st": 200,
+            "rem": 1800,
+            "ov": {
+              "bound": null,
+              "consumed": false,
+              "closed": true,
+              "rem": null,
+              "entry": true,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "OLD:2b 未消费票据 child/entry 放行（本次进入授权）",
+          "code": "OLD:2b",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "reason": "STUDY_PASSED_WITH_WAIVER",
+            "po": true
+          }
+        },
+        {
+          "id": "OLD:2c start 消费票据建立 parent_override 会话",
+          "code": "OLD:2c",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "origin": "parent_override",
+            "sid": "4d64c41b"
+          }
+        },
+        {
+          "id": "OLD:2d 游戏内 tick 正常扣时 10s",
+          "code": "OLD:2d",
+          "pass": true,
+          "detail": {
+            "charged": 10000,
+            "used": 10000
+          }
+        },
+        {
+          "id": "OLD:2e 退出 stop(exit)：会话关闭、放行窗口关闭、余额仍 > 0",
+          "code": "OLD:2e",
+          "pass": true,
+          "detail": {
+            "sr": "exit",
+            "used": 15000,
+            "ov": {
+              "bound": "4d64c41bbb224fbd8a8a6edda09d26d7",
+              "consumed": true,
+              "closed": true,
+              "rem": null,
+              "entry": false,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "OLD:2f [回归核心] 退出后余额>0 再次进入：child/entry 必须拒绝（必须重新输入家长密码）",
+          "code": "OLD:2f",
+          "pass": true,
+          "detail": {
+            "allowed": false,
+            "reason": "PLAN_UNPUBLISHED",
+            "po": false
+          }
+        },
+        {
+          "id": "OLD:2g [回归核心] 退出后无票据 start 与持旧 sid 重放 start 均被拒绝",
+          "code": "OLD:2g",
+          "pass": true,
+          "detail": {
+            "noSid": false,
+            "oldSid": false,
+            "why": "PLAN_UNPUBLISHED"
+          }
+        },
+        {
+          "id": "OLD:2h 重新输入正确密码后再次放行并建立新会话（不从 0 重置已用时长）",
+          "code": "OLD:2h",
+          "pass": true,
+          "detail": {
+            "e2": true,
+            "s2": true,
+            "used": 15000
+          }
+        },
+        {
+          "id": "OLD:3a stop(navigate)：关闭旧会话并保留封顶暂停窗口（100s<rem<=121s）",
+          "code": "OLD:3a",
+          "pass": true,
+          "detail": {
+            "sr": "navigate",
+            "rem": "120.000000"
+          }
+        },
+        {
+          "id": "OLD:3b [回归核心] navigate 暂停窗口期内 child/entry 也不得免密自动进入",
+          "code": "OLD:3b",
+          "pass": false,
+          "detail": {
+            "allowed": true,
+            "reason": "STUDY_PASSED_WITH_WAIVER"
+          }
+        },
+        {
+          "id": "OLD:3c 携带旧页内存 sid 的一次性 handoff start 成功续接：轮换新 sid B、绑定 B、origin=parent_override",
+          "code": "OLD:3c",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "resumed": true,
+            "sidB": "272aa322",
+            "ov": {
+              "bound": "272aa3227bb1411999ee30a6e28f68ec",
+              "consumed": true,
+              "closed": false,
+              "rem": "118.000000",
+              "entry": true,
+              "runtime": true
+            }
+          }
+        },
+        {
+          "id": "OLD:3d 跨页续接不重置也不额外扣时（导航暂停间隙不计费，续接后 used_ms 保持真实已玩时长）",
+          "code": "OLD:3d",
+          "pass": true,
+          "detail": {
+            "before": 7000,
+            "afterNav": 10000,
+            "afterResume": 10000
+          }
+        },
+        {
+          "id": "OLD:3e 续接后新 sid B 的 tick 正常放行",
+          "code": "OLD:3e",
+          "pass": true,
+          "detail": {
+            "allowed": true
+          }
+        },
+        {
+          "id": "OLD:3f 轮换后旧 sid A 的 tick/stop 被拒不关闭新会话 B、不关闭放行窗口",
+          "code": "OLD:3f",
+          "pass": true,
+          "detail": {
+            "tick": false,
+            "stop": false,
+            "ov": {
+              "bound": "272aa3227bb1411999ee30a6e28f68ec",
+              "consumed": true,
+              "closed": false,
+              "rem": "150.000000",
+              "entry": true,
+              "runtime": true
+            }
+          }
+        },
+        {
+          "id": "OLD:3g 旧 sid A 重放 start / 伪造 sid start 均被拒绝",
+          "code": "OLD:3g",
+          "pass": false,
+          "detail": {
+            "replay": true,
+            "forged": true
+          }
+        },
+        {
+          "id": "OLD:3h 旧 sid 重放之后当前 sid B 的 tick 仍正常放行",
+          "code": "OLD:3h",
+          "pass": false,
+          "detail": {
+            "allowed": false
+          }
+        },
+        {
+          "id": "OLD:4a 新页 handoff start 早于旧页 stop 到达：仍成功轮换为新 sid B",
+          "code": "OLD:4a",
+          "pass": false,
+          "detail": {
+            "allowed": true,
+            "sidB": "ac44b83e",
+            "before": {
+              "bound": "ac44b83e6b864b57b6d1fbc54e460888",
+              "consumed": true,
+              "closed": false,
+              "rem": "146.000000",
+              "entry": true,
+              "runtime": true
+            },
+            "after": {
+              "bound": "ac44b83e6b864b57b6d1fbc54e460888",
+              "consumed": true,
+              "closed": false,
+              "rem": "120.000000",
+              "entry": true,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "OLD:4b 迟到的旧 sid A stop(navigate) 被拒不误关新会话 B / 不削弱窗口",
+          "code": "OLD:4b",
+          "pass": false,
+          "detail": {
+            "stop": false,
+            "ov": {
+              "bound": "ac44b83e6b864b57b6d1fbc54e460888",
+              "consumed": true,
+              "closed": false,
+              "rem": "120.000000",
+              "entry": true,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "OLD:4c 竞态后新 sid B 的 tick 正常放行",
+          "code": "OLD:4c",
+          "pass": false,
+          "detail": {
+            "allowed": false
+          }
+        },
+        {
+          "id": "OLD:5a 未消费票据过期后 child/entry 与 start 均拒绝",
+          "code": "OLD:5a",
+          "pass": true,
+          "detail": {
+            "entry": false,
+            "start": false,
+            "er": "PLAN_UNPUBLISHED"
+          }
+        },
+        {
+          "id": "OLD:5b 导航暂停窗口 120s 过期后携带旧 sid 的 start 与 child/entry 均拒绝",
+          "code": "OLD:5b",
+          "pass": true,
+          "detail": {
+            "start": false,
+            "entry": false,
+            "ov": {
+              "bound": "4f12c7727e3e48aba6ea59a30f9fd335",
+              "consumed": true,
+              "closed": true,
+              "rem": null,
+              "entry": false,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "OLD:5c 跨设备（另一台已绑定设备）持当前 sid 续接/tick 均被拒绝",
+          "code": "OLD:5c",
+          "pass": true,
+          "detail": {
+            "start": false,
+            "tick": false
+          }
+        },
+        {
+          "id": "OLD:5d 设备撤销后持 sid 续接被拒绝（设备未撤销是边界条件）",
+          "code": "OLD:5d",
+          "pass": true,
+          "detail": {
+            "err": "R5_MEMBER_DENIED"
+          }
+        },
+        {
+          "id": "OLD:6a 时间用尽 tick 返回 TIME_LIMIT_REACHED 并关闭窗口/会话",
+          "code": "OLD:6a",
+          "pass": true,
+          "detail": {
+            "allowed": false,
+            "reason": "TIME_LIMIT_REACHED",
+            "ov": {
+              "bound": "f9920a09cee74a6296e52bd0bec4f6d4",
+              "consumed": true,
+              "closed": true,
+              "rem": null,
+              "entry": false,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "OLD:6b 时间用尽后重新进入 child/entry 与 start 均拒绝",
+          "code": "OLD:6b",
+          "pass": true,
+          "detail": {
+            "entry": false,
+            "rem": 0,
+            "reason": "TIME_LIMIT_REACHED"
+          }
+        },
+        {
+          "id": "OLD:6c 时间用尽后正确家长密码也不发放可用授权（403 TIME_LIMIT_REACHED）",
+          "code": "OLD:6c",
+          "pass": true,
+          "detail": {
+            "st": 403,
+            "err": "TIME_LIMIT_REACHED"
+          }
+        },
+        {
+          "id": "OLD:7a 真实学习达标：child/entry allowed reason=STUDY_PASSED，无需家长票据",
+          "code": "OLD:7a",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "reason": "STUDY_PASSED",
+            "sp": true
+          }
+        },
+        {
+          "id": "OLD:7b 真实学习达标：start 建 study 会话、tick 正常",
+          "code": "OLD:7b",
+          "pass": true,
+          "detail": {
+            "origin": "study",
+            "tick": true
+          }
+        },
+        {
+          "id": "OLD:7c 学习达标事实不因停止游戏而失效：stop(exit) 后再次进入仍按学习规则放行（不属于家长密码授权）",
+          "code": "OLD:7c",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "reason": "STUDY_PASSED"
+          }
+        },
+        {
+          "id": "OLD:7d 学习未达标（20%<80%）：child/entry 与 start 均拒绝，不放行",
+          "code": "OLD:7d",
+          "pass": true,
+          "detail": {
+            "entry": false,
+            "start": false,
+            "reason": "STUDY_INCOMPLETE_OR_SCORE_UNVERIFIED"
+          }
+        },
+        {
+          "id": "OLD:7e 学习未达标但家长密码正确：仅家长票据路径放行（parent_override），不伪造 STUDY_PASSED",
+          "code": "OLD:7e",
+          "pass": true,
+          "detail": {
+            "origin": "parent_override",
+            "reason": "STUDY_PASSED_WITH_WAIVER"
+          }
+        },
+        {
+          "id": "OLD:8a [回归核心] navigate 暂停窗口内「无 sid 仅凭设备窗口」的 start 必须被拒绝",
+          "code": "OLD:8a",
+          "pass": false,
+          "detail": {
+            "allowed": true,
+            "origin": "parent_override",
+            "reason": "STUDY_PASSED_WITH_WAIVER"
+          }
+        },
+        {
+          "id": "OLD:8b 该拒绝之后 child/entry 仍然拒绝（未达标/无新票据不得免密进入）",
+          "code": "OLD:8b",
+          "pass": false,
+          "detail": {
+            "allowed": true,
+            "reason": "STUDY_PASSED_WITH_WAIVER"
+          }
+        }
+      ]
+    },
+    "NEW": {
+      "failed_ids": [],
+      "checks": [
+        {
+          "id": "NEW:1a 未输入密码 parent/session 401 拒绝且不签发票据",
+          "code": "NEW:1a",
+          "pass": true,
+          "detail": {
+            "st": 401,
+            "err": "R5_PARENT_CREDENTIALS_REQUIRED"
+          }
+        },
+        {
+          "id": "NEW:1b 错密码 parent/session 401 R5_PARENT_AUTH_FAILED，不签发票据",
+          "code": "NEW:1b",
+          "pass": true,
+          "detail": {
+            "st": 401,
+            "err": "R5_PARENT_AUTH_FAILED"
+          }
+        },
+        {
+          "id": "NEW:1c 未验证通过时 child/entry 拒绝、start 拒绝",
+          "code": "NEW:1c",
+          "pass": true,
+          "detail": {
+            "es": 200,
+            "entry": false,
+            "ss": 200,
+            "start": false,
+            "er": "PLAN_UNPUBLISHED",
+            "se": null
+          }
+        },
+        {
+          "id": "NEW:2a 正确密码 parent/session 200 签发未消费一次性票据",
+          "code": "NEW:2a",
+          "pass": true,
+          "detail": {
+            "st": 200,
+            "rem": 1800,
+            "ov": {
+              "bound": null,
+              "consumed": false,
+              "closed": true,
+              "rem": null,
+              "entry": true,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "NEW:2b 未消费票据 child/entry 放行（本次进入授权）",
+          "code": "NEW:2b",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "reason": "STUDY_PASSED_WITH_WAIVER",
+            "po": true
+          }
+        },
+        {
+          "id": "NEW:2c start 消费票据建立 parent_override 会话",
+          "code": "NEW:2c",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "origin": "parent_override",
+            "sid": "7f8fdb11"
+          }
+        },
+        {
+          "id": "NEW:2d 游戏内 tick 正常扣时 10s",
+          "code": "NEW:2d",
+          "pass": true,
+          "detail": {
+            "charged": 10000,
+            "used": 10000
+          }
+        },
+        {
+          "id": "NEW:2e 退出 stop(exit)：会话关闭、放行窗口关闭、余额仍 > 0",
+          "code": "NEW:2e",
+          "pass": true,
+          "detail": {
+            "sr": "exit",
+            "used": 15000,
+            "ov": {
+              "bound": null,
+              "consumed": true,
+              "closed": true,
+              "rem": null,
+              "entry": false,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "NEW:2f [回归核心] 退出后余额>0 再次进入：child/entry 必须拒绝（必须重新输入家长密码）",
+          "code": "NEW:2f",
+          "pass": true,
+          "detail": {
+            "allowed": false,
+            "reason": "PLAN_UNPUBLISHED",
+            "po": false
+          }
+        },
+        {
+          "id": "NEW:2g [回归核心] 退出后无票据 start 与持旧 sid 重放 start 均被拒绝",
+          "code": "NEW:2g",
+          "pass": true,
+          "detail": {
+            "noSid": false,
+            "oldSid": false,
+            "why": "PLAN_UNPUBLISHED"
+          }
+        },
+        {
+          "id": "NEW:2h 重新输入正确密码后再次放行并建立新会话（不从 0 重置已用时长）",
+          "code": "NEW:2h",
+          "pass": true,
+          "detail": {
+            "e2": true,
+            "s2": true,
+            "used": 15000
+          }
+        },
+        {
+          "id": "NEW:3a stop(navigate)：关闭旧会话并保留封顶暂停窗口（100s<rem<=121s）",
+          "code": "NEW:3a",
+          "pass": true,
+          "detail": {
+            "sr": "navigate",
+            "rem": "120.000000"
+          }
+        },
+        {
+          "id": "NEW:3b [回归核心] navigate 暂停窗口期内 child/entry 也不得免密自动进入",
+          "code": "NEW:3b",
+          "pass": true,
+          "detail": {
+            "allowed": false,
+            "reason": "PLAN_UNPUBLISHED"
+          }
+        },
+        {
+          "id": "NEW:3c 携带旧页内存 sid 的一次性 handoff start 成功续接：轮换新 sid B、绑定 B、origin=parent_override",
+          "code": "NEW:3c",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "resumed": true,
+            "sidB": "0c9ba913",
+            "ov": {
+              "bound": "0c9ba9132b724646acde49a8ea249a24",
+              "consumed": true,
+              "closed": false,
+              "rem": "118.000000",
+              "entry": false,
+              "runtime": true
+            }
+          }
+        },
+        {
+          "id": "NEW:3d 跨页续接不重置也不额外扣时（导航暂停间隙不计费，续接后 used_ms 保持真实已玩时长）",
+          "code": "NEW:3d",
+          "pass": true,
+          "detail": {
+            "before": 7000,
+            "afterNav": 10000,
+            "afterResume": 10000
+          }
+        },
+        {
+          "id": "NEW:3e 续接后新 sid B 的 tick 正常放行",
+          "code": "NEW:3e",
+          "pass": true,
+          "detail": {
+            "allowed": true
+          }
+        },
+        {
+          "id": "NEW:3f 轮换后旧 sid A 的 tick/stop 被拒不关闭新会话 B、不关闭放行窗口",
+          "code": "NEW:3f",
+          "pass": true,
+          "detail": {
+            "tick": false,
+            "stop": false,
+            "ov": {
+              "bound": "0c9ba9132b724646acde49a8ea249a24",
+              "consumed": true,
+              "closed": false,
+              "rem": "150.000000",
+              "entry": false,
+              "runtime": true
+            }
+          }
+        },
+        {
+          "id": "NEW:3g 旧 sid A 重放 start / 伪造 sid start 均被拒绝",
+          "code": "NEW:3g",
+          "pass": true,
+          "detail": {
+            "replay": false,
+            "forged": false
+          }
+        },
+        {
+          "id": "NEW:3h 旧 sid 重放之后当前 sid B 的 tick 仍正常放行",
+          "code": "NEW:3h",
+          "pass": true,
+          "detail": {
+            "allowed": true
+          }
+        },
+        {
+          "id": "NEW:4a 新页 handoff start 早于旧页 stop 到达：仍成功轮换为新 sid B",
+          "code": "NEW:4a",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "sidB": "02afd65b",
+            "before": {
+              "bound": "86fcac7a47a140cbab117ebff6839131",
+              "consumed": true,
+              "closed": false,
+              "rem": "146.000000",
+              "entry": false,
+              "runtime": true
+            },
+            "after": {
+              "bound": "02afd65b0f6e43d6a7292d2338a1aa62",
+              "consumed": true,
+              "closed": false,
+              "rem": "146.000000",
+              "entry": false,
+              "runtime": true
+            }
+          }
+        },
+        {
+          "id": "NEW:4b 迟到的旧 sid A stop(navigate) 被拒不误关新会话 B / 不削弱窗口",
+          "code": "NEW:4b",
+          "pass": true,
+          "detail": {
+            "stop": false,
+            "ov": {
+              "bound": "02afd65b0f6e43d6a7292d2338a1aa62",
+              "consumed": true,
+              "closed": false,
+              "rem": "146.000000",
+              "entry": false,
+              "runtime": true
+            }
+          }
+        },
+        {
+          "id": "NEW:4c 竞态后新 sid B 的 tick 正常放行",
+          "code": "NEW:4c",
+          "pass": true,
+          "detail": {
+            "allowed": true
+          }
+        },
+        {
+          "id": "NEW:5a 未消费票据过期后 child/entry 与 start 均拒绝",
+          "code": "NEW:5a",
+          "pass": true,
+          "detail": {
+            "entry": false,
+            "start": false,
+            "er": "PLAN_UNPUBLISHED"
+          }
+        },
+        {
+          "id": "NEW:5b 导航暂停窗口 120s 过期后携带旧 sid 的 start 与 child/entry 均拒绝",
+          "code": "NEW:5b",
+          "pass": true,
+          "detail": {
+            "start": false,
+            "entry": false,
+            "ov": {
+              "bound": null,
+              "consumed": true,
+              "closed": true,
+              "rem": null,
+              "entry": false,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "NEW:5c 跨设备（另一台已绑定设备）持当前 sid 续接/tick 均被拒绝",
+          "code": "NEW:5c",
+          "pass": true,
+          "detail": {
+            "start": false,
+            "tick": false
+          }
+        },
+        {
+          "id": "NEW:5d 设备撤销后持 sid 续接被拒绝（设备未撤销是边界条件）",
+          "code": "NEW:5d",
+          "pass": true,
+          "detail": {
+            "err": "R5_MEMBER_DENIED"
+          }
+        },
+        {
+          "id": "NEW:6a 时间用尽 tick 返回 TIME_LIMIT_REACHED 并关闭窗口/会话",
+          "code": "NEW:6a",
+          "pass": true,
+          "detail": {
+            "allowed": false,
+            "reason": "TIME_LIMIT_REACHED",
+            "ov": {
+              "bound": null,
+              "consumed": true,
+              "closed": true,
+              "rem": null,
+              "entry": false,
+              "runtime": false
+            }
+          }
+        },
+        {
+          "id": "NEW:6b 时间用尽后重新进入 child/entry 与 start 均拒绝",
+          "code": "NEW:6b",
+          "pass": true,
+          "detail": {
+            "entry": false,
+            "rem": 0,
+            "reason": "TIME_LIMIT_REACHED"
+          }
+        },
+        {
+          "id": "NEW:6c 时间用尽后正确家长密码也不发放可用授权（403 TIME_LIMIT_REACHED）",
+          "code": "NEW:6c",
+          "pass": true,
+          "detail": {
+            "st": 403,
+            "err": "TIME_LIMIT_REACHED"
+          }
+        },
+        {
+          "id": "NEW:7a 真实学习达标：child/entry allowed reason=STUDY_PASSED，无需家长票据",
+          "code": "NEW:7a",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "reason": "STUDY_PASSED",
+            "sp": true
+          }
+        },
+        {
+          "id": "NEW:7b 真实学习达标：start 建 study 会话、tick 正常",
+          "code": "NEW:7b",
+          "pass": true,
+          "detail": {
+            "origin": "study",
+            "tick": true
+          }
+        },
+        {
+          "id": "NEW:7c 学习达标事实不因停止游戏而失效：stop(exit) 后再次进入仍按学习规则放行（不属于家长密码授权）",
+          "code": "NEW:7c",
+          "pass": true,
+          "detail": {
+            "allowed": true,
+            "reason": "STUDY_PASSED"
+          }
+        },
+        {
+          "id": "NEW:7d 学习未达标（20%<80%）：child/entry 与 start 均拒绝，不放行",
+          "code": "NEW:7d",
+          "pass": true,
+          "detail": {
+            "entry": false,
+            "start": false,
+            "reason": "STUDY_INCOMPLETE_OR_SCORE_UNVERIFIED"
+          }
+        },
+        {
+          "id": "NEW:7e 学习未达标但家长密码正确：仅家长票据路径放行（parent_override），不伪造 STUDY_PASSED",
+          "code": "NEW:7e",
+          "pass": true,
+          "detail": {
+            "origin": "parent_override",
+            "reason": "STUDY_PASSED_WITH_WAIVER"
+          }
+        },
+        {
+          "id": "NEW:8a [回归核心] navigate 暂停窗口内「无 sid 仅凭设备窗口」的 start 必须被拒绝",
+          "code": "NEW:8a",
+          "pass": true,
+          "detail": {
+            "allowed": false,
+            "origin": null,
+            "reason": "PLAN_UNPUBLISHED"
+          }
+        },
+        {
+          "id": "NEW:8b 该拒绝之后 child/entry 仍然拒绝（未达标/无新票据不得免密进入）",
+          "code": "NEW:8b",
+          "pass": true,
+          "detail": {
+            "allowed": false,
+            "reason": "PLAN_UNPUBLISHED"
+          }
+        }
+      ]
+    }
+  },
+  "summary": {
+    "result_line": "RESULT OLD 28/36 (expected bugs REPRODUCED) | NEW 36/36 ALL_OK",
+    "pass": true
+  }
+}

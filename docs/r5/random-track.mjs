@@ -343,6 +343,9 @@ export function installRandomTrack(options = {}) {
     markChosen(chosen);
     state.status = 'NAVIGATING_TO_RANDOM_TRACK';
     restoreTitleAndHideGrid(titleEl);
+    // 同一次合法游戏会话内部的跨页换图：告知守卫本页即将做内部导航，服务端凭内存 sid 一次性续接；
+    // 不在 URL 上放任何授权参数，也不凭前端标记本身放行（服务端校验 sid + 已按 navigate 关闭的会话）。
+    try { if (win.__R5_NAV__ && typeof win.__R5_NAV__.arm === 'function') win.__R5_NAV__.arm(); } catch { /* ignore */ }
     try {
       loc.search = buildAutoSearch(loc.search || '', chosen);
     } catch { /* 导航失败时保持页面原状 */ }

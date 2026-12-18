@@ -1,0 +1,652 @@
+{
+  "issue": "Sadkikyo0930/ai-growth-office#30",
+  "instruction_comment_ids": [
+    "7826862371",
+    "7826957553"
+  ],
+  "item": "p0-parent-entry-garage-vehicle-e2e",
+  "generated_at_utc": "2026-12-18T02:52:11.962Z",
+  "engine": "Chromium (Playwright) + local static docs/ + real gateway exports.main + PGlite isolated PostgreSQL + mock CloudBase Auth (R5_AUTH_BASE)",
+  "production_writes": 0,
+  "merged": false,
+  "deployed": false,
+  "source_hashes": {
+    "bundle_original_sha256": "7e62c67331b1d4802256d6f1524a348b4cc67bf45f78232ef392b7c5b1ed41ec",
+    "bundle_instrumented_sha256": "7c6c7b17be68fc3087bd6a8b423479ec272d29623ec56ff69e2155fb1d61427e",
+    "instrumented_delta": "append read-only getter __P0DBG__ at existing init anchor only; no behavior change",
+    "candidate_sql_sha256": "07de8bd50c07621e5a287e36db6551ff014996122e25b949fd7ed4378b3dfa40"
+  },
+  "fixtures_declared": [
+    "PGlite isolated DB; CloudBase Auth replaced by local mock via R5_AUTH_BASE; gateway parent/session, child/entry, game/action are real routes + real SQL functions",
+    "Non-auth bundle endpoints (birthday/claim, racing/save/get, racing/save/sync) return minimal benign fixtures",
+    "Bundle served with read-only __P0DBG__ diagnostic getter appended at existing init anchor (see source_hashes)",
+    "Safari/iOS PWA real-device lifecycle not executed here (headless Chromium only); pagehide/exit/handoff semantics verified in Chromium + gateway isolation tests"
+  ],
+  "screenshots": [
+    "evidence\\p0-screenshots-20261218\\A1-gate-lock.png",
+    "evidence\\p0-screenshots-20261218\\A1b-gate-wrong-password.png",
+    "evidence\\p0-screenshots-20261218\\A2-game-playing-after-parent-password.png",
+    "evidence\\p0-screenshots-20261218\\A3-random-crosspage-continued.png",
+    "evidence\\p0-screenshots-20261218\\A4-reentry-requires-password.png",
+    "evidence\\p0-screenshots-20261218\\A5-study-passed-gate.png",
+    "evidence\\p0-screenshots-20261218\\A6-time-up.png",
+    "evidence\\p0-screenshots-20261218\\B0-old-main-repro.png",
+    "evidence\\p0-screenshots-20261218\\B1-tiger-kart-race-model.png",
+    "evidence\\p0-screenshots-20261218\\B1-monster-truck-race-model.png",
+    "evidence\\p0-screenshots-20261218\\B1-frag_rare-race-model.png",
+    "evidence\\p0-screenshots-20261218\\B2-red-default-driver-select.png"
+  ],
+  "results": {
+    "A": {
+      "passwordFlow": {
+        "gateState1": "st-lock",
+        "wrongMsg": "账号或密码不正确。",
+        "sidA": "fd97295b1d8e4bfb94905fda04c24487",
+        "sidB": "81ef04f2b6bc4acba47c08d0dea0eea4",
+        "usedBeforeNav": 10023,
+        "usedExit": 22387,
+        "usedRe": 22387
+      }
+    },
+    "B": {
+      "old_main": {
+        "oldInfo": {
+          "search": "",
+          "rt": {
+            "status": "AUTO_STARTED",
+            "chosen": "beach",
+            "loaded": "beach"
+          },
+          "veh": "tiger-kart",
+          "selHidden": false,
+          "player": {
+            "name": null,
+            "model": null,
+            "karts": 0,
+            "inRace": false,
+            "visible": false
+          },
+          "inRace": false,
+          "chars": 8
+        },
+        "oldCharInfo": {
+          "veh": "tiger-kart",
+          "player": {
+            "name": "虎啸流星",
+            "model": "tiger-kart",
+            "karts": 8,
+            "inRace": true,
+            "visible": false
+          }
+        },
+        "oldBuggy": true
+      },
+      "tiger-kart": {
+        "equip": {
+          "actionText": "使用这辆车",
+          "fromLs": "tiger-kart",
+          "veh": "tiger-kart"
+        },
+        "info": {
+          "rt": {
+            "status": "AUTO_STARTED",
+            "chosen": "beach",
+            "loaded": "beach",
+            "autoStarted": true
+          },
+          "search": "",
+          "dbg": {
+            "veh": "tiger-kart",
+            "state": "race",
+            "track": "beach",
+            "selHidden": true,
+            "player": {
+              "name": "虎啸流星",
+              "model": "tiger-kart",
+              "karts": 8,
+              "inRace": true,
+              "visible": false
+            }
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false
+          },
+          "url": "/little-racing-v2/index.html"
+        },
+        "db": {
+          "ov": {
+            "consumed": true,
+            "closed": false,
+            "bound": "b59fc4e4dadb4c78b271b2ea5c0db31d",
+            "rem": "116.8"
+          },
+          "ses": {
+            "session_id": "b59fc4e4dadb4c78b271b2ea5c0db31d",
+            "origin": "parent_override",
+            "age": "3.1"
+          },
+          "usg": {
+            "used_ms": 6305,
+            "active": true
+          }
+        }
+      },
+      "monster-truck": {
+        "equip": {
+          "actionText": "使用这辆车",
+          "fromLs": "monster-truck",
+          "veh": "monster-truck"
+        },
+        "info": {
+          "rt": {
+            "status": "AUTO_STARTED",
+            "chosen": "beach",
+            "loaded": "beach",
+            "autoStarted": true
+          },
+          "search": "",
+          "dbg": {
+            "veh": "monster-truck",
+            "state": "race",
+            "track": "beach",
+            "selHidden": true,
+            "player": {
+              "name": "雷霆巨兽",
+              "model": "monster-truck",
+              "karts": 8,
+              "inRace": true,
+              "visible": false
+            }
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false
+          },
+          "url": "/little-racing-v2/index.html"
+        },
+        "db": {
+          "ov": {
+            "consumed": true,
+            "closed": false,
+            "bound": "4b80642a16d14dfda6dc7ccc4491c955",
+            "rem": "116.9"
+          },
+          "ses": {
+            "session_id": "4b80642a16d14dfda6dc7ccc4491c955",
+            "origin": "parent_override",
+            "age": "3.0"
+          },
+          "usg": {
+            "used_ms": 6084,
+            "active": true
+          }
+        }
+      },
+      "frag_rare": {
+        "equip": {
+          "actionText": "使用这辆车",
+          "fromLs": "frag_rare",
+          "veh": "frag_rare"
+        },
+        "info": {
+          "rt": {
+            "status": "AUTO_STARTED",
+            "chosen": "beach",
+            "loaded": "beach",
+            "autoStarted": true
+          },
+          "search": "",
+          "dbg": {
+            "veh": "frag_rare",
+            "state": "race",
+            "track": "beach",
+            "selHidden": true,
+            "player": {
+              "name": "秋名疾影",
+              "model": "fragCarRare",
+              "karts": 8,
+              "inRace": true,
+              "visible": false
+            }
+          },
+          "guard": {
+            "phase": "playing",
+            "locked": false,
+            "expired": false
+          },
+          "url": "/little-racing-v2/index.html"
+        },
+        "db": {
+          "ov": {
+            "consumed": true,
+            "closed": false,
+            "bound": "a04c6ca7942f4c94b6a92be98a53b695",
+            "rem": "116.7"
+          },
+          "ses": {
+            "session_id": "a04c6ca7942f4c94b6a92be98a53b695",
+            "origin": "parent_override",
+            "age": "3.3"
+          },
+          "usg": {
+            "used_ms": 7280,
+            "active": true
+          }
+        }
+      }
+    }
+  },
+  "summary": {
+    "result_line": "RESULT 28/28 ALL_OK",
+    "pass": true
+  },
+  "checks": [
+    {
+      "id": "A1a 未达标且无票据：gate 显示学习未完成（st-lock），不自动进入游戏",
+      "pass": true,
+      "detail": {
+        "state": "st-lock",
+        "url": "http://127.0.0.1:58136/little-racing-v2/gate.html"
+      }
+    },
+    {
+      "id": "A1b 错误家长密码：gate 提示失败、仍停在 gate、服务端未签发任何票据",
+      "pass": true,
+      "detail": {
+        "msg": "账号或密码不正确。",
+        "url": "http://127.0.0.1:58136/little-racing-v2/gate.html",
+        "ov": null
+      }
+    },
+    {
+      "id": "A1c 未输入密码：浏览器必填校验拦截，不发起家长验证请求、不产生票据",
+      "pass": true,
+      "detail": {
+        "authCallsDelta": 0
+      }
+    },
+    {
+      "id": "A2a 正确家长密码：进入真实游戏页且服务端确认放行（guard playing）",
+      "pass": true,
+      "detail": {
+        "phase": "playing",
+        "veh": "red",
+        "track": "viejo",
+        "search": ""
+      }
+    },
+    {
+      "id": "A2b 服务端隔离账本：parent_override 会话建立、票据已消费、override 绑定当前 sid",
+      "pass": true,
+      "detail": {
+        "ov": {
+          "consumed": true,
+          "closed": false,
+          "bound": "fd97295b1d8e4bfb94905fda04c24487",
+          "rem": "143.8"
+        },
+        "ses": {
+          "session_id": "fd97295b1d8e4bfb94905fda04c24487",
+          "origin": "parent_override",
+          "age": "6.2"
+        },
+        "usg": {
+          "used_ms": 0,
+          "active": true
+        }
+      }
+    },
+    {
+      "id": "A2c 游戏内计时由服务端扣时（used_ms 增长且余额仍>0）",
+      "pass": true,
+      "detail": {
+        "used": 10023
+      }
+    },
+    {
+      "id": "A3a 随机赛道跨页换图：不弹家长密码，新页守卫直接放行（playing）且 URL 已清理",
+      "pass": true,
+      "detail": {
+        "url": "http://127.0.0.1:58136/little-racing-v2/index.html",
+        "rt": {
+          "status": "AUTO_STARTED",
+          "chosen": "beach",
+          "loaded": "beach",
+          "autoStarted": true
+        },
+        "search": ""
+      }
+    },
+    {
+      "id": "A3b 跨页续接由服务端一次性 handoff 完成：sid 轮换且 override 重绑新 sid，旧 sid 失效、sessionStorage 无残留",
+      "pass": true,
+      "detail": {
+        "sidA": "fd97295b",
+        "sidB": "81ef04f2",
+        "ov": {
+          "consumed": true,
+          "closed": false,
+          "bound": "81ef04f2b6bc4acba47c08d0dea0eea4",
+          "rem": "115.5"
+        },
+        "handoffLeft": null
+      }
+    },
+    {
+      "id": "A3c 跨页不重置/不额外扣时：used_ms 保持真实已玩时长（不归零、不出现 150s/1800s 级别跳变）",
+      "pass": true,
+      "detail": {
+        "before": 10023,
+        "after": 17772
+      }
+    },
+    {
+      "id": "A3d 跨页后实际加载赛道与随机抽中赛道一致（.course.on 校验通过）",
+      "pass": true,
+      "detail": {
+        "rt": {
+          "status": "AUTO_STARTED",
+          "chosen": "beach",
+          "loaded": "beach",
+          "autoStarted": true
+        },
+        "track": "beach"
+      }
+    },
+    {
+      "id": "A4a 外部退出/关闭（非内部导航 pagehide）：服务端立即关闭会话与放行窗口",
+      "pass": true,
+      "detail": {
+        "ov": {
+          "consumed": true,
+          "closed": true,
+          "bound": null,
+          "rem": null
+        },
+        "ses": null
+      }
+    },
+    {
+      "id": "A4b 退出后余额仍 > 0（仍剩大量时间）",
+      "pass": true,
+      "detail": {
+        "used": 22387
+      }
+    },
+    {
+      "id": "A4c [回归核心] 退出后余额>0 再次打开入口：必须显示学习锁屏/重新输入家长密码，绝不自动进入游戏",
+      "pass": true,
+      "detail": {
+        "state": "st-lock",
+        "url": "http://127.0.0.1:58136/little-racing-v2/gate.html"
+      }
+    },
+    {
+      "id": "A4d 重新输入正确家长密码后再次进入：建立新的 parent_override 会话，已用时长延续不重置",
+      "pass": true,
+      "detail": {
+        "sidNew": "4301a811",
+        "usedExit": 22387,
+        "usedRe": 22387
+      }
+    },
+    {
+      "id": "A5 真实学习达标：gate 直接通过（st-pass）自动进入游戏，会话 origin=study，无需家长票据",
+      "pass": true,
+      "detail": {
+        "gate": "st-pass",
+        "ses": {
+          "session_id": "6db922f707bd4c76941b0cd8bf8ee8be",
+          "origin": "study",
+          "age": "4.0"
+        }
+      }
+    },
+    {
+      "id": "A6 时长用尽（1800s）：gate 显示时间用完，不进入游戏",
+      "pass": true,
+      "detail": {
+        "state": "st-timeup",
+        "url": "http://127.0.0.1:58136/little-racing-v2/gate.html"
+      }
+    },
+    {
+      "id": "B0 [故障版本复现] 正式 main bb0e1265（旧 loader 顺序）同操作：随机跨页后未按车库所选 tiger-kart 直达发车（落入选车手/回退），证明新增断言可捕捉原缺陷",
+      "pass": true,
+      "detail": {
+        "oldInfo": {
+          "search": "",
+          "rt": {
+            "status": "AUTO_STARTED",
+            "chosen": "beach",
+            "loaded": "beach"
+          },
+          "veh": "tiger-kart",
+          "selHidden": false,
+          "player": {
+            "name": null,
+            "model": null,
+            "karts": 0,
+            "inRace": false,
+            "visible": false
+          },
+          "inRace": false,
+          "chars": 8
+        },
+        "oldCharInfo": {
+          "veh": "tiger-kart",
+          "player": {
+            "name": "虎啸流星",
+            "model": "tiger-kart",
+            "karts": 8,
+            "inRace": true,
+            "visible": false
+          }
+        }
+      }
+    },
+    {
+      "id": "B1-tiger-kart 真实车库 UI 选择并装备 tiger-kart：车库持久化与游戏当前车一致（非默认红车）",
+      "pass": true,
+      "detail": {
+        "actionText": "使用这辆车",
+        "fromLs": "tiger-kart",
+        "veh": "tiger-kart"
+      }
+    },
+    {
+      "id": "B1-tiger-kart 随机赛道跨页启动后实际发车并加载所选车型模型（tiger-kart）：非默认回退",
+      "pass": true,
+      "detail": {
+        "rt": {
+          "status": "AUTO_STARTED",
+          "chosen": "beach",
+          "loaded": "beach",
+          "autoStarted": true
+        },
+        "track": "beach",
+        "player": {
+          "name": "虎啸流星",
+          "model": "tiger-kart",
+          "karts": 8,
+          "inRace": true,
+          "visible": false
+        },
+        "guard": {
+          "phase": "playing",
+          "locked": false,
+          "expired": false
+        },
+        "search": ""
+      }
+    },
+    {
+      "id": "B1-tiger-kart 跨页发车走同局服务端 handoff 续接（sid 轮换、origin=parent_override、票据已消费、窗口有效）",
+      "pass": true,
+      "detail": {
+        "ov": {
+          "consumed": true,
+          "closed": false,
+          "bound": "b59fc4e4dadb4c78b271b2ea5c0db31d",
+          "rem": "116.8"
+        },
+        "ses": {
+          "session_id": "b59fc4e4dadb4c78b271b2ea5c0db31d",
+          "origin": "parent_override",
+          "age": "3.1"
+        }
+      }
+    },
+    {
+      "id": "B1-monster-truck 真实车库 UI 选择并装备 monster-truck：车库持久化与游戏当前车一致（非默认红车）",
+      "pass": true,
+      "detail": {
+        "actionText": "使用这辆车",
+        "fromLs": "monster-truck",
+        "veh": "monster-truck"
+      }
+    },
+    {
+      "id": "B1-monster-truck 随机赛道跨页启动后实际发车并加载所选车型模型（monster-truck）：非默认回退",
+      "pass": true,
+      "detail": {
+        "rt": {
+          "status": "AUTO_STARTED",
+          "chosen": "beach",
+          "loaded": "beach",
+          "autoStarted": true
+        },
+        "track": "beach",
+        "player": {
+          "name": "雷霆巨兽",
+          "model": "monster-truck",
+          "karts": 8,
+          "inRace": true,
+          "visible": false
+        },
+        "guard": {
+          "phase": "playing",
+          "locked": false,
+          "expired": false
+        },
+        "search": ""
+      }
+    },
+    {
+      "id": "B1-monster-truck 跨页发车走同局服务端 handoff 续接（sid 轮换、origin=parent_override、票据已消费、窗口有效）",
+      "pass": true,
+      "detail": {
+        "ov": {
+          "consumed": true,
+          "closed": false,
+          "bound": "4b80642a16d14dfda6dc7ccc4491c955",
+          "rem": "116.9"
+        },
+        "ses": {
+          "session_id": "4b80642a16d14dfda6dc7ccc4491c955",
+          "origin": "parent_override",
+          "age": "3.0"
+        }
+      }
+    },
+    {
+      "id": "B1-frag_rare 真实车库 UI 选择并装备 frag_rare：车库持久化与游戏当前车一致（非默认红车）",
+      "pass": true,
+      "detail": {
+        "actionText": "使用这辆车",
+        "fromLs": "frag_rare",
+        "veh": "frag_rare"
+      }
+    },
+    {
+      "id": "B1-frag_rare 随机赛道跨页启动后实际发车并加载所选车型模型（frag_rare）：非默认回退",
+      "pass": true,
+      "detail": {
+        "rt": {
+          "status": "AUTO_STARTED",
+          "chosen": "beach",
+          "loaded": "beach",
+          "autoStarted": true
+        },
+        "track": "beach",
+        "player": {
+          "name": "秋名疾影",
+          "model": "fragCarRare",
+          "karts": 8,
+          "inRace": true,
+          "visible": false
+        },
+        "guard": {
+          "phase": "playing",
+          "locked": false,
+          "expired": false
+        },
+        "search": ""
+      }
+    },
+    {
+      "id": "B1-frag_rare 跨页发车走同局服务端 handoff 续接（sid 轮换、origin=parent_override、票据已消费、窗口有效）",
+      "pass": true,
+      "detail": {
+        "ov": {
+          "consumed": true,
+          "closed": false,
+          "bound": "a04c6ca7942f4c94b6a92be98a53b695",
+          "rem": "116.7"
+        },
+        "ses": {
+          "session_id": "a04c6ca7942f4c94b6a92be98a53b695",
+          "origin": "parent_override",
+          "age": "3.3"
+        }
+      }
+    },
+    {
+      "id": "B2 默认红车（保留原行为）：随机跨页启动后显示原车手选择界面而非强制直达；选车手后正常进入默认红车",
+      "pass": true,
+      "detail": {
+        "before": {
+          "rt": {
+            "status": "AUTO_STARTED",
+            "chosen": "beach",
+            "loaded": "beach"
+          },
+          "selHidden": false,
+          "veh": "red",
+          "chars": 8
+        },
+        "after": {
+          "dbg": {
+            "veh": "red",
+            "state": "race",
+            "player": {
+              "name": "勇敢小绿",
+              "model": "",
+              "karts": 8,
+              "inRace": true,
+              "visible": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "B3 旧缓存/未知赛道 auto 请求：AUTOSTART_MISMATCH 安全回退，不自动发车、不写上局记录、不停在遮挡层",
+      "pass": true,
+      "detail": {
+        "rt": {
+          "status": "AUTOSTART_MISMATCH",
+          "mode": "explicit",
+          "autoStarted": false
+        },
+        "last": null,
+        "selectHidden": true,
+        "inRace": false,
+        "search": ""
+      }
+    }
+  ]
+}

@@ -309,8 +309,10 @@ export function createGuard(opts) {
     veil('<div class="spin"></div><h2>正在确认学习资格…</h2><p>只要一秒，马上就好～</p>', []);
     let st;
     try {
-      // ① 服务端只读复核：本地凭证不作数，每次打开都重新问云端
-      if (gate.status) {
+      // ① 服务端只读复核：本地凭证不作数，每次打开都重新问云端。
+      //    唯一例外：同一次合法游戏会话内部跨页导航携带服务端一次性 handoff sid 时，
+      //    跳过只读预检直接把 sid 交给 start；是否续接仍完全由服务端 DB 状态裁决（失败即拒绝）。
+      if (!opts.skipPreflight && gate.status) {
         const pre = await gate.status();
         state.serverPreflight = pre;
         if (session && Number(pre.heartbeat_seconds) > 0) session.setHeartbeatSeconds(pre.heartbeat_seconds);

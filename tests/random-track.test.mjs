@@ -59,9 +59,10 @@ test('T2 main 构建产物未改动：bundle 哈希基线不变，注册表仍�
   assert.equal(registry.includes('random-track'), false, 'bundle 不含本模块');
 });
 
-test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→随机赛道→游戏包；原入口标记不变', () => {
+test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→游戏包→随机赛道（P0 7826862371：bundle 顶层初始化完成后再安装捕获监听）；原入口标记不变', () => {
   const html = text('index.html');
-  assert.match(html, /race-guard\.mjs".*await ready.*family-preview\.mjs.*await prepareFamilyPreview\(\).*random-track\.mjs.*await import\("\.\/assets\/index-/s);
+  assert.match(html, /race-guard\.mjs".*await ready.*family-preview\.mjs.*await prepareFamilyPreview\(\).*await import\("\.\/assets\/index-/s);
+  assert.match(html, /await import\("\.\/assets\/index-[^"]+"\);\s*const \{installRandomTrack\} = await import\("\.\/r5\/random-track\.mjs"\); installRandomTrack\(\);/s);
   assert.ok(html.includes('const {installRandomTrack} = await import("./r5/random-track.mjs"); installRandomTrack();'));
   assert.equal(html.includes('data-r5-entry="./assets/index-Cam3Integrated.js"'), true);
   const m = html.match(/data-r5-original="([A-Za-z0-9+/=]+)"/);
@@ -79,8 +80,9 @@ test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→随机�
 test('T4 自由探索与原有入口文件保持原样；清单登记新模块与入口哈希', () => {
   const manifest = JSON.parse(text('production-sha256.json'));
   const baseline = {
-    'r5/race-guard.mjs': '1cb5dd5501bcdea476bbd41a34cf6baaa625721097ffaf7bfdba7a4909af5fe9',
-    'r5/r5-online.mjs': 'd8f9ae2db55b44e33a768f2cf2de03d01c6c08546d408f0ec9a148071a18e17a',
+    // 指令 7826862371：P0 家长入口会话 handoff 修改后同步登记的新哈希（与 docs/production-sha256.json 一致）
+    'r5/race-guard.mjs': '7e8091cc44478843e98e4a8b8f03ca50801a1af77679ab3515f657dd875ce8fa',
+    'r5/r5-online.mjs': 'd0143d652f4c05c46bd8ca5519d27422a34186fe84642e6ed3511ce7325ce883',
     'r5/config.mjs': null,
     'r5/grant.mjs': null,
   };

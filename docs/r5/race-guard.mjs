@@ -7,7 +7,7 @@
  *     再启动云端计时会话（start + 10s 心跳）。服务端拒绝就清掉凭证并退回。
  *  3. 任何异常一律 fail-closed，给孩子友好提示，绝不静默放行。
  */
-import { createR5Gate, R5Session, messageFor } from './r5-online.mjs';
+import { createR5Gate, R5Session, messageFor, takeNavigationHandoff, clearNavigationHandoff } from './r5-online.mjs';
 import { R5_CONFIG, learnUrl } from './config.mjs';
 import { entryUrl } from './paths.mjs';
 import { getDevice, readGrant, refreshGrant, clearGrant } from './grant.mjs';
@@ -26,11 +26,18 @@ export const ready = (async () => {
     return false;
   }
 
+  // 同一次合法游戏会话内部的跨页导航（随机赛道换图整页重载 / 同会话换图）：
+  // 仅当本页确认是内部导航时，把服务端随机 sid 作为一次性 handoff 交给新页并 stop(navigate)；
+  // 其他一切卸载（关闭标签/PWA/Safari、返回入口、外部跳转、刷新）按 exit 立即关闭放行窗口。
+  const resumeSessionId = takeNavigationHandoff(device);
+  let internalNavArmed = false;
+  let clickHrefBefore = '';
   const gate = createR5Gate({
     base: R5_CONFIG.base,
     familyId: R5_CONFIG.familyId,
     device,
     timeoutMs: R5_CONFIG.timeoutMs,
+    resumeSessionId,
   });
   gate.messageFor = messageFor;
 
@@ -44,6 +51,7 @@ export const ready = (async () => {
     session,
     learnUrl: learnUrl(),
     entryUrl: entryUrl(),
+    skipPreflight: !!resumeSessionId,
     onGrantRefresh: () => refreshGrant(R5_CONFIG.grantTtlSeconds),
     onServerDenied: () => clearGrant(),
   });
@@ -53,9 +61,36 @@ export const ready = (async () => {
       ev.stopPropagation();
     }
   }, true);
+  // 入口层（随机赛道）显式告知「马上要对本游戏页做内部跨页跳转」
+  try {
+    window.__R5_NAV__ = {
+      arm() { if (gate.currentSessionId()) internalNavArmed = true; },
+    };
+  } catch { /* ignore */ }
+  // 游戏内按钮触发的同会话换图/剧情跨页（bundle 内直接改 location.search）：
+  // 捕获阶段记录 href，冒泡阶段发现 URL 已被改为另一页面时标记为内部导航。
+  document.addEventListener('click', () => { try { clickHrefBefore = location.href; } catch { /* ignore */ } }, true);
+  document.addEventListener('click', () => {
+    try {
+      if (clickHrefBefore && location.href !== clickHrefBefore && gate.currentSessionId()) {
+        internalNavArmed = true;
+      }
+    } catch { /* ignore */ }
+  }, false);
   window.addEventListener('pagehide', event => {
-    if (event.persisted) session.pauseForPageCache();
-    else session.end('pagehide');
+    if (event.persisted) {
+      session.pauseForPageCache();
+      return;
+    }
+    if (internalNavArmed && gate.currentSessionId()) {
+      internalNavArmed = false;
+      try { gate.armNavigationHandoff(); } catch { /* ignore */ }
+      session.end('pagehide'); // → stop(navigate)：服务端只保留一次性续接状态
+    } else {
+      internalNavArmed = false;
+      clearNavigationHandoff();
+      session.end('exit'); // 外部退出/关闭：服务端立即关闭放行窗口
+    }
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted) session._onVisibility();
