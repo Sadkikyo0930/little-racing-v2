@@ -1,0 +1,1384 @@
+{
+ "target": "local",
+ "link": "http://127.0.0.1:8124/gate.html?d=preview-device-001",
+ "gateLink": "http://127.0.0.1:8124/gate.html?d=preview-device-001",
+ "startedAt": "2026-12-18T07:22:49.145Z",
+ "checks": [
+  {
+   "name": "G1 全新会话家长密码入口：落到 gate.html 学习锁屏（未放行不自动进游戏），预置脚本已注入",
+   "ok": true,
+   "detail": {
+    "gateState": "st-lock",
+    "path": "/gate.html"
+   }
+  },
+  {
+   "name": "G2 预置多车金币生效：100000 金币 + 6 辆非默认车型解锁 + 当前默认红车，旧档备份键机制保留",
+   "ok": true,
+   "detail": {
+    "coins": 100000,
+    "owned": [
+     "turtle",
+     "moto",
+     "tiger-kart",
+     "monster-truck",
+     "frag_common",
+     "frag_rare"
+    ],
+    "cur": "red",
+    "seed": "isolated-trial-preset-v2"
+   }
+  },
+  {
+   "name": "P1 家长密码进入游戏：guard playing、标题页就绪、菜单可见 100,000 金币、剧情入口仍在",
+   "ok": true,
+   "detail": {
+    "path": "/index.html",
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "titleVisible": true,
+    "coinsBtn": "100,000",
+    "storyBtn": true,
+    "veh": "red",
+    "search": ""
+   }
+  },
+  {
+   "name": "G3 真实车库 UI：余额 100,000，7 辆常规车（红车+6 独立车型）均已解锁可选，scholar 保持未解锁",
+   "ok": true,
+   "detail": {
+    "garageCoinsNum": "100,000",
+    "cards": [
+     {
+      "id": "tiger-kart",
+      "cls": "gCard is-owned "
+     },
+     {
+      "id": "monster-truck",
+      "cls": "gCard is-owned "
+     },
+     {
+      "id": "red",
+      "cls": "gCard is-equipped on"
+     },
+     {
+      "id": "turtle",
+      "cls": "gCard is-owned "
+     },
+     {
+      "id": "moto",
+      "cls": "gCard is-owned "
+     },
+     {
+      "id": "frag_common",
+      "cls": "gCard is-owned "
+     },
+     {
+      "id": "frag_rare",
+      "cls": "gCard is-owned "
+     },
+     {
+      "id": "scholar",
+      "cls": "gCard is-locked "
+     }
+    ]
+   }
+  },
+  {
+   "name": "S-tiger-kart 真实车库 UI 装备 tiger-kart：持久化与游戏当前车一致（非默认红车），装备不扣金币",
+   "ok": true,
+   "detail": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "虎啸流星"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "虎啸流星",
+     "cur": "tiger-kart",
+     "coins": 100000,
+     "equippedCards": [
+      "tiger-kart"
+     ],
+     "veh": "tiger-kart"
+    },
+    "after": {
+     "veh": "tiger-kart",
+     "state": "menu",
+     "cur": "tiger-kart",
+     "curTrack": "viejo"
+    },
+    "coinsBeforeEquip": 100000
+   }
+  },
+  {
+   "name": "S-tiger-kart 车库已选 tiger-kart → 点击开始 → 自动随机赛道（跨页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=tiger-kart、赛道 viejo→expreso",
+   "ok": true,
+   "detail": {
+    "car": "tiger-kart",
+    "wantSame": false,
+    "choices": [
+     "viejo",
+     "expreso",
+     "beach"
+    ],
+    "target": "expreso",
+    "rng": 0.5,
+    "crossPage": true,
+    "nav": true,
+    "loadsDelta": 1,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "tiger-kart",
+    "selHidden": true,
+    "player": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "viejo",
+    "trackAfter": "expreso",
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "expreso",
+     "loadedTrack": "expreso",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100000,
+    "coinsAfter": 100000
+   }
+  },
+  {
+   "name": "S-tiger-kart 真实完赛返回菜单（#homeBtn）后仍为同一局页面、回到标题页、当前车保持 tiger-kart",
+   "ok": true,
+   "detail": {
+    "titleVisible": true,
+    "dbg": {
+     "veh": "tiger-kart",
+     "state": "menu",
+     "selHidden": true,
+     "track": "expreso",
+     "player": {
+      "name": "虎啸流星",
+      "model": "tiger-kart",
+      "karts": 8,
+      "inRace": false,
+      "visible": false
+     }
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    }
+   }
+  },
+  {
+   "name": "S-monster-truck 真实车库 UI 装备 monster-truck：持久化与游戏当前车一致（非默认红车），装备不扣金币",
+   "ok": true,
+   "detail": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "雷霆巨兽"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "雷霆巨兽",
+     "cur": "monster-truck",
+     "coins": 100040,
+     "equippedCards": [
+      "monster-truck"
+     ],
+     "veh": "monster-truck"
+    },
+    "after": {
+     "veh": "monster-truck",
+     "state": "menu",
+     "cur": "monster-truck",
+     "curTrack": "expreso"
+    },
+    "coinsBeforeEquip": 100040
+   }
+  },
+  {
+   "name": "S-monster-truck 车库已选 monster-truck → 点击开始 → 自动随机赛道（同页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=monster-truck、赛道 expreso→expreso",
+   "ok": true,
+   "detail": {
+    "car": "monster-truck",
+    "wantSame": true,
+    "choices": [
+     "expreso",
+     "beach"
+    ],
+    "target": "expreso",
+    "rng": 0.25,
+    "crossPage": false,
+    "nav": false,
+    "loadsDelta": 0,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "monster-truck",
+    "selHidden": true,
+    "player": {
+     "name": "雷霆巨兽",
+     "model": "monster-truck",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "expreso",
+    "trackAfter": "expreso",
+    "rt": {
+     "status": "RANDOM_STARTED",
+     "chosen": "expreso",
+     "loadedTrack": "expreso",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100040,
+    "coinsAfter": 100040
+   }
+  },
+  {
+   "name": "S-monster-truck 真实完赛返回菜单（#homeBtn）后仍为同一局页面、回到标题页、当前车保持 monster-truck",
+   "ok": true,
+   "detail": {
+    "titleVisible": true,
+    "dbg": {
+     "veh": "monster-truck",
+     "state": "menu",
+     "selHidden": true,
+     "track": "expreso",
+     "player": {
+      "name": "雷霆巨兽",
+      "model": "monster-truck",
+      "karts": 8,
+      "inRace": false,
+      "visible": false
+     }
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    }
+   }
+  },
+  {
+   "name": "S-frag_rare 真实车库 UI 装备 frag_rare：持久化与游戏当前车一致（非默认红车），装备不扣金币",
+   "ok": true,
+   "detail": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "秋名疾影"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "秋名疾影",
+     "cur": "frag_rare",
+     "coins": 100080,
+     "equippedCards": [
+      "frag_rare"
+     ],
+     "veh": "frag_rare"
+    },
+    "after": {
+     "veh": "frag_rare",
+     "state": "menu",
+     "cur": "frag_rare",
+     "curTrack": "expreso"
+    },
+    "coinsBeforeEquip": 100080
+   }
+  },
+  {
+   "name": "S-frag_rare 车库已选 frag_rare → 点击开始 → 自动随机赛道（跨页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=fragCarRare、赛道 expreso→viejo",
+   "ok": true,
+   "detail": {
+    "car": "frag_rare",
+    "wantSame": false,
+    "choices": [
+     "viejo",
+     "beach"
+    ],
+    "target": "viejo",
+    "rng": 0.25,
+    "crossPage": true,
+    "nav": true,
+    "loadsDelta": 1,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "frag_rare",
+    "selHidden": true,
+    "player": {
+     "name": "秋名疾影",
+     "model": "fragCarRare",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "expreso",
+    "trackAfter": "viejo",
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "viejo",
+     "loadedTrack": "viejo",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100080,
+    "coinsAfter": 100080
+   }
+  },
+  {
+   "name": "S-frag_rare 真实完赛返回菜单（#homeBtn）后仍为同一局页面、回到标题页、当前车保持 frag_rare",
+   "ok": true,
+   "detail": {
+    "titleVisible": true,
+    "dbg": {
+     "veh": "frag_rare",
+     "state": "menu",
+     "selHidden": true,
+     "track": "viejo",
+     "player": {
+      "name": "秋名疾影",
+      "model": "fragCarRare",
+      "karts": 8,
+      "inRace": false,
+      "visible": false
+     }
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    }
+   }
+  },
+  {
+   "name": "S-turtle 真实车库 UI 装备 turtle：持久化与游戏当前车一致（非默认红车），装备不扣金币",
+   "ok": true,
+   "detail": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "海龟冲浪车"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "海龟冲浪车",
+     "cur": "turtle",
+     "coins": 100120,
+     "equippedCards": [
+      "turtle"
+     ],
+     "veh": "turtle"
+    },
+    "after": {
+     "veh": "turtle",
+     "state": "menu",
+     "cur": "turtle",
+     "curTrack": "viejo"
+    },
+    "coinsBeforeEquip": 100120
+   }
+  },
+  {
+   "name": "S-turtle 车库已选 turtle → 点击开始 → 自动随机赛道（同页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=turtleKart、赛道 viejo→viejo",
+   "ok": true,
+   "detail": {
+    "car": "turtle",
+    "wantSame": true,
+    "choices": [
+     "viejo",
+     "beach"
+    ],
+    "target": "viejo",
+    "rng": 0.25,
+    "crossPage": false,
+    "nav": false,
+    "loadsDelta": 0,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "turtle",
+    "selHidden": true,
+    "player": {
+     "name": "海龟冲浪车",
+     "model": "turtleKart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "viejo",
+    "trackAfter": "viejo",
+    "rt": {
+     "status": "RANDOM_STARTED",
+     "chosen": "viejo",
+     "loadedTrack": "viejo",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100120,
+    "coinsAfter": 100120
+   }
+  },
+  {
+   "name": "S-turtle 真实完赛返回菜单（#homeBtn）后仍为同一局页面、回到标题页、当前车保持 turtle",
+   "ok": true,
+   "detail": {
+    "titleVisible": true,
+    "dbg": {
+     "veh": "turtle",
+     "state": "menu",
+     "selHidden": true,
+     "track": "viejo",
+     "player": {
+      "name": "海龟冲浪车",
+      "model": "turtleKart",
+      "karts": 8,
+      "inRace": false,
+      "visible": false
+     }
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    }
+   }
+  },
+  {
+   "name": "S-moto 真实车库 UI 装备 moto：持久化与游戏当前车一致（非默认红车），装备不扣金币",
+   "ok": true,
+   "detail": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "闪电小摩托"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "闪电小摩托",
+     "cur": "moto",
+     "coins": 100160,
+     "equippedCards": [
+      "moto"
+     ],
+     "veh": "moto"
+    },
+    "after": {
+     "veh": "moto",
+     "state": "menu",
+     "cur": "moto",
+     "curTrack": "viejo"
+    },
+    "coinsBeforeEquip": 100160
+   }
+  },
+  {
+   "name": "S-moto 车库已选 moto → 点击开始 → 自动随机赛道（跨页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=motoKart、赛道 viejo→expreso",
+   "ok": true,
+   "detail": {
+    "car": "moto",
+    "wantSame": false,
+    "choices": [
+     "expreso",
+     "beach"
+    ],
+    "target": "expreso",
+    "rng": 0.25,
+    "crossPage": true,
+    "nav": true,
+    "loadsDelta": 1,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "moto",
+    "selHidden": true,
+    "player": {
+     "name": "闪电小摩托",
+     "model": "motoKart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "viejo",
+    "trackAfter": "expreso",
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "expreso",
+     "loadedTrack": "expreso",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100160,
+    "coinsAfter": 100160
+   }
+  },
+  {
+   "name": "S-moto 真实完赛返回菜单（#homeBtn）后仍为同一局页面、回到标题页、当前车保持 moto",
+   "ok": true,
+   "detail": {
+    "titleVisible": true,
+    "dbg": {
+     "veh": "moto",
+     "state": "menu",
+     "selHidden": true,
+     "track": "expreso",
+     "player": {
+      "name": "闪电小摩托",
+      "model": "motoKart",
+      "karts": 8,
+      "inRace": false,
+      "visible": false
+     }
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    }
+   }
+  },
+  {
+   "name": "S-frag_common 真实车库 UI 装备 frag_common：持久化与游戏当前车一致（非默认红车），装备不扣金币",
+   "ok": true,
+   "detail": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "雷霆破晓"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "雷霆破晓",
+     "cur": "frag_common",
+     "coins": 100200,
+     "equippedCards": [
+      "frag_common"
+     ],
+     "veh": "frag_common"
+    },
+    "after": {
+     "veh": "frag_common",
+     "state": "menu",
+     "cur": "frag_common",
+     "curTrack": "expreso"
+    },
+    "coinsBeforeEquip": 100200
+   }
+  },
+  {
+   "name": "S-frag_common 车库已选 frag_common → 点击开始 → 自动随机赛道（同页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=fragCarCommon、赛道 expreso→expreso",
+   "ok": true,
+   "detail": {
+    "car": "frag_common",
+    "wantSame": true,
+    "choices": [
+     "expreso",
+     "beach"
+    ],
+    "target": "expreso",
+    "rng": 0.25,
+    "crossPage": false,
+    "nav": false,
+    "loadsDelta": 0,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "frag_common",
+    "selHidden": true,
+    "player": {
+     "name": "雷霆破晓",
+     "model": "fragCarCommon",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "expreso",
+    "trackAfter": "expreso",
+    "rt": {
+     "status": "RANDOM_STARTED",
+     "chosen": "expreso",
+     "loadedTrack": "expreso",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100200,
+    "coinsAfter": 100200
+   }
+  },
+  {
+   "name": "S-frag_common 真实完赛返回菜单（#homeBtn）后仍为同一局页面、回到标题页、当前车保持 frag_common",
+   "ok": true,
+   "detail": {
+    "titleVisible": true,
+    "dbg": {
+     "veh": "frag_common",
+     "state": "menu",
+     "selHidden": true,
+     "track": "expreso",
+     "player": {
+      "name": "雷霆破晓",
+      "model": "fragCarCommon",
+      "karts": 8,
+      "inRace": false,
+      "visible": false
+     }
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    }
+   }
+  },
+  {
+   "name": "R1 连续六次随机换图/发车：每次抽中赛道与实际加载一致、相邻跨页/同页切换符合预期、全程无八色选择页",
+   "ok": true,
+   "detail": [
+    {
+     "car": "tiger-kart",
+     "wantSame": false,
+     "from": "viejo",
+     "to": "expreso",
+     "chosen": "expreso",
+     "ok": true
+    },
+    {
+     "car": "monster-truck",
+     "wantSame": true,
+     "from": "expreso",
+     "to": "expreso",
+     "chosen": "expreso",
+     "ok": true
+    },
+    {
+     "car": "frag_rare",
+     "wantSame": false,
+     "from": "expreso",
+     "to": "viejo",
+     "chosen": "viejo",
+     "ok": true
+    },
+    {
+     "car": "turtle",
+     "wantSame": true,
+     "from": "viejo",
+     "to": "viejo",
+     "chosen": "viejo",
+     "ok": true
+    },
+    {
+     "car": "moto",
+     "wantSame": false,
+     "from": "viejo",
+     "to": "expreso",
+     "chosen": "expreso",
+     "ok": true
+    },
+    {
+     "car": "frag_common",
+     "wantSame": true,
+     "from": "expreso",
+     "to": "expreso",
+     "chosen": "expreso",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "name": "C1 车库已选 tiger-kart → 点击开始 → 自动随机赛道（跨页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=tiger-kart、赛道 expreso→viejo",
+   "ok": true,
+   "detail": {
+    "car": "tiger-kart",
+    "wantSame": false,
+    "choices": [
+     "viejo",
+     "beach"
+    ],
+    "target": "viejo",
+    "rng": 0.25,
+    "crossPage": true,
+    "nav": true,
+    "loadsDelta": 1,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "tiger-kart",
+    "selHidden": true,
+    "player": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "expreso",
+    "trackAfter": "viejo",
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "viejo",
+     "loadedTrack": "viejo",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100240,
+    "coinsAfter": 100240
+   }
+  },
+  {
+   "name": "C2 车库已选 tiger-kart → 点击开始 → 自动随机赛道（跨页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=tiger-kart、赛道 viejo→expreso",
+   "ok": true,
+   "detail": {
+    "car": "tiger-kart",
+    "wantSame": false,
+    "choices": [
+     "expreso",
+     "beach"
+    ],
+    "target": "expreso",
+    "rng": 0.25,
+    "crossPage": true,
+    "nav": true,
+    "loadsDelta": 1,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "tiger-kart",
+    "selHidden": true,
+    "player": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "viejo",
+    "trackAfter": "expreso",
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "expreso",
+     "loadedTrack": "expreso",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100280,
+    "coinsAfter": 100280
+   }
+  },
+  {
+   "name": "C0 连续随机换图：连续两局 tiger-kart 跨页换图赛道不同（不连续重复）、每次均直达且无八色选择页、真实车型模型保持",
+   "ok": true,
+   "detail": {
+    "t1": "viejo",
+    "t2": "expreso",
+    "car1": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "car2": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "eq": {
+     "action": "正在使用",
+     "name": "虎啸流星",
+     "cur": "tiger-kart",
+     "coins": 100240,
+     "equippedCards": [
+      "tiger-kart"
+     ],
+     "veh": "tiger-kart"
+    }
+   }
+  },
+  {
+   "name": "D-RED 默认红车保留现有颜色/赛车手配置路径：点击开始→随机跨页赛道后出现原八色选择页（8 位赛车手），未被本候选删除或改造",
+   "ok": true,
+   "detail": {
+    "veh": "red",
+    "selVisible": true,
+    "chars": 8,
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "viejo",
+     "loadedTrack": "viejo",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "redNewSel": [
+     {
+      "t": 3822,
+      "vis": true,
+      "doc": "mxso1r23-189v495m",
+      "search": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "D-RED2 默认红车选择赛车手后正常进入比赛：仍为默认红车（原属性/颜色配置流程保留）",
+   "ok": true,
+   "detail": {
+    "dbg": {
+     "veh": "red",
+     "state": "race",
+     "selHidden": true,
+     "track": "viejo",
+     "player": {
+      "name": "勇敢小绿",
+      "model": "",
+      "karts": 8,
+      "inRace": true,
+      "visible": false
+     }
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    }
+   }
+  },
+  {
+   "name": "X1 家长会话退出/离开后再打开入口：必须重新显示学习锁屏/家长密码（不自动进入游戏）",
+   "ok": true,
+   "detail": {
+    "gateState": "st-lock",
+    "path": "/gate.html"
+   }
+  },
+  {
+   "name": "X2 重新输入家长密码后正常进入：guard playing、标题页就绪、车库所选 tiger-kart 保留",
+   "ok": true,
+   "detail": {
+    "path": "/index.html",
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "veh": "tiger-kart",
+    "cur": "tiger-kart"
+   }
+  },
+  {
+   "name": "X3 车库已选 tiger-kart → 点击开始 → 自动随机赛道（跨页）→ 直接进入比赛：全程无八色选择页、真实车型/模型=tiger-kart、赛道 viejo→expreso",
+   "ok": true,
+   "detail": {
+    "car": "tiger-kart",
+    "wantSame": false,
+    "choices": [
+     "expreso",
+     "beach"
+    ],
+    "target": "expreso",
+    "rng": 0.25,
+    "crossPage": true,
+    "nav": true,
+    "loadsDelta": 1,
+    "urlCleaned": true,
+    "search": "",
+    "selVisibleDuring": [],
+    "newSel": [],
+    "veh": "tiger-kart",
+    "selHidden": true,
+    "player": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "trackBefore": "viejo",
+    "trackAfter": "expreso",
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "expreso",
+     "loadedTrack": "expreso",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    },
+    "coinsBefore": 100360,
+    "coinsAfter": 100360
+   }
+  },
+  {
+   "name": "X3 重进后 tiger-kart 点击开始仍直达发车（跨页随机赛道、无八色选择页、真实模型、计时放行中）",
+   "ok": true,
+   "detail": {
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "expreso",
+     "loadedTrack": "expreso",
+     "autoStarted": true,
+     "waitedReady": false
+    },
+    "dbg": {
+     "veh": "tiger-kart",
+     "state": "race",
+     "selHidden": true,
+     "track": "expreso",
+     "player": {
+      "name": "虎啸流星",
+      "model": "tiger-kart",
+      "karts": 8,
+      "inRace": true,
+      "visible": false
+     }
+    },
+    "search": "",
+    "selVisibleDuring": [],
+    "guard": {
+     "phase": "playing",
+     "locked": false,
+     "expired": false
+    }
+   }
+  },
+  {
+   "name": "H1 运行卫生：零生产网关请求、零外发请求、零页面错误（favicon 404 可忽略）",
+   "ok": true,
+   "detail": {
+    "prodReqs": [],
+    "externalReqs": [],
+    "pageErrors": [],
+    "failedResp": []
+   }
+  }
+ ],
+ "steps": {
+  "race-tiger-kart": {
+   "equip": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "虎啸流星"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "虎啸流星",
+     "cur": "tiger-kart",
+     "coins": 100000,
+     "equippedCards": [
+      "tiger-kart"
+     ],
+     "veh": "tiger-kart"
+    },
+    "after": {
+     "veh": "tiger-kart",
+     "state": "menu",
+     "cur": "tiger-kart",
+     "curTrack": "viejo"
+    },
+    "coinsBeforeEquip": 100000
+   },
+   "launch": {
+    "chosen": "expreso",
+    "track": "expreso",
+    "search": "",
+    "player": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "selVisibleDuring": [],
+    "ok": true
+   },
+   "home": {
+    "coins": 100040,
+    "track": "expreso"
+   }
+  },
+  "race-monster-truck": {
+   "equip": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "雷霆巨兽"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "雷霆巨兽",
+     "cur": "monster-truck",
+     "coins": 100040,
+     "equippedCards": [
+      "monster-truck"
+     ],
+     "veh": "monster-truck"
+    },
+    "after": {
+     "veh": "monster-truck",
+     "state": "menu",
+     "cur": "monster-truck",
+     "curTrack": "expreso"
+    },
+    "coinsBeforeEquip": 100040
+   },
+   "launch": {
+    "chosen": "expreso",
+    "track": "expreso",
+    "search": "",
+    "player": {
+     "name": "雷霆巨兽",
+     "model": "monster-truck",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "selVisibleDuring": [],
+    "ok": true
+   },
+   "home": {
+    "coins": 100080,
+    "track": "expreso"
+   }
+  },
+  "race-frag_rare": {
+   "equip": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "秋名疾影"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "秋名疾影",
+     "cur": "frag_rare",
+     "coins": 100080,
+     "equippedCards": [
+      "frag_rare"
+     ],
+     "veh": "frag_rare"
+    },
+    "after": {
+     "veh": "frag_rare",
+     "state": "menu",
+     "cur": "frag_rare",
+     "curTrack": "expreso"
+    },
+    "coinsBeforeEquip": 100080
+   },
+   "launch": {
+    "chosen": "viejo",
+    "track": "viejo",
+    "search": "",
+    "player": {
+     "name": "秋名疾影",
+     "model": "fragCarRare",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "selVisibleDuring": [],
+    "ok": true
+   },
+   "home": {
+    "coins": 100120,
+    "track": "viejo"
+   }
+  },
+  "race-turtle": {
+   "equip": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "海龟冲浪车"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "海龟冲浪车",
+     "cur": "turtle",
+     "coins": 100120,
+     "equippedCards": [
+      "turtle"
+     ],
+     "veh": "turtle"
+    },
+    "after": {
+     "veh": "turtle",
+     "state": "menu",
+     "cur": "turtle",
+     "curTrack": "viejo"
+    },
+    "coinsBeforeEquip": 100120
+   },
+   "launch": {
+    "chosen": "viejo",
+    "track": "viejo",
+    "search": "",
+    "player": {
+     "name": "海龟冲浪车",
+     "model": "turtleKart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "selVisibleDuring": [],
+    "ok": true
+   },
+   "home": {
+    "coins": 100160,
+    "track": "viejo"
+   }
+  },
+  "race-moto": {
+   "equip": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "闪电小摩托"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "闪电小摩托",
+     "cur": "moto",
+     "coins": 100160,
+     "equippedCards": [
+      "moto"
+     ],
+     "veh": "moto"
+    },
+    "after": {
+     "veh": "moto",
+     "state": "menu",
+     "cur": "moto",
+     "curTrack": "viejo"
+    },
+    "coinsBeforeEquip": 100160
+   },
+   "launch": {
+    "chosen": "expreso",
+    "track": "expreso",
+    "search": "",
+    "player": {
+     "name": "闪电小摩托",
+     "model": "motoKart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "selVisibleDuring": [],
+    "ok": true
+   },
+   "home": {
+    "coins": 100200,
+    "track": "expreso"
+   }
+  },
+  "race-frag_common": {
+   "equip": {
+    "before": {
+     "action": "使用这辆车",
+     "name": "雷霆破晓"
+    },
+    "equipped": {
+     "action": "正在使用",
+     "name": "雷霆破晓",
+     "cur": "frag_common",
+     "coins": 100200,
+     "equippedCards": [
+      "frag_common"
+     ],
+     "veh": "frag_common"
+    },
+    "after": {
+     "veh": "frag_common",
+     "state": "menu",
+     "cur": "frag_common",
+     "curTrack": "expreso"
+    },
+    "coinsBeforeEquip": 100200
+   },
+   "launch": {
+    "chosen": "expreso",
+    "track": "expreso",
+    "search": "",
+    "player": {
+     "name": "雷霆破晓",
+     "model": "fragCarCommon",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    },
+    "selVisibleDuring": [],
+    "ok": true
+   },
+   "home": {
+    "coins": 100240,
+    "track": "expreso"
+   }
+  },
+  "continuous": {
+   "first": {
+    "track": "viejo",
+    "player": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    }
+   },
+   "second": {
+    "track": "expreso",
+    "player": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    }
+   },
+   "coinsAfterFirst": 100280,
+   "coinsAfterSecond": 100320
+  },
+  "defaultRed": {
+   "before": {
+    "veh": "red",
+    "state": "menu",
+    "selHidden": true,
+    "track": "expreso",
+    "player": {
+     "name": "虎啸流星",
+     "model": "tiger-kart",
+     "karts": 8,
+     "inRace": false,
+     "visible": false
+    }
+   },
+   "sel": {
+    "selVisible": true,
+    "chars": 8,
+    "rt": {
+     "status": "AUTO_STARTED",
+     "chosen": "viejo",
+     "loadedTrack": "viejo",
+     "autoStarted": true,
+     "waitedReady": false
+    }
+   },
+   "race": {
+    "veh": "red",
+    "state": "race",
+    "selHidden": true,
+    "track": "viejo",
+    "player": {
+     "name": "勇敢小绿",
+     "model": "",
+     "karts": 8,
+     "inRace": true,
+     "visible": false
+    }
+   }
+  },
+  "reentry": {
+   "gateState": "st-lock",
+   "veh": "tiger-kart",
+   "launchOk": true,
+   "track": "expreso"
+  }
+ },
+ "patchInfo": {
+  "ok": true,
+  "anchors": 1,
+  "bytes": 794413,
+  "sha256": "7c6c7b17be68fc3087bd6a8b423479ec272d29623ec56ff69e2155fb1d61427e"
+ },
+ "selectEvents": [
+  {
+   "t": 2045,
+   "vis": false,
+   "doc": "mxso2n0x-an14ku03",
+   "search": "?course=expreso&r5track=1"
+  }
+ ],
+ "runtime": {
+  "pageErrors": [],
+  "consoleErrors": [
+   {
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "loc": {
+     "url": "http://127.0.0.1:8124/favicon.ico",
+     "lineNumber": 0,
+     "columnNumber": 0
+    }
+   }
+  ],
+  "failedResp": [],
+  "loads": 11,
+  "navCount": 20,
+  "requestsCount": 486
+ },
+ "finishedAt": "2026-12-18T07:28:38.505Z",
+ "allOk": true,
+ "summary": {
+  "total": 33,
+  "pass": 33,
+  "fail": 0
+ }
+}

@@ -26,6 +26,10 @@
  *     「上局」记录，取消自动计时并清理 URL，保留游戏原赛道选择界面作为安全回退（`7801630107`）。
  *   - 上局记录（LAST_KEY）仅在赛道实际加载并成功启动后写入（同页直达成功 / auto 校验一致后），
  *     避免跳转失败或 Ks 回落时把从未加载的赛道写成上局。
+ *   - 游戏初始化就绪门控（指令 7832840440）：真实 bundle 先显示标题并绑定 #playBtn.onclick（rm），
+ *     到初始化末尾 #boot 标记 done 的同一同步段才 zm(Hp()) 应用车库所选车型。随机入口在
+ *     isGameReady(doc)（#boot done/隐藏/移除）之前不点选赛道、不调用 rm()，避免旧 loader 顺序
+ *     或提前点击时 Z.vehicle 仍为默认红车而弹出旧版八色赛车手选择页；默认红车原选择路径不变。
  *
  * 安全：不联网、不读写存档/金币/碎片/权威 ledger、不依赖隔离网关；仅使用 DOM + sessionStorage
  * （记录上次抽中赛道以实现「连续两局不重复」）。
@@ -55,6 +59,22 @@ function classHas(el, name) {
 function attr(el, name) {
   try { return el && typeof el.getAttribute === 'function' ? el.getAttribute(name) : null; }
   catch { return null; }
+}
+
+/**
+ * 游戏是否已完成顶层初始化（启动遮罩 #boot 已标记 done / 隐藏，或已移除）。
+ * 真实 bundle 在初始化末尾先给 #boot 加 done，随后同一同步段才 zm(Hp()) 把车库所选车型应用到
+ * Z.vehicle；在此之前标题页已经显示且 #playBtn.onclick 已绑定 rm()，但 Z.vehicle 仍是默认红车。
+ * 若旧缓存 loader 顺序（random-track 先于 bundle 安装）或任何提前点击发生在这个窗口，
+ * rm() 的 `jp.includes(Z.vehicle)` 会误判为默认红车而弹出旧版八色赛车手选择页（点一下后才用真实车型开赛）。
+ * 因此随机赛道入口在点选赛道前必须等待游戏初始化完成（无 #boot 的测试夹具视为已就绪）。
+ */
+export function isGameReady(doc) {
+  if (!doc || typeof doc.getElementById !== 'function') return false;
+  let boot = null;
+  try { boot = doc.getElementById('boot'); } catch { return true; }
+  if (!boot) return true;
+  return classHas(boot, 'done') || classHas(boot, 'hidden');
 }
 
 /** 判断入口模式：random = 常规入口（点开始即随机抽取）；auto = 随机抽中其他赛道后的自动启动；explicit = 深链/故事入口保持原样。 */
@@ -185,6 +205,7 @@ export function installRandomTrack(options = {}) {
     requested: null,
     loadedTrack: null,
     autoStarted: false,
+    waitedReady: false,
     at: Date.now(),
   };
   doc.documentElement.dataset[INSTALL_FLAG] = '1';
@@ -194,6 +215,7 @@ export function installRandomTrack(options = {}) {
   let bypass = false;
   let autoTimer = null;
   let autoDeadline = 0;
+  let pendingReadyTimer = null;
   let currentMode = mode;
   state.requested = requestedTrackFromSearch(loc.search || '');
 
@@ -221,6 +243,7 @@ export function installRandomTrack(options = {}) {
   function openRegisteredGrid() {
     const btn = doc.getElementById('playBtn');
     const title = doc.getElementById('title');
+    if (!isGameReady(doc)) { state.waitedReady = true; return null; }
     if (!btn || typeof btn.onclick !== 'function') return null;
     if (!title || title.classList.contains('hidden')) return null;
     bypass = true;
@@ -309,17 +332,28 @@ export function installRandomTrack(options = {}) {
     hideCourseSelect();
   }
 
-  function onDocumentClick(ev) {
-    if (bypass) return;
+  /** 等游戏初始化完成（#boot done/移除）后只执行一次 fn；测试夹具无 #boot 时同步执行。 */
+  function waitGameReady(fn) {
+    if (isGameReady(doc)) { fn(); return; }
+    state.waitedReady = true;
+    if (pendingReadyTimer) return;
+    let tries = 0;
+    pendingReadyTimer = win.setInterval(() => {
+      tries += 1;
+      if (isGameReady(doc)) {
+        win.clearInterval(pendingReadyTimer);
+        pendingReadyTimer = null;
+        fn();
+        return;
+      }
+      if (tries >= 750) { win.clearInterval(pendingReadyTimer); pendingReadyTimer = null; }
+    }, 40);
+  }
+
+  function startRandomFromTitle() {
     if (currentMode !== 'random') return;
-    const target = ev && ev.target;
-    const btn = target && typeof target.closest === 'function' ? target.closest('#playBtn') : null;
-    if (!btn) return;
     const title = doc.getElementById('title');
-    if (title && title.classList.contains('hidden')) return;
-    if (typeof btn.onclick !== 'function') return;
-    ev.preventDefault();
-    ev.stopImmediatePropagation();
+    if (!title || title.classList.contains('hidden')) return;
     const opened = openRegisteredGrid();
     if (!opened) return;
     const {grid, pool, current, title: titleEl} = opened;
@@ -351,6 +385,27 @@ export function installRandomTrack(options = {}) {
     } catch { /* 导航失败时保持页面原状 */ }
   }
 
+  function onDocumentClick(ev) {
+    if (bypass) return;
+    if (currentMode !== 'random') return;
+    const target = ev && ev.target;
+    const btn = target && typeof target.closest === 'function' ? target.closest('#playBtn') : null;
+    if (!btn) return;
+    const title = doc.getElementById('title');
+    if (title && title.classList.contains('hidden')) return;
+    if (typeof btn.onclick !== 'function') return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    // 标题已出现但 bundle 尚未完成初始化（Z.vehicle 仍是默认红车）时，先等 #boot done 再随机抽图/发车，
+    // 避免误入旧版八色赛车手选择页。
+    if (!isGameReady(doc)) {
+      state.status = 'WAITING_GAME_READY';
+      waitGameReady(startRandomFromTitle);
+      return;
+    }
+    startRandomFromTitle();
+  }
+
   doc.addEventListener('click', onDocumentClick, true);
 
   function autoStartTick() {
@@ -362,6 +417,12 @@ export function installRandomTrack(options = {}) {
     }
     const requested = requestedTrackFromSearch(loc.search || '');
     state.requested = requested;
+    if (!isGameReady(doc)) {
+      // 等 bundle 顶层初始化完成（含 zm(Hp()) 应用车库所选车型）后再自动点选赛道
+      state.waitedReady = true;
+      state.status = 'AUTOSTART_WAITING';
+      return;
+    }
     const opened = openRegisteredGrid();
     if (!opened) return;
     const {grid, current, title} = opened;
@@ -399,6 +460,7 @@ export function installRandomTrack(options = {}) {
   // 诊断/测试辅助：卸载监听与定时器（仅隔离测试调用）。
   state.dispose = () => {
     if (autoTimer) { win.clearInterval(autoTimer); autoTimer = null; }
+    if (pendingReadyTimer) { win.clearInterval(pendingReadyTimer); pendingReadyTimer = null; }
     try { doc.removeEventListener('click', onDocumentClick, true); } catch { /* ignore */ }
     try { delete doc.documentElement.dataset[INSTALL_FLAG]; } catch { /* ignore */ }
   };
