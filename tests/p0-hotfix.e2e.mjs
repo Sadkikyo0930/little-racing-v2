@@ -14,9 +14,9 @@
  * 验收矩阵（浏览器真实操作）：
  *  A1 未达标入口：不自动进入；未输入/错密码拒绝且不签发票据；
  *  A2 正确家长密码 → 进入真实游戏（guard playing、服务端 parent_override 会话、扣时）；
- *  A3 同局随机赛道跨页跳转 → 不弹家长密码、handoff 轮换 sid、不重置/不额外扣时；
+ *  A3 同局随机赛道跨页跳转（模拟缓存旧页）→ 不弹家长密码、handoff 轮换 sid、不重置/不额外扣时；
  *  A4 外部退出/关闭（pagehide 非内部导航）→ 立即关闭放行窗口；余额仍>0 再进 gate 必须重新输密码；
- *     重新输入正确密码后可再进且已用时长延续（不重置）；
+ *     重新输入正确密码后可再进且已用时长延续（不重置），即使缺少 pagehide 也能开始；
  *  A5 真实学习达标 → gate 直接放行自动进入（study 会话），无需家长密码；
  *  A6 时长用尽 → gate 显示时间用完，不放行；
  *  B1 真实车库 UI 选中并装备至少两辆不同已解锁非默认车（tiger-kart / monster-truck / frag_rare），
@@ -320,7 +320,7 @@ async function shot(page, name) { const f = path.join(SHOT_DIR, name + '.png'); 
 
 const browser = await pw.chromium.launch({ args: ['--no-sandbox'], executablePath: CHROME, headless: true });
 async function newContext(seedStorage) {
-  const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 }, hasTouch: true });
   ctx.on('page', p => {
     p.on('console', m => { const t = m.text(); if (/r5|error|Error|denied|放行/i.test(t)) console.log('[console]', t.slice(0, 240)); });
     p.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 300)));
@@ -385,6 +385,27 @@ async function waitGamePlaying(page) {
   await page.waitForFunction(() => window.__R5_GUARD__ && window.__R5_GUARD__.state.phase === 'playing' && window.__P0DBG__, null, { timeout: 90000 });
   await sleep(400);
 }
+async function tapStartForMap(page, lifecycle, roll) {
+  // 按钮有持续的缩放动画。等它露出并能命中后，用屏幕坐标派发真实触摸。
+  await page.waitForFunction(() => {
+    const button = document.querySelector('#playBtn');
+    if (!button || !window.__R5_RANDOM_TRACK__ || document.querySelector('#boot')) return false;
+    const r = button.getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#playBtn') === button;
+  });
+  await page.evaluate(({ lifecycle, roll }) => {
+    window.__P0_PAGEHIDE__ = lifecycle;
+    sessionStorage.removeItem('r5.randomTrack.last');
+    Math.random = () => roll;
+  }, { lifecycle, roll });
+  const r = await page.locator('#playBtn').boundingBox();
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 30000 }),
+    page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2),
+  ]);
+  await waitGamePlaying(page);
+  await page.waitForFunction(() => window.__R5_RANDOM_TRACK__?.status === 'AUTO_STARTED');
+}
 const results = { A: {}, B: {} };
 
 /* =====================================================================
@@ -393,6 +414,16 @@ const results = { A: {}, B: {} };
 {
   await resetDb({ planPublished: true });
   const ctx = await newContext(null);
+  // 无头 Chromium 默认禁用往返缓存。先于页面脚本安装，分别模拟手机缓存旧页和丢失离页回调。
+  await ctx.addInitScript(() => {
+    window.addEventListener('pagehide', event => {
+      const mode = window.__P0_PAGEHIDE__;
+      if (!mode) return;
+      sessionStorage.setItem('p0.pagehide', mode);
+      if (mode === 'cached') Object.defineProperty(event, 'persisted', { value: true });
+      if (mode === 'missing') event.stopImmediatePropagation();
+    }, true);
+  });
   const page = await ctx.newPage();
   await page.goto(BASE + 'gate.html?d=' + DEV, { waitUntil: 'domcontentloaded', timeout: 60000 });
   const gateState1 = await waitGateSettled(page);
@@ -422,21 +453,22 @@ const results = { A: {}, B: {} };
   chk('A2b 服务端隔离账本：parent_override 会话建立、票据已消费、override 绑定当前 sid', stA2.ses && stA2.ses.origin === 'parent_override' && stA2.ov.consumed === true && stA2.ov.closed === false && stA2.ov.bound === stA2.ses.session_id && stA2.usg.active === true, { ov: stA2.ov, ses: stA2.ses, usg: stA2.usg });
   await shot(page, 'A2-game-playing-after-parent-password');
   const sidA = stA2.ses.session_id;
-  // 等一次心跳扣时（心跳 10s；加速等待 11s 以确保 used_ms>0）
-  await sleep(11200);
-  const stTimer = await dbState();
+  // 从一次真实心跳开始测量，避免把首屏渲染和截图耗时也算作切图耗时。
+  let stTimer = await dbState();
+  const until = Date.now() + 15000;
+  while (stTimer.usg.used_ms === stA2.usg.used_ms && Date.now() < until) {
+    await sleep(100);
+    stTimer = await dbState();
+  }
   chk('A2c 游戏内计时由服务端扣时（used_ms 增长且余额仍>0）', stTimer.usg.used_ms > 0 && stTimer.usg.used_ms < 1800000, { used: stTimer.usg.used_ms });
   const usedBeforeNav = stTimer.usg.used_ms;
 
   // A3 同局随机赛道跨页跳转：不弹家长密码；handoff 续接
-  await page.evaluate(() => { try { sessionStorage.removeItem('r5.randomTrack.last'); } catch {} Math.random = () => 0.99; });
-  const respP = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => null);
-  await page.evaluate(() => document.getElementById('playBtn').click());
-  await respP;
-  await waitGamePlaying(page);
+  await tapStartForMap(page, 'cached', 0.99);
   await sleep(1200);
   const urlAfterNav = page.url();
   const rtA3 = await page.evaluate(() => ({
+    pagehide: sessionStorage.getItem('p0.pagehide'),
     phase: __R5_GUARD__.state.phase,
     rt: window.__R5_RANDOM_TRACK__ ? { status: __R5_RANDOM_TRACK__.status, chosen: __R5_RANDOM_TRACK__.chosen, loaded: __R5_RANDOM_TRACK__.loadedTrack, autoStarted: __R5_RANDOM_TRACK__.autoStarted } : null,
     search: location.search,
@@ -444,6 +476,7 @@ const results = { A: {}, B: {} };
     dbg: { veh: __P0DBG__.veh, track: __P0DBG__.track, state: __P0DBG__.state, selHidden: __P0DBG__.selHidden },
   }));
   const stA3 = await dbState();
+  chk('A3 缓存旧页时新赛道仍有且仅有一局在计时', rtA3.pagehide === 'cached' && stA3.usg.active === true && rtA3.phase === 'playing');
   chk('A3a 随机赛道跨页换图：不弹家长密码，新页守卫直接放行（playing）且 URL 已清理', rtA3.phase === 'playing' && urlAfterNav.includes('index.html') && !rtA3.search.includes('r5track') && !rtA3.search.includes('course='), { url: urlAfterNav, rt: rtA3.rt, search: rtA3.search });
   chk('A3b 跨页续接由服务端一次性 handoff 完成：sid 轮换且 override 重绑新 sid，旧 sid 失效、sessionStorage 无残留', stA3.ses && stA3.ses.origin === 'parent_override' && stA3.ses.session_id !== sidA && stA3.ov.bound === stA3.ses.session_id && stA3.ov.closed === false && rtA3.handoffLeft === null, { sidA: sidA.slice(0, 8), sidB: stA3.ses && stA3.ses.session_id.slice(0, 8), ov: stA3.ov, handoffLeft: rtA3.handoffLeft });
   chk('A3c 跨页不重置/不额外扣时：used_ms 保持真实已玩时长（不归零、不出现 150s/1800s 级别跳变）', stA3.usg.used_ms >= usedBeforeNav && stA3.usg.used_ms - usedBeforeNav < 8000, { before: usedBeforeNav, after: stA3.usg.used_ms });
@@ -469,6 +502,13 @@ const results = { A: {}, B: {} };
   await waitGamePlaying(page2);
   const stRe = await dbState();
   chk('A4d 重新输入正确家长密码后再次进入：建立新的 parent_override 会话，已用时长延续不重置', stRe.ses && stRe.ses.origin === 'parent_override' && stRe.ses.session_id !== sidB && stRe.usg.used_ms >= stExit.usg.used_ms && stRe.usg.used_ms < stExit.usg.used_ms + 12000, { sidNew: stRe.ses && stRe.ses.session_id.slice(0, 8), usedExit: stExit.usg.used_ms, usedRe: stRe.usg.used_ms });
+  await tapStartForMap(page2, 'missing', 0.55);
+  const resumed = await dbState();
+  const clean = await page2.evaluate(() => sessionStorage.getItem('p0.pagehide') === 'missing'
+    && sessionStorage.getItem('r5.nav.handoff') === null && __P0DBG__.track === __R5_RANDOM_TRACK__.chosen);
+  chk('A4e 缺少旧页 pagehide 时，点击开始仍接续家长授权、轮换 sid 并加载抽中赛道',
+    clean && resumed.usg.active === true && resumed.ses?.origin === 'parent_override'
+      && resumed.ses.session_id !== stRe.ses.session_id && resumed.ov.bound === resumed.ses.session_id);
   await ctx.close();
   results.A.passwordFlow = { gateState1, wrongMsg, sidA, sidB, usedBeforeNav, usedExit: stExit.usg.used_ms, usedRe: stRe.usg.used_ms };
 

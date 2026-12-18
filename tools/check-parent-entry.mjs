@@ -97,8 +97,12 @@ check('网关是 session-binding 版本（会话标识 + 两个 _v2 引擎）', 
   assert(/SESSION_RE = \/\^\[a-f0-9\]\{32\}\$\//.test(gateway), 'Missing SESSION_RE');
   assert(gateway.includes('r5_game_action_v2'), 'Missing r5_game_action_v2');
   assert(gateway.includes('r5_game_action_md_v2'), 'Missing r5_game_action_md_v2');
-  assert(gateway.includes('1.5.0-session-bound'), 'health version not bumped');
-  assert(gateway.includes('session_required_for_override'), 'health missing session flag');
+  const health = gateway.match(/function health\(\) \{[\s\S]*?\n\}/)?.[0] || '';
+  assert(health.includes("version: '1.9.3-weekly-tzfix-prod'"), 'Unexpected gateway baseline');
+  for (const flag of ['session_binding', 'session_required_for_override', 'parent_override_single_use']) {
+    assert(health.includes(flag + ': true'), 'health must enable ' + flag);
+  }
+  assert(gateway.includes('litOrNull(sessionId)'), 'Game action must forward the session id');
 });
 
 check('旧口令端点仍固定 410（fail-closed，不静默降级）', () => {
