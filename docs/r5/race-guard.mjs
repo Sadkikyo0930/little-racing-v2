@@ -20,17 +20,20 @@ export const ready = (async () => {
   const device = getDevice();
   const grant = readGrant(device);
   if (!device || !grant.ok) {
+    clearNavigationHandoff();
     try { document.documentElement.style.visibility = 'hidden'; } catch { /* ignore */ }
     const reason = !device ? 'NO_DEVICE' : grant.reason;
     location.replace(entryUrl() + '?r5=' + encodeURIComponent(reason));
     return false;
   }
 
-  // 同一次合法游戏会话内部的跨页导航（随机赛道换图整页重载 / 同会话换图）：
-  // 仅当本页确认是内部导航时，把服务端随机 sid 作为一次性 handoff 交给新页并 stop(navigate)；
-  // 其他一切卸载（关闭标签/PWA/Safari、返回入口、外部跳转、刷新）按 exit 立即关闭放行窗口。
-  const resumeSessionId = takeNavigationHandoff(device);
+  // 先取走一次性凭证。刷新、历史回退一律重新验证，不能拿到上次未完成的跳转。
+  const handoff = takeNavigationHandoff(device);
+  const navType = window.performance?.getEntriesByType?.('navigation')?.[0]?.type;
+  const resumeSessionId = navType === 'reload' || navType === 'back_forward' ? '' : handoff;
   let internalNavArmed = false;
+  let trackHandoffTimer = null;
+  let transferred = false;
   let clickHrefBefore = '';
   const gate = createR5Gate({
     base: R5_CONFIG.base,
@@ -61,10 +64,25 @@ export const ready = (async () => {
       ev.stopPropagation();
     }
   }, true);
-  // 入口层（随机赛道）显式告知「马上要对本游戏页做内部跨页跳转」
+  // 手机可能缓存旧页，甚至不发 pagehide。必须在切换赛道前交接，不能等卸载才写。
+  function cancelTrackHandoff() {
+    if (trackHandoffTimer === null) return;
+    clearTimeout(trackHandoffTimer);
+    trackHandoffTimer = null;
+    clearNavigationHandoff();
+  }
   try {
     window.__R5_NAV__ = {
-      arm() { if (gate.currentSessionId()) internalNavArmed = true; },
+      arm(track) {
+        if (!session.active || guard.isLocked() || guard.isExpired() || !gate.currentSessionId()) return;
+        cancelTrackHandoff();
+        if (!track) { internalNavArmed = true; return; }
+        if (!gate.armNavigationHandoff(track)) return false;
+        // 用户在加载途中取消、旧页没离开时，也要销毁凭证。
+        trackHandoffTimer = setTimeout(cancelTrackHandoff, gate.navigationHandoffTtlMs || R5_CONFIG.timeoutMs);
+        return true;
+      },
+      cancel: cancelTrackHandoff,
     };
   } catch { /* ignore */ }
   // 游戏内按钮触发的同会话换图/剧情跨页（bundle 内直接改 location.search）：
@@ -78,14 +96,23 @@ export const ready = (async () => {
     } catch { /* ignore */ }
   }, false);
   window.addEventListener('pagehide', event => {
-    if (event.persisted) {
-      session.pauseForPageCache();
+    if (transferred) return;
+    if (trackHandoffTimer !== null && session.active && !guard.isExpired() && !guard.isLocked()) {
+      // 新页 start 会接管同一个计时会话。旧页仅停本地心跳，避免迟到的 stop 与 start 竞争。
+      clearTimeout(trackHandoffTimer);
+      trackHandoffTimer = null;
+      transferred = true;
+      session.destroy();
       return;
     }
+    cancelTrackHandoff();
     if (internalNavArmed && gate.currentSessionId()) {
       internalNavArmed = false;
-      try { gate.armNavigationHandoff(); } catch { /* ignore */ }
+      transferred = gate.armNavigationHandoff();
       session.end('pagehide'); // → stop(navigate)：服务端只保留一次性续接状态
+    } else if (event.persisted) {
+      clearNavigationHandoff();
+      session.pauseForPageCache();
     } else {
       internalNavArmed = false;
       clearNavigationHandoff();
@@ -93,7 +120,17 @@ export const ready = (async () => {
     }
   });
   window.addEventListener('pageshow', event => {
-    if (event.persisted) session._onVisibility();
+    if (!event.persisted) return;
+    // 已移交的旧页面从缓存恢复时不能继续开车，也不能用旧 sid 再次启动或关闭新会话。
+    if (transferred || trackHandoffTimer !== null) {
+      transferred = true;
+      clearTimeout(trackHandoffTimer);
+      session.destroy();
+      document.documentElement.style.visibility = 'hidden';
+      location.replace(entryUrl());
+      return;
+    }
+    session._onVisibility();
   });
   window.__R5_GUARD__ = guard;
   try {

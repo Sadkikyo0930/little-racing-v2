@@ -80,16 +80,19 @@ test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→游戏�
 test('T4 自由探索与原有入口文件保持原样；清单登记新模块与入口哈希', () => {
   const manifest = JSON.parse(text('production-sha256.json'));
   const baseline = {
-    // 指令 7826862371：P0 家长入口会话 handoff 修改后同步登记的新哈希（与 docs/production-sha256.json 一致）
-    'r5/race-guard.mjs': '7e8091cc44478843e98e4a8b8f03ca50801a1af77679ab3515f657dd875ce8fa',
-    'r5/r5-online.mjs': 'd0143d652f4c05c46bd8ca5519d27422a34186fe84642e6ed3511ce7325ce883',
+    // 家长单局授权在点击开始时移交，核对守卫、会话 SDK 与发布清单。
+    'r5/race-guard.mjs': '4bef493a1a1492cd1692c4def371eb5fa26b3e07625291c944e6f02459599804',
+    'r5/r5-online.mjs': '5c44a43b44f22fb20ed03cdced5729384c4c90ffa5f6a9517ec52c286c74212a',
     'r5/config.mjs': null,
     'r5/grant.mjs': null,
   };
   for (const [k, v] of Object.entries(baseline)) {
     assert.ok(k in manifest, '清单缺少 ' + k);
     assert.match(manifest[k], /^[0-9a-f]{64}$/);
-    if (v) assert.equal(manifest[k], v, k + ' 清单哈希不得被本候选改动');
+    if (v) {
+      assert.equal(manifest[k], v, k + ' 清单哈希与验收版本一致');
+      assert.equal(lfHash(k), v, k + ' 文件与清单一致');
+    }
   }
   const explore = readdirSync(DOCS).filter(n => /^explore-.*\.html$/.test(n));
   assert.ok(explore.length >= 5, '探索入口应保持存在');
@@ -403,6 +406,67 @@ test('T11 当前 3 条·抽中其他赛道：整页走原 ?course= 机制并清�
   // 跨页切换期间不提前写 LAST_KEY：只有新页面 auto 校验 请求 course===.on 且启动成功后才记录上局
   assert.equal(env.storageMap.get(LAST_KEY), 'viejo');
   assert.equal(state.status, 'NAVIGATING_TO_RANDOM_TRACK');
+});
+
+test('T11a 跨页前同步交接目标赛道，切图失败撤销交接，同页不交接', () => {
+  const env = makeEnv({rng: () => 0.99});
+  const calls = [];
+  env.win.__R5_NAV__ = {
+    arm(track) { calls.push([track, env.win.location.search]); return true; },
+    cancel() { calls.push('cancel'); },
+  };
+  const state = env.install();
+  Object.defineProperty(env.win.location, 'search', {
+    get: () => '', set() { calls.push('navigate'); throw Error('navigation blocked'); },
+  });
+  env.dispatchClick(env.playBtn);
+  assert.deepEqual(calls, [['beach', ''], 'navigate', 'cancel']);
+  assert.equal(state.status, 'NAVIGATION_FAILED');
+  assert.equal(env.storageMap.has(LAST_KEY), false);
+  assert.equal(env.title.classList.contains('hidden'), false);
+  const local = makeEnv({rng: () => 0});
+  local.win.__R5_NAV__ = env.win.__R5_NAV__;
+  local.install();
+  local.dispatchClick(local.playBtn);
+  assert.equal(calls.length, 3);
+  assert.equal(local.ui.selectShown, 1);
+});
+
+test('T11b 存储不可写时沿用本页已加载赛道，不进入无凭证的新页面', () => {
+  const env = makeEnv({rng: () => 0.99});
+  env.win.__R5_NAV__ = {arm: () => false};
+  const state = env.install();
+  env.dispatchClick(env.playBtn);
+  assert.equal(state.chosen, 'viejo');
+  assert.equal(env.storageMap.get(LAST_KEY), 'viejo');
+  assert.deepEqual(env.ui.navs, []);
+  assert.equal(env.ui.selectShown, 1);
+});
+
+test('T11c 一次性续接仅用于同设备、同目标、有效期内的一次随机换图', async t => {
+  const {armNavigationHandoff, takeNavigationHandoff} = await import('../docs/r5/r5-online.mjs');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  const {storage, storageMap} = makeEnv();
+  Object.defineProperty(globalThis, 'sessionStorage', {configurable: true, value: storage});
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'sessionStorage', original);
+    else delete globalThis.sessionStorage;
+  });
+  const sid = 'a'.repeat(32);
+  const target = buildAutoSearch('', 'aurora', 'normal');
+  const arm = () => assert.equal(armNavigationHandoff(sid, 'device-a', 'aurora'), true);
+  arm();
+  assert.equal(takeNavigationHandoff('device-a', Date.now(), target), sid);
+  assert.equal(takeNavigationHandoff('device-a', Date.now(), target), '');
+  for (const [device, search, offset = 0] of [
+    ['device-b', target], ['device-a', ''], ['device-a', '?course=aurora'],
+    ['device-a', target + '&chapter=chapter-01'], ['device-a', buildAutoSearch('', 'beach')],
+    ['device-a', target, 61000], ['device-a', target, -6000],
+  ]) {
+    arm();
+    assert.equal(takeNavigationHandoff(device, Date.now() + offset, search), '');
+    assert.equal(storageMap.size, 0, '拒绝后也要清空交接凭证');
+  }
 });
 
 test('T12 自动启动（r5track=1）：读取网格 .on 直接进入实际加载赛道、不二次抽取、清 URL 后恢复随机', () => {

@@ -21,21 +21,22 @@ export const R5_DEFAULT_FAMILY = 'little-growth-family-001';
 
 /* 同一次合法游戏会话内部跨页导航（随机赛道换图整页重载 / 同会话换图）的一次性续接凭证。
    边界（指令 7826862371 A 项）：
-   - 只在「确认是页面内部导航」时由旧页写入 sessionStorage，新页启动守卫时立即读取并删除；
+   - 随机换图在修改 location 前写入，并绑定抽中的赛道；新页启动守卫时立即读取并删除；
    - 值不是前端可伪造的授权标记，而是服务端签发、仅存于旧页内存的随机 session_id；
-     服务端只承认「当前设备当日 override 已绑定该 sid + 导航暂停窗口仍存活 + 该会话已按 navigate
-     关闭」的一次性续接，续接成功即轮换 sid，旧 sid 立刻作废；
+     服务端核验本设备当日绑定的 sid、有效窗口和剩余时间，可接续仍在运行或已按 navigate
+     暂停的会话；成功后轮换 sid，旧 sid 立刻作废；
    - 任何外部入口（关闭重开 / PWA / Safari / 学习平台重新进入 / 直接打开 URL）没有这份凭证，
      学习未真实达标时一律重新要求家长密码。 */
 export const NAV_HANDOFF_KEY = 'r5.nav.handoff';
 const NAV_HANDOFF_TTL_MS = 60000;
 const SID_RE = /^[a-f0-9]{32}$/;
 
-export function armNavigationHandoff(sid, device = '') {
+export function armNavigationHandoff(sid, device = '', track = '') {
   if (!SID_RE.test(String(sid || ''))) return false;
+  if (track && !/^[a-z0-9_-]+$/.test(track)) return false;
   try {
     sessionStorage.setItem(NAV_HANDOFF_KEY, JSON.stringify({
-      v: 1, sid: String(sid), device: String(device || ''), at: Date.now(),
+      v: 1, sid: String(sid), device: String(device || ''), at: Date.now(), track,
     }));
     return true;
   } catch { return false; }
@@ -46,7 +47,7 @@ export function clearNavigationHandoff() {
 }
 
 /** 读取并立刻销毁一次性导航续接凭证；设备不匹配 / 超时 / 格式非法一律返回空串。 */
-export function takeNavigationHandoff(device = '', now = Date.now()) {
+export function takeNavigationHandoff(device = '', now = Date.now(), search = globalThis.location?.search || '') {
   let raw = null;
   try {
     raw = sessionStorage.getItem(NAV_HANDOFF_KEY);
@@ -56,7 +57,11 @@ export function takeNavigationHandoff(device = '', now = Date.now()) {
   try {
     const o = JSON.parse(raw);
     if (!o || o.v !== 1 || !SID_RE.test(String(o.sid || ''))) return '';
-    if (device && o.device && o.device !== device) return '';
+    if (o.device !== device) return '';
+    if (o.track) {
+      const q = new URLSearchParams(search);
+      if (q.get('r5track') !== '1' || q.has('chapter') || q.get('course') !== o.track) return '';
+    }
     const at = Number(o.at);
     if (!Number.isFinite(at) || at <= 0 || now - at > NAV_HANDOFF_TTL_MS || at > now + 5000) return '';
     return String(o.sid);
@@ -161,7 +166,8 @@ export function createR5Gate(options = {}) {
   return {
     base, familyId, device,
     currentSessionId: () => sessionId,
-    armNavigationHandoff: () => armNavigationHandoff(sessionId, device),
+    navigationHandoffTtlMs: NAV_HANDOFF_TTL_MS,
+    armNavigationHandoff: track => armNavigationHandoff(sessionId, device, track),
     status: () => post('/v1/child/entry', {}),
     start: async () => {
       const st = await post('/v1/game/action', { action: 'start' });

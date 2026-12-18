@@ -379,21 +379,29 @@ export function installRandomTrack(options = {}) {
       state.status = 'FALLBACK_SELECT';
       return;
     }
-    // 跨页切换：不在此处写 LAST_KEY；等新页面 auto 校验 请求 course === .on 且点击成功后才记录
-    markChosen(chosen);
-    state.status = 'NAVIGATING_TO_RANDOM_TRACK';
-    restoreTitleAndHideGrid(titleEl);
-    // 同一次合法游戏会话内部的跨页换图：告知守卫本页即将做内部导航，服务端凭内存 sid 一次性续接；
-    // 不在 URL 上放任何授权参数，也不凭前端标记本身放行（服务端校验 sid + 已按 navigate 关闭的会话）。
-    try { if (win.__R5_NAV__ && typeof win.__R5_NAV__.arm === 'function') win.__R5_NAV__.arm(); } catch { /* ignore */ }
+    // 跨页前把抽中的赛道告知守卫。凭证只在同一标签页内交接，不进 URL。
+    // 若浏览器不允许写入，就沿用本页已经通过验证的赛道，避免丢失本局。
     try {
       const mode = titleEl.querySelector?.('.modeBtn.on')?.dataset?.mode;
-      loc.search = buildAutoSearch(loc.search || '', chosen, mode);
-    } catch { /* 导航失败时保持页面原状 */ }
+      const next = buildAutoSearch(loc.search || '', chosen, mode);
+      if (win.__R5_NAV__?.arm?.(chosen) === false) {
+        if (!current || !clickRegisteredTrack(grid, current)) state.status = 'FALLBACK_SELECT';
+        return;
+      }
+      // 新页校验 course === .on 并实际启动后才写 LAST_KEY。
+      markChosen(chosen);
+      state.status = 'NAVIGATING_TO_RANDOM_TRACK';
+      restoreTitleAndHideGrid(titleEl);
+      loc.search = next;
+    } catch {
+      win.__R5_NAV__?.cancel?.();
+      restoreTitleAndHideGrid(titleEl);
+      state.status = 'NAVIGATION_FAILED';
+    }
   }
 
   function onDocumentClick(ev) {
-    if (bypass) return;
+    if (bypass || ev?.defaultPrevented) return;
     if (currentMode !== 'random') return;
     const target = ev && ev.target;
     const btn = target && typeof target.closest === 'function' ? target.closest('#playBtn') : null;
