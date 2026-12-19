@@ -23,7 +23,7 @@ const {
 } = mod;
 
 const BUNDLE_REL = 'assets/index-Cam3Integrated.js';
-const BUNDLE_SHA = '1c63fd2acc398c0c429804f67ab4be9cafde39dcbe0e311f99c49c21b6f4abdf';
+const BUNDLE_SHA = '656f400dc274d2dab093611cd56cbff40203017f7752ff264eb903a0ba13eae7';
 const REAL3 = [{id: 'viejo'}, {id: 'expreso'}, {id: 'beach'}];
 
 /* ------------------------------------------------------------------ */

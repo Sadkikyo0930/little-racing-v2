@@ -80,6 +80,13 @@ class TireLines {
     group.add(this.mesh)
   }
   tick(car,track){
+    // A drift lays down its own lasting, surface-specific tread. Don't overlay
+    // the ordinary snow wake or connect its ends across the slide.
+    if(car.drifting){
+      this.points.length=0
+      this.mesh.visible=false
+      return
+    }
     const p=car.position
     const last=this.points[0]
     if(!car.grounded||car.speed<1.5||last&&last.center.distanceToSquared(p)>10)this.points.length=0
@@ -97,8 +104,8 @@ class TireLines {
     this.mesh.visible=this.points.length>1
     if(!this.mesh.visible)return
     const ice=track.kind[car.trackIndex]===ICE
-    const c=car.boostTime>0?[1,.64,.04]:car.drifting?[.19,.89,1]:ice?[.88,1,1]:[.17,.29,.57]
-    const a=car.boostTime>0?.71:car.drifting?.76:ice?.62:.22
+    const c=car.boostTime>0?[1,.64,.04]:ice?[.88,1,1]:[.17,.29,.57]
+    const a=car.boostTime>0?.71:ice?.62:.22
     this.points.forEach((frame,i)=>{
       for(let j=0;j<4;j++){
         frame.points[j].toArray(this.arr,(i*4+j)*3)
