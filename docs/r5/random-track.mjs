@@ -486,5 +486,5 @@ export const RANDOM_TRACK_STATIC = Object.freeze({
   bundle: 'assets/index-Cam3Integrated.js',
   entry: 'index.html',
   source: 'game-course-grid',
-  bundleSha256: '172b815dbb13c23d601c2d86e454afb2be9ac8bee837bfee951bf4ab7c58fac9',
+  bundleSha256: '1c63fd2acc398c0c429804f67ab4be9cafde39dcbe0e311f99c49c21b6f4abdf',
 });
