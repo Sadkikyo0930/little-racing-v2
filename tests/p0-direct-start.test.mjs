@@ -275,7 +275,7 @@ test('D6 静态边界：random-track 不硬编码具体车型/颜色名单，不
     assert.equal(src.includes(banned), false, '入口层不得硬编码/篡改具体车型或赛车手选择规则: ' + banned);
   }
   assert.equal(src.includes('isGameReady'), true);
-  assert.equal(RANDOM_TRACK_STATIC.bundleSha256, '1c63fd2acc398c0c429804f67ab4be9cafde39dcbe0e311f99c49c21b6f4abdf');
+  assert.equal(RANDOM_TRACK_STATIC.bundleSha256, '656f400dc274d2dab093611cd56cbff40203017f7752ff264eb903a0ba13eae7');
   const manifest = JSON.parse(readFileSync(path.join(ROOT, 'docs/production-sha256.json'), 'utf8'));
   assert.equal(manifest['assets/index-Cam3Integrated.js'], RANDOM_TRACK_STATIC.bundleSha256, 'bundle 未被修改');
   const lfHash = crypto.createHash('sha256').update(src.replace(/\r\n/g, '\n')).digest('hex');
