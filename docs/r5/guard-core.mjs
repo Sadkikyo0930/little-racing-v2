@@ -14,7 +14,6 @@
  */
 
 const ENTRY_SELECTORS = [
-  '#exploreBtn',        // 自由探索
   '#playBtn',           // 普通比赛
   '#storyBtn',          // 故事冒险 · 第一章
   '#storyBtn2',         // 故事冒险 · 第二章
