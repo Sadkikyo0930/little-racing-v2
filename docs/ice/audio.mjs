@@ -94,9 +94,10 @@ export class Sound {
     if(!this.ctx||this.muted||run.time-this.last<.028&&this.last<run.time)return
     this.last=run.time
     const k=run.player,c=this.ctx,at=c.currentTime
-    if(!run.running)return
-    const cave=run.track.sectionAt(k.trackIndex).id==='cave'
+    // Start on the countdown. The score follows the audio clock across GO.
+    const cave=run.running&&run.track.sectionAt(k.trackIndex).id==='cave'
     this.music.tick(run.race.raceTime,run.night,cave)
+    if(!run.running)return
     const s=run.sleigh
     if(s.active){
       const beat=Math.floor(s.elapsed*4.45)

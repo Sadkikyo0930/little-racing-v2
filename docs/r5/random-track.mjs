@@ -16,10 +16,10 @@
  *   不影响自由探索、故事模式、?course= / ?chapter= 深链入口。
  *
  * 实现边界：
- *   - 不修改游戏构建产物，不改注册表；仅由 docs/index.html 在游戏包完成初始化后安装本模块；
+ *   - 不改注册表；由 docs/index.html 在游戏包完成初始化后安装本模块；
  *   - 点击「开始游戏」时在捕获阶段同步调用原按钮 onclick（= 原 rm() → showCourses），
  *     从渲染出的赛道网格读取注册表条目与「当前实际加载赛道」（.course.on，由游戏按 tp.id 标记），
- *     随即同步点选抽中的赛道按钮；跨赛道走游戏原有 `?course=` 整页切换机制（附 r5track=1 自动启动一次）；
+ *     有同页加载能力的赛道沿用此次点击激活的音频；其他跨赛道走原 `?course=` 整页切换机制；
  *   - 显式携带 ?course=（未带 r5track=1）或 ?chapter= 时保持原行为，作为深链/调试/故事入口。
  *   - auto 启动必须核对「URL 请求的 course」=== 本次真实渲染的 `.course.on`（游戏 `Ks` 解析结果）
  *     才点击启动；若请求赛道缺失/已关闭/旧缓存导致 `Ks` 回落默认赛道，则不自动启动、不写
@@ -35,7 +35,7 @@
  * （记录上次抽中赛道以实现「连续两局不重复」）。
  */
 
-export const RANDOM_TRACK_VERSION = '2.1.0';
+export const RANDOM_TRACK_VERSION = '2.2.0';
 export const RANDOM_TRACK_API = 'r5-random-track-v2';
 
 export const LAST_KEY = 'r5.randomTrack.last';
@@ -220,6 +220,7 @@ export function installRandomTrack(options = {}) {
   let autoTimer = null;
   let autoDeadline = 0;
   let pendingReadyTimer = null;
+  let preparing = false;
   let currentMode = mode;
   state.requested = requestedTrackFromSearch(loc.search || '');
 
@@ -356,8 +357,35 @@ export function installRandomTrack(options = {}) {
     }, 40);
   }
 
+  // Keep the user-activated document alive while the game loads a new world.
+  // Only the original open button may commit the switch and start the race.
+  async function prepareInPlace(target, grid, chosen, title) {
+    preparing = true;
+    state.status = 'PREPARING_TRACK';
+    hideCourseSelect();
+    try {
+      const activate = await target.prepareRace();
+      const guard = win.__R5_GUARD__;
+      if (!preparing || typeof activate !== 'function' ||
+          guard?.isLocked() || guard?.isExpired() ||
+          target !== findButton(grid, chosen) || typeof target.onclick !== 'function') return;
+      if (activate() === false || readCurrentTrack(grid) !== chosen) return;
+      state.loadedTrack = chosen;
+      if (clickRegisteredTrack(grid, chosen)) return;
+    } catch (error) {
+      console.warn('[race] Could not prepare the selected course', error);
+      state.status = 'PREPARATION_FAILED';
+    } finally {
+      preparing = false;
+      if (state.status !== 'RANDOM_STARTED') {
+        if (state.status === 'PREPARING_TRACK') state.status = 'PREPARATION_CANCELLED';
+        restoreTitleAndHideGrid(title);
+      }
+    }
+  }
+
   function startRandomFromTitle() {
-    if (currentMode !== 'random') return;
+    if (currentMode !== 'random' || preparing) return;
     const title = doc.getElementById('title');
     if (!title || title.classList.contains('hidden')) return;
     const opened = openRegisteredGrid();
@@ -377,6 +405,11 @@ export function installRandomTrack(options = {}) {
       // 同页直达：确认按钮来自本次真实渲染且已启动后才记录上局
       if (clickRegisteredTrack(grid, chosen)) return;
       state.status = 'FALLBACK_SELECT';
+      return;
+    }
+    const target = findButton(grid, chosen);
+    if (typeof target?.prepareRace === 'function') {
+      prepareInPlace(target, grid, chosen, titleEl);
       return;
     }
     // 跨页前把抽中的赛道告知守卫。凭证只在同一标签页内交接，不进 URL。
@@ -474,6 +507,7 @@ export function installRandomTrack(options = {}) {
 
   // 诊断/测试辅助：卸载监听与定时器（仅隔离测试调用）。
   state.dispose = () => {
+    preparing = false;
     if (autoTimer) { win.clearInterval(autoTimer); autoTimer = null; }
     if (pendingReadyTimer) { win.clearInterval(pendingReadyTimer); pendingReadyTimer = null; }
     try { doc.removeEventListener('click', onDocumentClick, true); } catch { /* ignore */ }
@@ -486,5 +520,5 @@ export const RANDOM_TRACK_STATIC = Object.freeze({
   bundle: 'assets/index-Cam3Integrated.js',
   entry: 'index.html',
   source: 'game-course-grid',
-  bundleSha256: '374e7e0c18825897bc1a2720681992e5b7486141e048a523e2e712a30b9fe926',
+  bundleSha256: 'a41946834ba63911cef94b3ebac82f79ae492154a0939cb51785c65567e1d0ef',
 });

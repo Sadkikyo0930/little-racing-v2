@@ -54,6 +54,61 @@ test('course resolution precedes audio selection, with the original city fallbac
     '5807314cb4ab7ba7aadf2dccdbf4cf91d077bf2dc6d0dbcd0d3acce47ec68339')
 })
 
+// The real scheduler must start before GO even with raceTime frozen at 0.
+// No synthetic engine or UI event is needed to prime it.
+test('snow countdown starts one score and honours saved music and mute settings',()=>{
+  // Load just the audio classes, without instantiating a Three.js renderer.
+  const source=file=>readFileSync(new URL('ice/'+file+'.mjs',base),'utf8')
+    .replace(/^import .*$/gm,'').replace(/^export /gm,'')
+  const clamp=(n,low,high)=>Math.min(high,Math.max(low,n))
+  const {Sound,WinterMusic}=runInNewContext(
+    source('score')+'\n'+source('audio')+'\n;({Sound,WinterMusic})',{clamp})
+  const ctx={currentTime:1}
+  const sound=new Sound()
+  const steps=[]
+  let begins=0,stops=0
+  // Use the production scheduling loop, replacing only the synthesizer.
+  sound.music=Object.assign(Object.create(WinterMusic.prototype),{
+    ctx,
+    begin(time){begins++; this.mix={}; this.origin=ctx.currentTime; this.index=0; assert.equal(time,0)},
+    playStep(index,at,night,cave){steps.push([index,at,cave])},
+    stop(){stops++;this.mix=null},
+  })
+  const gain={setTargetAtTime(value){this.value=value}}
+  sound.ctx=ctx
+  sound.out={gain:{setTargetAtTime(){}}}
+  sound.fader={gain}
+  const settings={enabled:true,volume:.35},audio={ctx,ready:true,muted:false}
+  const run={time:0,race:{raceTime:0},running:false,player:{trackIndex:0},track:{sectionAt:()=>({id:'cave'})}}
+  const render=()=>{
+    sound.sync(audio,settings,true)
+    sound.tick(run)
+    ctx.currentTime+=.15;run.time+=.15
+  }
+  render()
+  assert.equal(gain.value,.35)
+  assert.equal(steps[0][0],0)
+  assert.equal(steps[0][2],false)
+  const countdown=steps.length
+  run.running=true;run.sleigh={active:false}
+  render()
+  assert.equal(begins,1)
+  assert.ok(steps.length>countdown&&steps.at(-1)[2])
+  assert.equal(steps.at(-1)[0],steps.length-1)
+  run.running=false
+  settings.enabled=false
+  render()
+  assert.equal(stops,1)
+  assert.equal(sound.music.mix,null)
+  settings.enabled=true;audio.muted=true
+  render()
+  assert.equal(begins,1)
+  audio.muted=false
+  render()
+  assert.equal(begins,2)
+  assert.equal(gain.value,.35)
+})
+
 test('ice keeps WinterMusic and creates no competing race player',()=>{
   const {music,seen}=player('aurora')
   music.unlock()
