@@ -346,7 +346,7 @@ export class TireSound {
     const rush = clamp(speed / 39)
     const pitch = (625 + rush*248 + force*175 + tier*38 + chirp*276 +
       33*Math.sin(32*age) + 17*Math.sin(87*age)) * surface.pitch
-    const softness = surface === snow || surface === ice ? .47 : 1
+    const softness = surface === snow || surface === ice ? .35 : 1
     const noise = (.081 + .076*force + .034*chirp) * surface.grit * softness
     const squeal = (.36 + .47*force + .21*chirp) * surface.tone * softness
     this.filter.frequency.setTargetAtTime((950 + 780*rush + 420*force) * surface.pitch, t, .042)

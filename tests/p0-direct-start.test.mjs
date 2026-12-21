@@ -50,7 +50,7 @@ function makeGameEnv({ search = '', vehicle = 'tiger-kart', registry = ['viejo',
 
   // 游戏当前实际使用的车型（Z.vehicle）：初始为默认红车；初始化完成时才应用车库所选车型
   let gameVehicle = 'red';
-  const INDEPENDENT = new Set(['turtle', 'moto', 'frag_common', 'frag_rare', 'tiger-kart', 'monster-truck', 'birthday-star-6']);
+  const INDEPENDENT = new Set(['turtle', 'moto', 'frag_common', 'frag_rare', 'tiger-kart', 'monster-truck', 'bubble-rescue', 'birthday-star-6']);
 
   function ks(srch) {
     const id = new URLSearchParams(srch).get('course');
@@ -255,8 +255,8 @@ test('D4 默认红车保留原有颜色/赛车手选择路径（同页与跨页 
   assert.equal(env2.ui.raceStarted, 0);
 });
 
-test('D5 独立车型矩阵：turtle / moto / frag_common / frag_rare / tiger-kart / monster-truck 初始化完成后均直达且不弹选择页', () => {
-  for (const veh of ['turtle', 'moto', 'frag_common', 'frag_rare', 'tiger-kart', 'monster-truck']) {
+test('D5 独立车型矩阵：turtle / moto / frag_common / frag_rare / tiger-kart / monster-truck / bubble-rescue 初始化完成后均直达且不弹选择页', () => {
+  for (const veh of ['turtle', 'moto', 'frag_common', 'frag_rare', 'tiger-kart', 'monster-truck', 'bubble-rescue']) {
     const env = makeGameEnv({ search: '', vehicle: veh, rng: () => 0, storageData: { [LAST_KEY]: 'expreso' } });
     const state = env.install();
     env.finishBundleInit(veh);
@@ -271,11 +271,11 @@ test('D5 独立车型矩阵：turtle / moto / frag_common / frag_rare / tiger-ka
 
 test('D6 静态边界：random-track 不硬编码具体车型/颜色名单，不修改默认车规则；核验新版 bundle 哈希、清单已登记', () => {
   const src = readFileSync(path.join(ROOT, 'docs/r5/random-track.mjs'), 'utf8');
-  for (const banned of ['tiger-kart', 'monster-truck', 'frag_rare', 'keepsCharacterSelect', 'charGrid']) {
+  for (const banned of ['tiger-kart', 'monster-truck', 'bubble-rescue', 'frag_rare', 'keepsCharacterSelect', 'charGrid']) {
     assert.equal(src.includes(banned), false, '入口层不得硬编码/篡改具体车型或赛车手选择规则: ' + banned);
   }
   assert.equal(src.includes('isGameReady'), true);
-  assert.equal(RANDOM_TRACK_STATIC.bundleSha256, '96263b3c928bae088b9d1ea3a22a03d59ead272c5054abd4c594cad58ba7b665');
+  assert.equal(RANDOM_TRACK_STATIC.bundleSha256, '292de7a8cf4e23659df546fac266e72d0dd9f5e35dbba9089436dfb7cb64ede3');
   const manifest = JSON.parse(readFileSync(path.join(ROOT, 'docs/production-sha256.json'), 'utf8'));
   assert.equal(manifest['assets/index-Cam3Integrated.js'], RANDOM_TRACK_STATIC.bundleSha256, 'bundle 未被修改');
   const lfHash = crypto.createHash('sha256').update(src.replace(/\r\n/g, '\n')).digest('hex');

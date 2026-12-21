@@ -136,6 +136,30 @@ test('a paused native loop resumes once, respecting mute, visibility and exits',
   assert.equal(song.paused,true)
 })
 
+test('winter bells keep headroom across the shared motor, boost and pre-fader send',()=>{
+  const start=bundle.indexOf('let u=.08+i*.082+s*.04;')
+  const end=bundle.indexOf('this._coquiTimer-=',start)
+  assert.ok(start>0 && end>start)
+  const motor=bundle.slice(start,end)
+  assert.doesNotMatch(motor,/tiger-kart|model\?\./)
+  const lp={tracks:{},enabled:true,muted:false,volume:1}
+  function levels(snowCircuit,i,s,finished=false){
+    const mix={}
+    const tap=k=>({gain:{setTargetAtTime:v=>{mix[k]=v}}})
+    runInNewContext(motor,{t:{finished},s,i,n:{currentTime:0},lp,tp:{id:snowCircuit?'aurora':'viejo'},
+      snowCircuit,r:{out:tap('direct'),send:tap('wet')}})
+    return mix
+  }
+  for(const i of [0,.5,1,1.4])for(const s of [0,1]){
+    const normal=levels(false,i,s),snow=levels(true,i,s)
+    assert.equal(normal.direct,.08+i*.082+s*.04)
+    assert.equal(normal.wet,1)
+    assert(snow.direct>0 && snow.direct<=normal.direct*(s?.07:.09))
+    assert(snow.wet>0 && snow.wet<=snow.direct*.4)
+    assert(levels(true,i,s,true).direct<snow.direct)
+  }
+})
+
 test('only an audible new theme trims the engine, including on slow starts',()=>{
   const start=bundle.indexOf('const raceSong = lp.tracks.race;')
   const end=bundle.indexOf('const level = (t.finished',start)

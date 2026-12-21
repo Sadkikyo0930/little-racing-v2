@@ -12,6 +12,7 @@ import { n as createKart, t as characters } from '../model-MAgXfVWW.js';
 
 // [yaw in radians, camera elevation in degrees, zoom, vertical and lateral aim]
 const poses = {
+  'bubble-rescue': [.806, 10.25, .857, -.036, .024],
   'tiger-kart': [.78, 8.5, .87, -.126, -.07],
   'monster-truck': [.75, 8.5, .84, -.143, .035],
   red: [.72, 9.5, 1.22, -.125, .15],
@@ -31,6 +32,10 @@ function driver() {
 }
 
 async function displayModel(id) {
+  if (id === 'bubble-rescue') {
+    await loadRiggedKart(id);
+    return createRiggedKart(id, {garage:true}).group;
+  }
   if (!MeshoptDecoder.supported) {
     const { GarageStage } = await import('../stage-birthday-integration.mjs');
     const stage = new GarageStage();
@@ -185,6 +190,8 @@ export class Turntable {
     this.carRoot.clear();
     this.carRoot.add(group);
     this.currentId = id;
+    this.rescue = group.rescue;
+    this.lastTime = performance.now();
     this.shadow.material.map = shadow;
     this.shadow.scale.set(size.x * 1.52, size.z * 1.45, 1);
     const [yaw, pitch, zoom, dy = 0, dx = 0] = poses[id];
@@ -213,6 +220,11 @@ export class Turntable {
   }
 
   draw() {
+    if (this.rescue) {
+      const now = performance.now();
+      this.rescue.update((now-this.lastTime)/1000, {studio:true});
+      this.lastTime = now;
+    }
     this.engine.renderer.render(this.scene, this.camera);
   }
 }
