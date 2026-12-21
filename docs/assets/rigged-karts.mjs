@@ -7,7 +7,13 @@ import { loadHeroA, createHeroADriver } from './heroA-DCvrBmCy.js';
 import { createCFlame } from './c-flame.mjs';
 
 const codes = ['FL', 'FR', 'RL', 'RR'];
+const RESCUE = 'bubble-rescue';
 const configs = {
+  [RESCUE]: {
+    scale: 1, road: 0, driver: true, steerMax: 16,
+    cam: { dist: 7.4, height: 4.22, lookY: 1.3, lookAhead: 4.7 },
+    camShort: { dist: 7.88, height: 4.42, lookY: 1.26, lookAhead: 4.46 },
+  },
   'tiger-kart': {
     scale: 3.07, road: -.00218, driver: true, steerMax: 16,
     cam: { dist: 7.0, height: 4.2, lookY: 1.16, lookAhead: 4.6, shoulder: .85 },
@@ -25,7 +31,32 @@ const prototypes = new Map();
 
 export const isRiggedKart = id => Object.hasOwn(configs, id);
 
+// No extra downloads until this kart is selected. Prefer the same compact
+// Hero A as the garage, with the original uncompressed driver as fallback.
+let attachRescue;
+async function rescueDriver() {
+  if (typeof WebAssembly === 'object') {
+    try {
+      const { MeshoptDecoder } = await import('./vendor/meshopt-0.24.module.js');
+      if (MeshoptDecoder.supported) {
+        const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+        return (await gltf.loadAsync(new URL('./garage/driver.glb', import.meta.url).href)).scene;
+      }
+    } catch { /* The original race driver works without Meshopt. */ }
+  }
+  if (!await loadHeroA()) throw new Error('Missing rescue driver');
+  return createHeroADriver({ y: 0, z: 0, scale: 1 });
+}
+
 async function loadKartScene(id, config) {
+  if (id === RESCUE) {
+    const [{ buildRescue }, hero] = await Promise.all([import('./bubble-rescue.mjs'), rescueDriver()]);
+    const { root, attach } = buildRescue();
+    attachRescue = attach;
+    hero.name = 'HeroADriving';
+    root.getObjectByName('DriverMount').add(hero);
+    return root;
+  }
   // The mobile copy keeps the same joints and triangles, with smaller texture
   // atlases. The tiger's driver is already attached to its original mount.
   const touch = navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches;
@@ -88,7 +119,7 @@ export function createRiggedKart(id, { garage = false } = {}) {
   body.add(model);
   group.add(body);
   // RELEASE-07: boss-approved C-scheme flame, body-local outlets, no legacy column.
-  const cFlame = garage ? null : createCFlame();
+  const cFlame = garage || id === RESCUE ? null : createCFlame();
   if (cFlame) {
     cFlame.setCar(id);
     body.add(cFlame.root);
@@ -99,7 +130,7 @@ export function createRiggedKart(id, { garage = false } = {}) {
   }
 
   // The main race animator expects a driver transform. The empty handle needs no mesh.
-  const driver = new Group();
+  const driver = id === RESCUE ? model.getObjectByName('DriverMount') : new Group();
   if (config.driver && !model.getObjectByName('DriverMount').getObjectByName('HeroADriving')) {
     const hero = createHeroADriver({ y: 0, z: 0, scale: 1 });
     model.getObjectByName('DriverMount').add(hero);
@@ -123,6 +154,11 @@ export function createRiggedKart(id, { garage = false } = {}) {
     group.add(blob);
   }
 
-  return { group, body, driver, driverLean: 0, wheels, blob, flames: [], cFlame, wheelRadius: wheels[0].radius,
+  const rescue = id === RESCUE ? attachRescue(model) : null;
+  if (rescue) group.rescue = rescue;
+  const visualHook = rescue ? (kart, dt) => rescue.update(dt, {
+    speed: kart.speed, steer: kart.steerVisual, drift: kart.drifting, boost: kart.boostTime > 0,
+  }) : undefined;
+  return { group, body, driver, driverLean: rescue ? .32 : 0, visualHook, wheels, blob, flames: [], cFlame, wheelRadius: wheels[0].radius,
     steerMax: config.steerMax * Math.PI / 180, cam: config.cam, camShort: config.camShort };
 }

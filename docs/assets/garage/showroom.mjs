@@ -35,7 +35,7 @@ const photos = new Map();
 export function prime(id) {
   const network = navigator.connection;
   if (network?.saveData || network?.effectiveType?.includes('2g') ||
-      !slots.includes(id) || photos.has(id)) return;
+      (!slots.includes(id) && id !== 'bubble-rescue') || photos.has(id)) return;
   const img = picture(id,'low');
   photos.set(id,img);
   img.decode().catch(() => { if (photos.get(id) === img) photos.delete(id); });
@@ -61,6 +61,10 @@ const gauges = [
 ];
 
 const sprite = id => {
+  // Keep the nine existing positions and their cached atlas unchanged.
+  if (id === 'bubble-rescue') {
+    return `<span class="pit-mini" data-car="${id}" style="background:center/contain no-repeat url('${file('bubble-rescue-mini')}')" aria-hidden="true"></span>`;
+  }
   const pos = slots.indexOf(id);
   return `<span class="pit-mini" data-car="${id}" style="background-position:${(pos%3)*50}% ${Math.floor(pos/3)*50}%" aria-hidden="true"></span>`;
 };
