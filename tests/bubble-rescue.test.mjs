@@ -1,13 +1,8 @@
-// Offline contracts for the shipped car, purchase path, shared garage and
-// island activity. No game credentials, browser storage or network access.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {buildPatch,eventsFromTx,readLocalSave,writeLocalSave} from '../docs/r5/r5-family-sync.mjs'
-import {fresh,decode,syncGarage,garageList,equip,switchCar} from '../docs/harbor/town.mjs'
-import {Journey} from '../docs/harbor/journey.mjs'
-import {Adventure,unlocked,medals} from '../docs/harbor/adventure.mjs'
 
 const id='bubble-rescue'
 const bundle=readFileSync(new URL('../docs/assets/index-Cam3Integrated.js',import.meta.url),'utf8')
@@ -33,6 +28,7 @@ test('one real catalog entry, 2800 coins, race eligibility follows ownership',()
   assert.equal(c.spec.unlock.price,2800)
   assert.equal(c.spec.unlock.type,'coins')
   assert.equal(c.spec.name,'泡泡消防车')
+  assert.doesNotMatch(c.spec.desc,/群岛|恐龙|泡泡浴/)
   assert.equal(c.gf(id),true)
   assert.equal(c._f(id,s),false)
   assert.equal(c.Mo(id,{drivable:true}),false)
@@ -68,74 +64,6 @@ test('save adapter retains the car and posts a single normal purchase event',()=
   assert.equal(back.coins.coins,500)
   assert.equal(ctx._f(id,back),true)
 })
-function start(s=fresh()){
-  const j=new Journey(s),a=new Adventure(j)
-  return {s,j,a}
-}
-function drive(a){
-  a.guide()
-  for(let i=0;i<60*56&&!a.washing;i++)a.tick(1/60)
-  assert.ok(a.washing)
-}
-function bath(a){
-  assert.equal(a.spray(),true)
-  assert.equal(a.spray(),false)
-  for(let i=0;i<140;i++)a.tick(1/60,{gas:true})
-}
-function trial(){
-  const s=fresh()
-  syncGarage(s,garageList([id]),id)
-  const v=start(s)
-  assert.ok(v.a.start('wash'))
-  return v
-}
-test('the bath is optional and car-specific, even after a save is restored',()=>{
-  const {a,s}=start()
-  assert.equal(unlocked(s,'wash'),false)
-  assert.ok(!a.start('wash'))
-  assert.ok(!equip(s,'foam'))
-  const v=trial()
-  assert.equal(v.a.spray(),true)
-  assert.equal(switchCar(v.s,'red',garageList([id])),false)
-  const persisted=decode(v.s)
-  syncGarage(persisted,garageList([]),id)
-  assert.equal(persisted.vehicle,'red')
-  assert.equal(persisted.mission,null)
-  assert.equal(persisted.coins,0)
-  assert.ok(!decode({...s,owned:['foam']}).owned.includes('foam'))
-})
-test('washing is location gated, can resume, and pays only on the third clean pet',()=>{
-  let {s,j,a}=trial()
-  assert.equal(a.washing,true)
-  bath(a)
-  assert.equal(a.stage,1)
-  assert.equal(a.spray(),false)
-  assert.equal(s.coins,0)
-  drive(a);bath(a)
-  assert.equal(a.stage,2)
-  assert.equal(s.coins,0)
-  ;({s,j,a}=start(decode(JSON.parse(JSON.stringify(s)))))
-  assert.equal(a.stage,2)
-  assert.equal(j.goal.id,19)
-  drive(a);bath(a)
-  assert.equal(a.active,false)
-  assert.equal(a.spray(),false)
-  a.finish()
-  assert.equal(s.coins,80)
-  assert.equal(medals(s),0)
-  assert.equal(s.book.wash.rounds,1)
-  assert.equal(equip(s,'foam'),true)
-  assert.equal(s.coins,80)
-  const saved=decode(s)
-  assert.equal(saved.builds[id].paint,'foam')
-  assert.equal(saved.builds.red.paint,'cherry')
-  assert.ok(a.start('wash'))
-  bath(a);drive(a);bath(a);drive(a);bath(a)
-  assert.equal(s.coins,120)
-  assert.equal(s.owned.filter(k=>k==='foam').length,1)
-  assert.equal(s.book.wash.rounds,2)
-})
-
 test('four rolling joints, sealed paint and isolated, bounded soap batches',async()=>{
   globalThis.window=globalThis
   globalThis.screen={width:844,height:390}
