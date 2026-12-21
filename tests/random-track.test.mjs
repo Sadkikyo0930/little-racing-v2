@@ -23,7 +23,7 @@ const {
 } = mod;
 
 const BUNDLE_REL = 'assets/index-Cam3Integrated.js';
-const BUNDLE_SHA = '374e7e0c18825897bc1a2720681992e5b7486141e048a523e2e712a30b9fe926';
+const BUNDLE_SHA = 'a41946834ba63911cef94b3ebac82f79ae492154a0939cb51785c65567e1d0ef';
 const REAL3 = [{id: 'viejo'}, {id: 'expreso'}, {id: 'beach'}];
 
 /* ------------------------------------------------------------------ */
@@ -36,7 +36,7 @@ test('T1 模块不维护第二份固定赛道名单：源码不含任何具体�
     assert.equal(src.includes(banned), false, '模块不得硬编码固定名单或具体赛道 id: ' + banned);
   }
   assert.equal(RANDOM_TRACK_API, 'r5-random-track-v2');
-  assert.equal(RANDOM_TRACK_VERSION, '2.1.0');
+  assert.equal(RANDOM_TRACK_VERSION, '2.2.0');
   assert.equal(mod.PLAYABLE_TRACKS, undefined, '不再导出固定池常量');
   assert.equal(src.includes("querySelectorAll('.course[data-id]')"), true, '池来源=游戏渲染的赛道网格');
 });
@@ -731,4 +731,59 @@ test('T23 auto 校验一致（请求 course === 渲染 .on）→ 正常启动并
   assert.equal(env.storageMap.get(LAST_KEY), 'expreso', '启动成功后记录上局');
   assert.equal(env.win.location.search, '');
   assert.equal(env.intervals.size, 0);
+});
+
+// Simulate a newly registered course that can build a detached scene, then
+// hand the caller a synchronous commit function. No title click is replayed.
+function inPageFixture() {
+  const env = makeEnv({storageData: {[LAST_KEY]:'expreso'}, rng: () => .99});
+  const original = env.playBtn.onclick;
+  const calls = [];
+  let complete;
+  env.win.__R5_NAV__ = {arm() { calls.push('navigate'); }};
+  env.playBtn.onclick = () => {
+    original();
+    const target = env.courseButtons.at(-1);
+    target.prepareRace = () => new Promise(resolve => { calls.push('prepare'); complete = resolve; });
+    target.onclick = () => { calls.push('start'); };
+  };
+  const state = env.install();
+  env.playBtn.click();
+  const activate = () => {
+    calls.push('activate');
+    for (const btn of env.courseButtons) btn.classList.remove('on');
+    env.courseButtons.at(-1).classList.add('on');
+    return true;
+  };
+  return {env, state, calls, activate, async settle(fn) { complete(fn); await Promise.resolve(); }};
+}
+
+test('T24 同页换图沿用开始点击，只在加载完成且当前赛道核对成功后发车一次', async () => {
+  const {env, state, calls, activate, settle} = inPageFixture();
+  assert.equal(state.status, 'PREPARING_TRACK');
+  assert.equal(env.storageMap.get(LAST_KEY), 'expreso');
+  assert.deepEqual(calls, ['prepare']);
+  assert.equal(env.courseSelect.classList.contains('hidden'), true);
+  await settle(activate);
+  assert.deepEqual(calls, ['prepare','activate','start']);
+  assert.equal(state.status, 'RANDOM_STARTED');
+  assert.equal(state.loadedTrack, 'beach');
+  assert.equal(env.storageMap.get(LAST_KEY), 'beach');
+  assert.equal(env.ui.navs.length, 0);
+  assert.equal(state.draws, 1);
+});
+
+test('T25 加载中取消、到期、锁定、关闭赛道、卸载或赛道不匹配均不发车、不写上局', async () => {
+  for (const cause of ['cancel', 'expired', 'locked', 'disabled', 'disposed', 'mismatch']) {
+    const {env, state, calls, activate, settle} = inPageFixture();
+    env.win.__R5_GUARD__ = {isExpired: () => cause === 'expired', isLocked: () => cause === 'locked'};
+    if (cause === 'disabled') env.courseButtons.at(-1).disabled = true;
+    if (cause === 'disposed') state.dispose();
+    await settle(cause === 'cancel' ? null : cause === 'mismatch' ? () => true : activate);
+    assert.deepEqual(calls, ['prepare'], cause);
+    assert.equal(env.title.classList.contains('hidden'), false, cause);
+    assert.equal(env.ui.navs.length, 0, cause);
+    assert.equal(env.storageMap.get(LAST_KEY), 'expreso', cause);
+    assert.equal(state.status, 'PREPARATION_CANCELLED', cause);
+  }
 });

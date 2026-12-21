@@ -2,24 +2,55 @@ import {quality} from './entry.mjs'
 import {World} from './world.mjs'
 import {Expedition} from './race.mjs'
 import {Effects} from './effects.mjs'
-import {Sound} from './audio.mjs'
+import {Sound} from './audio.mjs?countdown=1'
 import {fitCamera, measureTires, simplify} from './vehicles.mjs'
 import {wrap} from './course.mjs'
 
 const low=quality.tier==='low'
 const el=id=>document.getElementById(id)
 
+// A random start can replace an already rendered course. Release its GPU
+// allocations without closing shared image bitmaps or the game renderer.
+export function retireScenery(scene) {
+  const resources = new Set()
+  const texture = value => { if (value?.isTexture) resources.add(value) }
+  const material = mat => {
+    if (!mat || resources.has(mat)) return
+    resources.add(mat)
+    for (const value of Object.values(mat)) texture(value)
+    for (const uniform of Object.values(mat.uniforms || {})) texture(uniform?.value)
+  }
+  texture(scene.background)
+  texture(scene.environment)
+  scene.traverse(node => {
+    if (node.geometry) resources.add(node.geometry)
+    if (Array.isArray(node.material)) node.material.forEach(material)
+    else material(node.material)
+    if (node.isInstancedMesh) resources.add(node)
+    if (node.shadow) resources.add(node.shadow)
+  })
+  for (const resource of resources) resource.dispose?.()
+  scene.clear()
+}
+
 // V2 owns the game loop, vehicle selection, controller, HUD, session and
 // finish transaction. A course supplies its scenery and race-specific rules.
 export class SnowCircuit {
   static async create(engine){
-    const world=await World.load(quality.tier)
+    return (await SnowCircuit.prepare(engine)).activate()
+  }
+  // Build off-screen so cancellation or a failed download keeps the menu intact.
+  static async prepare(engine){
+    return new SnowCircuit(engine,await World.load(quality.tier))
+  }
+  activate(){
+    const {engine,world}=this
     engine.scene=world.scene
     engine.useWorld()
     engine.camera.near=.17
     engine.camera.far=475
     engine.camera.updateProjectionMatrix()
-    return new SnowCircuit(engine,world)
+    return this
   }
   constructor(engine,world){
     this.engine=engine
@@ -71,6 +102,14 @@ export class SnowCircuit {
       if(e.code==='KeyP')this.paused?this.resume():this.pause()
       if(e.code==='Escape')this.paused?this.resume():this.pause()
     })
+    // iOS can leave Web Audio interrupted after backgrounding. A tap on
+    // any race control is enough to resume, without touching the user's prefs.
+    addEventListener('pointerup',()=>{
+      const {ctx,muted}=game.audio
+      if(game.state==='race'&&!muted&&ctx&&(ctx.state==='interrupted'||ctx.state==='suspended')){
+        ctx.resume().catch(()=>{})
+      }
+    },{capture:true,passive:true})
     addEventListener('blur',()=>this.pause())
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.pause()})
     el('btnItem').addEventListener('pointerdown',()=>{
