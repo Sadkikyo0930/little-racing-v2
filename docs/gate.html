@@ -27,15 +27,17 @@
   .weekly-card .row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed #ead49a;padding:3px 0}
   .weekly-card .row:last-child{border-bottom:0}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%}
+  html{min-height:100%;background:#06101f}
+  body{min-height:100vh;min-height:100dvh}
   body{
     margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     color:var(--ink);
     background:radial-gradient(1200px 600px at 50% -10%,#1d3f6b 0%,#0a1c33 55%,#06101f 100%);
-    display:flex;align-items:center;justify-content:center;padding:18px;
+    display:flex;align-items:flex-start;justify-content:center;
+    padding:calc(54px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
   }
   .card{
-    width:100%;max-width:520px;background:var(--card);border-radius:26px;padding:26px 22px 22px;
+    width:100%;max-width:520px;min-width:0;margin-block:auto;background:var(--card);border-radius:26px;padding:26px 22px 22px;
     box-shadow:0 24px 60px rgba(0,0,0,.45);position:relative;overflow:hidden;
   }
   .card::before{content:"";position:absolute;inset:0 0 auto;height:8px;background:linear-gradient(90deg,var(--red),var(--yellow),var(--green),var(--blue))}
@@ -66,9 +68,34 @@
   .count{display:inline-block;min-width:22px;text-align:center;font-weight:800;color:var(--red)}
   .backup-link{text-align:center;text-decoration:none;border:1px solid var(--line)}
   .dev{font-size:11px;color:#a8b8cc;text-align:center;margin-top:8px}
-  .parent-entry{position:fixed;left:calc(env(safe-area-inset-left, 0px) + 10px);top:calc(env(safe-area-inset-top, 0px) + 8px);z-index:30;padding:8px 11px;border:1px solid #8fa6c0;border-radius:999px;background:#173454;color:#fff;font:600 12px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
+  .parent-entry{position:absolute;min-height:40px;left:calc(env(safe-area-inset-left, 0px) + 10px);top:calc(env(safe-area-inset-top, 0px) + 8px);z-index:30;padding:8px 11px;border:1px solid #8fa6c0;border-radius:999px;background:#173454;color:#fff;font:600 12px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
   .parent-dialog[hidden]{display:none!important}
-  .parent-dialog{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#07162cbd;padding:18px}
+  .parent-dialog{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-start;justify-content:center;background:#07162cbd;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 18px calc(18px + env(safe-area-inset-bottom,0px))}
+  .parent-dialog-panel{margin-block:auto;min-width:0}
+  .mods li{column-gap:10px;line-height:1.55}
+  .mods li>span:first-child{flex:none}
+  .mods li>span:last-child{text-align:right;overflow-wrap:anywhere}
+  .weekly-card .row b{text-align:right}
+  .weekly-card .row>span{flex-shrink:0}
+  .state.on .mods:empty{display:none}
+  .card:has(.weekly-card) .big{display:none}
+  .card:has(.weekly-card) .weekly-card{padding:10px 14px;line-height:1.48}
+  .card:has(.weekly-card) .title{font-size:18px}
+  .card:has(.weekly-card) .btn{padding:13px 10px}
+  .card:has(.weekly-card) .sub{margin-bottom:12px}
+  @media (max-width:380px){
+    .card{padding:20px 16px}
+    .card h1{font-size:19px}
+    .card .btn{font-size:16px}
+    .card .mods li{font-size:14px;padding:10px}
+    .weekly-card .row{gap:6px;flex-wrap:wrap}
+  }
+  @media (max-height:480px){
+    .card{max-width:600px}
+    .card .big{display:none}
+    .parent-dialog-panel{padding:14px}
+    .parent-dialog-panel p{margin-block:6px}
+  }
   .parent-dialog-panel{width:min(100%,370px);border-radius:18px;background:#fff;padding:21px;color:#12243d;box-shadow:0 20px 65px #0006}
   .parent-dialog-panel h2{margin:0 0 8px;font-size:19px}
   .parent-dialog-panel p{font-size:13px;line-height:1.6;color:#556880}
@@ -250,16 +277,16 @@ function show(id) {
 }
 const isWeekly = st => String(st?.reason || '').startsWith('WEEKLY_ASSESSMENT_');
 const SUBJECT_LABELS = {cn:'语文',ma:'数学',en:'英语',sc:'科学'};
-function weeklyHtml(w, passed) {
+function weeklyHtml(w, passed, r2=false) {
   if (!w) return '';
   const rows = (w.subjects || []).map(s =>
-    `<div class="row"><span>${SUBJECT_LABELS[s.subject] || s.subject} 答对 ${s.correct}/${s.total}</span><b>${formatAccuracy(s.accuracy_pct)}${s.passed ? ' ✅' : ''}</b></div>`).join('');
-  return `<div class="weekly-card"><h2>🏆 本周四科综合测评</h2>
+    `<div class="row"><span>${SUBJECT_LABELS[s.subject] || s.subject} ${r2 && !s.completed ? '还没交卷' : '答对 '+s.correct+'/'+s.total}</span><b>${r2 && !s.completed ? '—' : formatAccuracy(s.accuracy_pct)}${s.passed ? ' ✅' : ''}</b></div>`).join('');
+  return `<div class="weekly-card"><h2>🏆 ${r2 ? '第二轮四科周测' : '本周四科综合测评'}</h2>
     <div class="row"><span>测评日期</span><b>${w.exam_date || '—'}</b></div>
     <div class="row"><span>题库周期</span><b>${w.paper_week || '—'}</b></div>
     ${rows}
-    <div class="row"><span>综合正确率</span><b>${formatAccuracy(w.overall_accuracy_pct)}</b></div>
-    <div class="row"><span>周测是否通过</span><b>${passed ? '通过' : '未通过'}</b></div>
+    <div class="row"><span>综合正确率</span><b>${r2&&w.overall_accuracy_pct==null?'—':formatAccuracy(w.overall_accuracy_pct)}</b></div>
+    <div class="row"><span>周测是否通过</span><b>${r2 && w.state==='NOT_STARTED'?'还没交卷':passed ? '通过' : '未通过'}</b></div>
     <div class="row"><span>今日剩余赛车时间</span><b id="weekly-remaining">—</b></div>
   </div>`;
 }
@@ -365,7 +392,7 @@ function enterGame() {
   location.replace(gameUrl());
 }
 
-function renderModules(modules) {
+function renderModules(modules, secondRound=false) {
   const ul = $('lock-mods');
   ul.innerHTML = '';
   (modules || []).forEach((m) => {
@@ -374,7 +401,7 @@ function renderModules(modules) {
     const total = Number(m.total);
     const correct = Number(m.correct);
     const hasScore = m.accuracy_pct != null && Number.isFinite(Number(m.accuracy_pct));
-    const pct = hasScore ? Number(m.accuracy_pct).toFixed(1).replace(/\.0$/, '') + '%' : '暂无云端成绩';
+    const pct = hasScore ? Number(m.accuracy_pct).toFixed(1).replace(/\.0$/, '') + '%' : (secondRound ? '还没交卷' : '暂无云端成绩');
     const detail = hasScore && Number.isFinite(total) && total>0 && Number.isFinite(correct)
       ? '（答对' + correct + '/' + total + '）' : '';
     const done = m.passed ? '<span class="ok">✓ 达标</span>'
@@ -383,10 +410,10 @@ function renderModules(modules) {
     const subject = document.createElement('span');
     subject.textContent = String(m.subject || '学习');
     const result = document.createElement('span');
-    result.textContent = pct + detail + ' · ';
+    result.textContent = secondRound&&!hasScore ? '' : pct + detail + ' · ';
     const status = document.createElement('span');
     status.className = m.passed ? 'ok' : 'no';
-    status.textContent = m.passed ? '✓ 达标' : (hasScore ? '未达标' : '待同步或待核实');
+    status.textContent = m.passed ? '✓ 达标' : (hasScore ? '未达标' : secondRound ? '还没交卷' : '待同步或待核实');
     result.appendChild(status);
     li.append(subject, result);
     ul.appendChild(li);
@@ -407,7 +434,20 @@ function lockScreen(st) {
     show('st-error'); return;
   }
   setSub('正在以云端成绩为准检查学习资格');
-  $('lock-weekly').innerHTML = isWeekly(st) ? weeklyHtml(st.weekly, false) : '';
+  $('lock-weekly').innerHTML = isWeekly(st) ? weeklyHtml(st.weekly, false, st.round===2) : '';
+  if (st.round===2) {
+    const weekly=isWeekly(st), final=st.round_mode==='final', failed=st.weekly?.state==='BELOW_THRESHOLD'
+    setSub(weekly?'今天按四科周测判断赛车资格。':final?'已达标的科目会保留。':st.daily_locked?'今天先休息一下吧。':'按今天的两科挑战成绩判断。')
+    $('lock-title').textContent=weekly ? (failed ? '今天的周测还没通过' : '先完成今天的四科周测') :
+      final ? '综合测评还没全部达标' : st.daily_locked ? '今天的三次机会已用完' : '先完成今天的两科挑战'
+    $('lock-hint').textContent=weekly ? (failed?'这份周测已经交卷，今天可以回去复习。':'今天只看周测，每科 6 道，至少答对 5 道。') :
+      final ? '每科 20 道，至少答对 16 道。已经达标的科目不用重做。' :
+      st.daily_locked ? '今天先复习，明天再试。' : '两科各有 10 道题，每科至少答对 8 道就可以赛车了。'
+    const timer=$('weekly-remaining')
+    if(timer)timer.textContent=formatClock(st.remaining_seconds)
+    renderModules(weekly?[]:st.modules,true)
+    show('st-lock');return
+  }
   if (isWeekly(st)) {
     $('lock-title').textContent = st.reason === 'WEEKLY_ASSESSMENT_NOT_STARTED' ? '本周四科综合测评还没开始' : '本周四科综合测评尚未通过';
     $('lock-hint').textContent = '周日只做四科综合测评：每科答对 80% 就能解锁赛车，今天的普通两科课程已暂停。';
@@ -424,7 +464,8 @@ function lockScreen(st) {
 function passScreen(st) {
   setSub('云端确认通过');
   $('pass-title').textContent = isWeekly(st) ? '✅ 本周测评通过，可以进入赛车！' : (st.reason === 'NO_TASKS_TODAY' ? '今天是休息日，放心玩！' : '学习完成啦！');
-  $('pass-weekly').innerHTML = isWeekly(st) ? weeklyHtml(st.weekly, true) : '';
+  if(st.round===2&&st.round_mode==='final'&&st.study_passed)$('pass-title').textContent='综合测评四科达标，可以赛车啦！'
+  $('pass-weekly').innerHTML = isWeekly(st) ? weeklyHtml(st.weekly, true, st.round===2) : '';
   $('pass-remaining').textContent = formatClock(st.remaining_seconds);
   const wr=$('weekly-remaining'); if(wr) wr.textContent=formatClock(st.remaining_seconds);
   $('pass-hint').textContent = '计时从云端开始，用完会自动结束哦～';
