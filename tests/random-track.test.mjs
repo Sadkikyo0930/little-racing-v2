@@ -23,7 +23,7 @@ const {
 } = mod;
 
 const BUNDLE_REL = 'assets/index-Cam3Integrated.js';
-const BUNDLE_SHA = 'a41946834ba63911cef94b3ebac82f79ae492154a0939cb51785c65567e1d0ef';
+const BUNDLE_SHA = 'ad634ac5efdfe6ffc60ac6910e1f54e9e1270cd60dbf033c3b63f4c587492ebb';
 const REAL3 = [{id: 'viejo'}, {id: 'expreso'}, {id: 'beach'}];
 
 /* ------------------------------------------------------------------ */
@@ -41,7 +41,7 @@ test('T1 模块不维护第二份固定赛道名单：源码不含任何具体�
   assert.equal(src.includes("querySelectorAll('.course[data-id]')"), true, '池来源=游戏渲染的赛道网格');
 });
 
-test('T2 四条常规赛道使用同一个正式注册表，核对漂移版资源摘要', () => {
+test('T2 四条常规赛道使用同一个正式注册表，核对家庭存档版资源摘要', () => {
   const bundle = text(BUNDLE_REL);
   assert.equal(sha256(read(BUNDLE_REL)), BUNDLE_SHA, '游戏包应与已核验版本一致');
   assert.equal(sha256(read(BUNDLE_REL)), mod.RANDOM_TRACK_STATIC.bundleSha256);
@@ -59,11 +59,14 @@ test('T2 四条常规赛道使用同一个正式注册表，核对漂移版资�
   assert.equal(registry.includes('random-track'), false, 'bundle 不含本模块');
 });
 
-test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→游戏包→随机赛道（P0 7826862371：bundle 顶层初始化完成后再安装捕获监听）；原入口标记不变', () => {
+test('T3 仅 index.html 接入本模块；入口顺序 资格→存档→计时→游戏包→随机赛道（P0 7826862371：bundle 顶层初始化完成后再安装捕获监听）；原入口标记不变', () => {
   const html = text('index.html');
-  assert.match(html, /race-guard\.mjs".*await ready.*family-preview\.mjs.*await prepareFamilyPreview\(\).*await import\("\.\/assets\/index-/s);
-  assert.match(html, /await import\("\.\/assets\/index-[^"]+"\);\s*const \{installRandomTrack\} = await import\("\.\/r5\/random-track\.mjs"\); installRandomTrack\(\);/s);
-  assert.ok(html.includes('const {installRandomTrack} = await import("./r5/random-track.mjs"); installRandomTrack();'));
+  const guard = text('r5/race-guard.mjs'), core = text('r5/guard-core.mjs');
+  assert.match(guard, /beforeStart: async.*!await prepareFamilyPreview\(\).*startRequested = true;/s);
+  assert.match(core, /await gate\.status\(\).*await opts\.beforeStart\(\).*await session\.begin\(\)/s);
+  assert.match(html, /race-guard\.mjs\?pair=1".*if \(await ready\).*family-preview\.mjs\?pair=1.*watchFamilySave\(\).*await import\("\.\/assets\/index-/s);
+  assert.match(html, /await import\("\.\/assets\/index-[^"]+\?pair=1"\);\s*const \{installRandomTrack\} = await import\("\.\/r5\/random-track\.mjs\?pair=1"\); installRandomTrack\(\);/s);
+  assert.ok(html.includes('const {installRandomTrack} = await import("./r5/random-track.mjs?pair=1"); installRandomTrack();'));
   assert.equal(html.includes('data-r5-entry="./assets/index-Cam3Integrated.js"'), true);
   const m = html.match(/data-r5-original="([A-Za-z0-9+/=]+)"/);
   assert.ok(m);
@@ -77,11 +80,11 @@ test('T3 仅 index.html 接入本模块；入口顺序 守卫→预览→游戏�
   }
 });
 
-test('T4 自由探索与原有入口文件保持原样；清单登记新模块与入口哈希', () => {
+test('T4 自由探索维持隔离，入口与审核版本一致；清单登记新模块与入口哈希', () => {
   const manifest = JSON.parse(text('production-sha256.json'));
   const baseline = {
     // 家长单局授权在点击开始时移交，核对守卫、会话 SDK 与发布清单。
-    'r5/race-guard.mjs': '4bef493a1a1492cd1692c4def371eb5fa26b3e07625291c944e6f02459599804',
+    'r5/race-guard.mjs': 'a67af5e173591de903a0b570d5b4455e125148664020c76cb4111c4349961947',
     'r5/r5-online.mjs': '5c44a43b44f22fb20ed03cdced5729384c4c90ffa5f6a9517ec52c286c74212a',
     'r5/config.mjs': null,
     'r5/grant.mjs': null,

@@ -104,10 +104,64 @@
   .parent-dialog-actions button{flex:1;padding:12px;border:0;border-radius:10px;font-weight:700}
   .parent-dialog-actions button[type=submit]{background:#e23b2e;color:#fff}
   #parent-entry-status{min-height:20px}
+  #family-panel-open{left:auto;right:calc(10px + env(safe-area-inset-right,0px));display:flex;gap:6px;align-items:center;background:#e9f3ff;color:#104b98;border-color:#fff}
+  body.family-open{overflow:hidden}
+  body.family-open > :not(#family-panel){pointer-events:none}
+  #family-panel:not([open]){display:none}
+  #family-panel{
+    position:fixed;inset:0;z-index:50;margin:auto;width:min(540px,100%);max-width:calc(100% - 20px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+    max-height:94vh;max-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    border:0;border-radius:20px;background:#f2f7fe;color:#122d51;padding:0;overflow:auto;overscroll-behavior:contain;
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    overflow-wrap:anywhere;box-shadow:0 15px 65px #001b3a40,0 0 0 100vmax #031125bf;
+  }
+  #family-panel::backdrop{background:transparent}
+  #family-panel header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:7px 15px;border-bottom:1px solid #d5e4f6;background:#fff}
+  #family-panel h2{margin:0;font-size:19px}
+  #family-panel h3{margin:0 0 4px;font-size:16px}
+  #family-panel p{margin:0}
+  #family-panel button{font:inherit;font-weight:600;cursor:pointer;min-height:44px;border:0;border-radius:12px;padding:8px 12px;background:#deebfc;color:#154e94}
+  #family-panel button:disabled{cursor:default;opacity:.6}
+  #family-panel button.family-primary{background:#155fc6;color:white;width:100%}
+  #family-content{display:grid;gap:12px;padding:14px;grid-template-columns:minmax(0,1fr)}
+  #family-content .family-note{background:#e2efff;border-radius:14px;padding:12px;color:#154f95}
+  #family-content .family-warn{background:#fff3dd;color:#814404}
+  #family-content .family-ready{background:#ddf5ed;color:#105943}
+  #family-content .family-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #family-content article,#family-content form{padding:13px;background:white;border:1px solid #cedff4;border-radius:14px;min-width:0;display:flex;flex-direction:column}
+  #family-content .family-detail{font-size:13px;color:#415c7e}
+  #family-content .family-balance{color:#175bb6;font-weight:700;font-size:23px;line-height:1.25;margin-top:12px;font-variant-numeric:tabular-nums}
+  #family-content dl{margin:4px 0 12px;font-size:13px}
+  #family-content dt{margin:8px 0 1px;color:#536c8a}
+  #family-content dd{margin:0;font-weight:600}
+  #family-content article button{margin-top:auto}
+  #family-content form{gap:12px}
+  #family-content input{margin-top:6px;display:block;border:1px solid #93adce;width:100%;min-width:0;padding:12px;border-radius:12px;font:inherit;font-size:16px}
+  #family-content [role=alert]{color:#ab2a22}
+  #family-content [role=alert]:empty{display:none}
+  @media (max-width:370px){
+    #family-content{padding:10px;gap:10px}
+    #family-content .family-grid{gap:6px}
+    #family-content article{padding:10px 8px}
+    #family-content .family-balance{font-size:20px}
+    #family-content article button{padding:8px 4px}
+  }
+  @media (max-width:300px){#family-content .family-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <button class="parent-entry" id="parent-entry-open" type="button" aria-haspopup="dialog">🔒 家长入口</button>
+<button class="parent-entry" id="family-panel-open" type="button" aria-haspopup="dialog" aria-controls="family-panel">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18a5 5 0 0 1-.8-9.94A7 7 0 0 1 18.8 9 4.5 4.5 0 0 1 18 18H6Z"/><path d="m9 12 2 2 4-4"/></svg>
+  家庭存档
+</button>
+<dialog id="family-panel" aria-modal="true" aria-labelledby="family-heading">
+  <header>
+    <h2 id="family-heading">赛车家庭存档</h2>
+    <button type="button" id="family-close" autofocus>返回通行证</button>
+  </header>
+  <div id="family-content"></div>
+</dialog>
 <div class="parent-dialog" id="parent-entry-dialog" role="dialog" aria-modal="true" aria-labelledby="parent-entry-heading" hidden>
   <form class="parent-dialog-panel" id="parent-entry-form">
     <h2 id="parent-entry-heading">家长验证</h2>
@@ -381,13 +435,63 @@ const learnHref = learnUrl();
 
 let countdownTimer = null;
 let parentBackupOpen = false;
+// 家庭存档可以在通行证查询完成前打开。查看后保留手动出发，避免返回时突然开始游戏。
+const familyDialog = $('family-panel');
+let familyVisited = false;
+let familyController;
+let familyLoading;
+function loadFamilyPanel() {
+  if (!familyLoading) {
+    familyLoading = import('./r5/family-panel.mjs').then(({ createFamilyPanel }) => {
+      familyController = createFamilyPanel(familyDialog);
+      familyController.refresh();
+    }).catch(() => {
+      familyLoading = null;
+      if (!familyDialog.hasAttribute('open')) return;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = '重新加载';
+      retry.onclick = loadFamilyPanel;
+      $('family-content').replaceChildren('暂时无法加载家庭存档，请检查网络后重试。', retry);
+    });
+  }
+}
+function closeFamilyPanel() {
+  if (familyController?.submitting) return;
+  familyController?.reset();
+  if (familyDialog.close) familyDialog.close();
+  else familyDialog.removeAttribute('open');
+  document.body.classList.remove('family-open');
+  $('family-panel-open').focus();
+}
+$('family-panel-open').addEventListener('click', () => {
+  if (!parentDialog.hidden || $('parent-entry-submit').disabled) return;
+  familyVisited = true;
+  clearInterval(countdownTimer);
+  $('pass-count').textContent = '';
+  $('pass-hint').textContent = '已暂停自动出发，准备好后再点下方按钮。';
+  $('family-content').textContent = '正在读取家庭存档…';
+  if (familyDialog.showModal) familyDialog.showModal();
+  else familyDialog.setAttribute('open','');
+  document.body.classList.add('family-open');
+  if (familyController) familyController.refresh();
+  else loadFamilyPanel();
+});
+$('family-close').addEventListener('click', closeFamilyPanel);
+familyDialog.addEventListener('cancel', event => { event.preventDefault(); closeFamilyPanel(); });
+window.addEventListener('pagehide', () => {
+  if (familyDialog.hasAttribute('open')) familyController?.reset();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && familyDialog.hasAttribute('open')) familyController?.refresh();
+});
 $('parent-backup-link').addEventListener('click', event => {
   event.preventDefault();
   clearInterval(countdownTimer);
   parentBackupOpen = true;
 });
 function enterGame() {
-  if (parentBackupOpen) return;
+  if (parentBackupOpen || familyDialog.hasAttribute('open')) return;
   clearInterval(countdownTimer);
   location.replace(gameUrl());
 }
@@ -473,6 +577,10 @@ function passScreen(st) {
   issueGrant(device, R5_CONFIG.grantTtlSeconds, { remaining: st.remaining_seconds });
   show('st-pass');
 
+  if (familyVisited) {
+    $('pass-hint').textContent = '已暂停自动出发，准备好后再点下方按钮。';
+    return;
+  }
   let left = 2;
   $('pass-count').textContent = `(${left})`;
   clearInterval(countdownTimer);
@@ -516,6 +624,8 @@ $('btn-retry2').addEventListener('click', check);
 $('btn-retry-sync').addEventListener('click', check);
 
 check();
+if (new URLSearchParams(location.search).get('pair') === 'review') $('family-panel-open').click();
+else loadFamilyPanel();
 </script>
 </body>
 </html>

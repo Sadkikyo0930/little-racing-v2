@@ -11,7 +11,8 @@ import { createR5Gate, R5Session, messageFor, takeNavigationHandoff, clearNaviga
 import { R5_CONFIG, learnUrl } from './config.mjs';
 import { entryUrl } from './paths.mjs';
 import { getDevice, readGrant, refreshGrant, clearGrant } from './grant.mjs';
-import { createGuard } from './guard-core.mjs';
+import { createGuard } from './guard-core.mjs?pair=1';
+import { prepareFamilyPreview } from './family-preview.mjs?pair=1';
 
 // Export a promise consumed by the only game-module loader in index.html.
 // No game JS may execute until the server confirms eligibility AND start succeeds.
@@ -32,6 +33,7 @@ export const ready = (async () => {
   const navType = window.performance?.getEntriesByType?.('navigation')?.[0]?.type;
   const resumeSessionId = navType === 'reload' || navType === 'back_forward' ? '' : handoff;
   let internalNavArmed = false;
+  let startRequested = false, leftBeforeStart = false;
   let trackHandoffTimer = null;
   let transferred = false;
   let clickHrefBefore = '';
@@ -55,6 +57,11 @@ export const ready = (async () => {
     learnUrl: learnUrl(),
     entryUrl: entryUrl(),
     skipPreflight: !!resumeSessionId,
+    beforeStart: async () => {
+      if (leftBeforeStart || !await prepareFamilyPreview() || leftBeforeStart || device !== getDevice()) return false;
+      startRequested = true;
+      return true;
+    },
     onGrantRefresh: () => refreshGrant(R5_CONFIG.grantTtlSeconds),
     onServerDenied: () => clearGrant(),
   });
@@ -96,6 +103,7 @@ export const ready = (async () => {
     } catch { /* ignore */ }
   }, false);
   window.addEventListener('pagehide', event => {
+    if (!startRequested) { leftBeforeStart = true; return; }
     if (transferred) return;
     if (trackHandoffTimer !== null && session.active && !guard.isExpired() && !guard.isLocked()) {
       // 新页 start 会接管同一个计时会话。旧页仅停本地心跳，避免迟到的 stop 与 start 竞争。
@@ -122,7 +130,7 @@ export const ready = (async () => {
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
     // 已移交的旧页面从缓存恢复时不能继续开车，也不能用旧 sid 再次启动或关闭新会话。
-    if (transferred || trackHandoffTimer !== null) {
+    if (leftBeforeStart || transferred || trackHandoffTimer !== null) {
       transferred = true;
       clearTimeout(trackHandoffTimer);
       session.destroy();

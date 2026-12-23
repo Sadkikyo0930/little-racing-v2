@@ -43,7 +43,7 @@
 
   <div class="card">
     <h2 style="margin-top:0">① 审计：本机当前赛车存档</h2>
-    <div class="note">赛车进度（金币 / 车辆解锁 / 成就 / 剧情章节 / 比赛奖励）全部保存在本机浏览器 <code>localStorage</code>，按“设备 + 浏览器”隔离，不与其它设备共享。下表为当前设备读到的真实键；SHA-256 列为该键值的真实 64 位校验值（悬停可看全值）。</div>
+    <div class="note">本页只读取当前窗口的赛车记录。已加入家庭存档的窗口可以导出、校验备份。为了保护待上传的比赛奖励，加入后会暂停旧版覆盖恢复和重置。下表为当前设备读到的真实键；SHA-256 列为该键值的真实 64 位校验值（悬停可看全值）。</div>
     <div id="auditTable"></div>
     <div class="row" style="margin-top:10px">
       <button class="ghost" id="btnRefresh">重新扫描</button>
@@ -155,7 +155,7 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
   ];
   var RESET_PREFIXES = ['lrv2.garage.backup.'];
   var KEEP_KEYS = ['r5_device'];
-  var KEEP_PREFIXES = ['r5.'];
+  var KEEP_PREFIXES = ['r5.','lrv2.pair.v1.'];
   var KEEP_INFO = ['oldSanJuanKart.audio','lrv2.fsHintSeen','littleRacingV2.music','littleRacingV2.voice'];
 
   function classify(key){
@@ -278,7 +278,13 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
   }
 
   /* ============ 恢复：前校验 → 写入 → 后校验 → 失败回滚（纯逻辑，返回结果对象） ============ */
+  // Legacy imports could replay old race receipts. Export and verification remain available.
+  function protectedPair(){
+    try { return localStorage.getItem('lrv2.pair.v1.journal') !== null; } catch (_) { return true; }
+  }
+  var pairWarning = '这台设备已接入家庭存档或暂时无法读取存储。可以导出和校验备份，不能用旧档覆盖或清除待同步进度。';
   function restoreFromData(data){
+    if(protectedPair()) return {ok:false,stage:'family',message:pairWarning,written:0,skipped:0};
     var pre=verifyBackup(data);
     if(!pre.ok){
       return {ok:false, stage:'pre', errors:pre.errors, message:'备份 SHA-256 校验失败（'+pre.errors.length+' 项）',
@@ -331,6 +337,7 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
 
   /* ============ 执行重置（仅按明确清单清除；逻辑与 v1 一致） ============ */
   function doReset(){
+    if(protectedPair()) return {cleared:0,kept:0,blocked:true};
     var cleared=0, kept=0;
     RESET_KEYS.forEach(function(k){ if(localStorage.getItem(k)!=null){ try{localStorage.removeItem(k);cleared++;}catch(e){} } });
     RESET_PREFIXES.forEach(function(p){ for(var i=localStorage.length-1;i>=0;i--){ var k=localStorage.key(i); if(k && k.indexOf(p)===0){ try{localStorage.removeItem(k);cleared++;}catch(e){} } } });
@@ -378,6 +385,7 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
   };
 
   document.getElementById('btnImport').onclick = function(){
+    if(protectedPair()){ setStatus(pairWarning,'bad'); return; }
     var txt = document.getElementById('importBox').value.trim();
     if(!txt){ setStatus('请先粘贴或选择备份 JSON。','bad'); return; }
     var data; try{ data = JSON.parse(txt); }catch(e){ setStatus('JSON 解析失败：'+escapeHtml(e.message),'bad'); return; }
@@ -407,6 +415,7 @@ import {previewStorage as localStorage} from "./r5/isolation-storage.mjs";
   var resetBtn = document.getElementById('btnReset');
   confirmBox.oninput = function(){ resetBtn.disabled = confirmBox.value.trim() !== 'RESET'; };
   resetBtn.onclick = function(){
+    if(protectedPair()){ setStatus(pairWarning,'bad'); return; }
     if(confirmBox.value.trim() !== 'RESET'){ setStatus('需输入 RESET 才能执行。','bad'); return; }
     if(!confirm('确认在本机清除赛车进度（金币/车辆/成就/剧情章节/比赛奖励）？\n设备绑定与音频设置会保留。此操作可逆——只要之前导出过 v2.0 备份即可恢复。')) return;
     var r = doReset();

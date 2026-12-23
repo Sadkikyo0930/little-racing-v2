@@ -125,6 +125,9 @@
 
     syncSelect();
 
+    // Read labels after the main game has refreshed both chapter buttons.
+    window.addEventListener('r5-family-restored', function () { queueMicrotask(syncSelect); });
+
     // 标题每次重新显示（从剧情返回 / 重新渲染）时，重新同步进度与锁定态
     if (typeof MutationObserver !== 'undefined' && title) {
       var obs = new MutationObserver(function () {

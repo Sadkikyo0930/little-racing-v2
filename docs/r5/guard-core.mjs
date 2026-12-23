@@ -323,6 +323,7 @@ export function createGuard(opts) {
         }
       }
       // ② 开启云端计时会话（start + 心跳）；无 session 时退化为单次 start
+      if (opts.beforeStart && !await opts.beforeStart()) return {ok:false,reason:'SAVE_REVIEW'};
       st = session ? await session.begin() : await gate.start();
       state.sessionStarted = !!(session && session.active);
     } catch (e) {
