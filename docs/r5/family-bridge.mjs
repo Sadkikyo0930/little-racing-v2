@@ -57,9 +57,9 @@ export function createBridge({storage:s=globalThis.localStorage,device=getDevice
   base=R5_CONFIG.base,fetchImpl=globalThis.fetch.bind(globalThis),currentDevice=()=>device,
   standalone=!!(globalThis.navigator?.standalone||globalThis.matchMedia?.('(display-mode: standalone)').matches),
   onStatus=()=>{},onRestore=()=>{},timeout=12000}={}) {
-  async function post(route,body={}) {
+  async function post(route,body={},limit=timeout) {
     if(!device||currentDevice()!==device)throw error('DEVICE_DENIED');
-    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),limit);
     try {
       const payload=JSON.stringify(body);
       const res=await fetchImpl(base+'/v1/racing/pair/'+route,{
@@ -67,6 +67,7 @@ export function createBridge({storage:s=globalThis.localStorage,device=getDevice
         cache:'no-store',signal:ctrl.signal,body:payload,
         keepalive:route==='sync' && new TextEncoder().encode(payload).length<60000
       });
+      if([502,503,504,408].includes(res.status))throw error('OFFLINE');
       const data=JSON.parse(await res.text());
       if(currentDevice()!==device)throw error('DEVICE_DENIED');
       if(!res.ok||data.error||data.api!=='r5_racing_save'||data.family_id!==family||
@@ -76,8 +77,8 @@ export function createBridge({storage:s=globalThis.localStorage,device=getDevice
     finally {clearTimeout(timer)}
   }
   const runner=createRunner({storage:s,post,onStatus,onRestore,family,journalKey:JOURNAL,error});
-  async function status(){
-    const out=await post('status');
+  async function status(limit){
+    const out=await post('status',{},limit);
     if(out.status!=='OK'||!['off','collect','active'].includes(out.mode))throw error(out.status);
     if(out.mode!=='active' && s.getItem(JOURNAL))throw error('UNKNOWN_BASELINE');
     return out;
@@ -93,6 +94,49 @@ export function createBridge({storage:s=globalThis.localStorage,device=getDevice
     // Only the server-acknowledged snapshot can authorize a first restore.
     s.setItem(RECEIPT,JSON.stringify({id:out.id,sha256:digest,payload}));
     return 'uploaded';
+  }
+  // During collection the owner may be confirming a different window.
+  // Freeze the proposed debit as a new, reviewed backup before touching this garage.
+  let ordering=false;
+  async function collectPurchase(id,price) {
+    if(ordering)return {ok:false,msg:'正在核对购买，请稍等。'};
+    ordering=true;
+    try {
+      const catalog={moto:1500,'tiger-kart':2000,'bubble-rescue':2800,'monster-truck':4000};
+      if(!Number.isInteger(price)||catalog[id]!==price)return {ok:false,msg:'车价待核对。'};
+      const st=await status();
+      if(st.mode!=='collect'||!['mom','grandma'].includes(st.role))
+        return {ok:false,msg:'请重新进入赛车，读取家庭进度后再购买。'};
+      const initial=raw(s), l=readLocalSave(s);
+      if(l.owned[id])return {ok:true,charged:false};
+      if(!Number.isSafeInteger(l.coins.coins)||l.coins.coins<price)return {ok:false,msg:'金币不足。'};
+      const at=Date.now(),balance=l.coins.coins-price;
+      const fields={
+        coins:{...l.coins,coins:balance,updatedAt:at},
+        owned:{...l.owned,[id]:{at,source:'purchase',price}},
+        current:{vehicle:id,updatedAt:at},
+        tx:[...l.tx,{id:'tx_'+at.toString(36)+Math.random().toString(36).slice(2,6),
+          kind:'purchase',amount:-price,balance,at,syncEventId:'purchase:'+id,reason:'购买车辆 '+id}].slice(-120)
+      };
+      const next={...initial};
+      for(const [k,v] of Object.entries(fields))next['lrv2.garage.'+k]=JSON.stringify(v);
+      const payload=snapshot(s,standalone);
+      payload.keys=Object.entries(next).filter(([,v])=>v!==null).map(([key,value])=>({key,value}));
+      const digest=await sha256Hex(payload);
+      const out=await post('backup',{payload,sha256:digest,expected_revision:st.revision});
+      if(out.status!=='STORED'||out.sha256!==digest||!out.id||s.getItem(JOURNAL)||
+        canonical(raw(s))!==canonical(initial))return {ok:false,msg:'存档已变化，请重新进入车库核对。'};
+      const changed=SYNC_KEYS.filter(k=>next[k]!==initial[k]);
+      try {
+        for(const k of changed)s.setItem(k,next[k]);
+        s.setItem(RECEIPT,JSON.stringify({id:out.id,sha256:digest,payload}));
+      } catch(e){
+        for(const k of changed)try{initial[k]==null?s.removeItem(k):s.setItem(k,initial[k])}catch{}
+        throw e;
+      }
+      return {ok:true,charged:true};
+    }catch{return {ok:false,msg:'暂时无法确认，请联网后重新进入车库核对。'}}
+    finally{ordering=false}
   }
   async function authorization(st) {
     if(runner.joined())return {local:'joined'};
@@ -112,7 +156,7 @@ export function createBridge({storage:s=globalThis.localStorage,device=getDevice
       const cars=Object.keys(l.owned).filter(k=>!prev.owned[k]);
       const sameHistory=(!prev.tx.length||l.tx.some(t=>t.id===prev.tx.at(-1).id));
       if(sameHistory&&valid&&cars.every(k=>k==='turtle'&&l.chapter1.state==='done')&&
-        prev.coins.coins+suffix.reduce((n,t)=>n+t.amount,0)===l.coins.coins &&
+        (prev.coins.coins??0)+suffix.reduce((n,t)=>n+t.amount,0)===l.coins.coins &&
         Object.keys(prev.owned).every(k=>l.owned[k]) &&
         ['chapter1','chapter2'].every(k=>prev[k].state!=='done'||l[k].state==='done'))
         return {local:'stored',before,prev};
@@ -132,34 +176,42 @@ export function createBridge({storage:s=globalThis.localStorage,device=getDevice
         if(local==='uploaded')continue;
         const receipt=read(s,RECEIPT);
         const canConfirm=!!(st.canConfirm&&local==='stored'&&st.rows?.some(r=>r.id===receipt?.id&&r.mine));
-        return {...st,local,canConfirm};
+        return {...st,local,canConfirm,rows:(st.rows||[]).map(x=>({...x,here:!!(x.mine && x.id===receipt?.id && local==='stored')}))};
       }
       throw error('REVIEW_CHANGED');
     } catch(e){return {mode:st?.mode||'offline',role:st?.role||'other',rows:st?.rows||[],local:'error',
       canConfirm:false,issue:errors[e.code]||'家庭存档暂时无法核对，本机进度已保留。'}}
   }
-  async function confirm(report,selected,password) {
+  async function confirm(report,selected,password,sources=report.rows.map(x=>x.id)) {
     if(!report?.canConfirm||!password||report.role!=='mom')throw error('OWNER_REVIEW_REQUIRED');
     const row=report.rows.find(x=>x.id===selected);
     const receipt=read(s,RECEIPT);
-    if(!row||!report.rows.some(x=>x.mine&&x.id===receipt?.id)||
+    if(!row||!Array.isArray(sources)||sources.length!==2||!sources.includes(selected)||
+      !sources.includes(receipt?.id)||!report.rows.some(x=>x.here&&x.id===receipt?.id)||
+      !report.rows.some(x=>x.role==='grandma'&&sources.includes(x.id))||
       receipt.sha256!==await sha256Hex(snapshot(s,standalone)))throw error('REVIEW_CHANGED');
     const out=await post('confirm',{account:R5_PARENT_ACCOUNTS.find(x=>x.id==='growth_mom')?.id,password,
-      expected_revision:report.revision,confirmation:{selected,sources:report.rows.map(x=>x.id).sort(),balance:row.coins,accept:true}});
+      expected_revision:report.revision,confirmation:{selected,sources:[...sources].sort(),balance:row.coins,accept:true}});
     if(out.status!=='CONFIRMED')throw error(out.status);
     return {mode:'active',local:'stored',role:'mom',revision:out.revision,rows:[],canConfirm:false};
   }
   async function enter() {
-    const st=await status();
+    let st;
+    try{st=await status(Math.min(5000,timeout))}
+    catch(e){
+      if(e.code!=='OFFLINE')throw e;
+      await new Promise(resolve=>setTimeout(resolve,150));
+      st=await status(Math.min(6500,timeout));
+    }
     if(st.mode!=='active')return st.mode;
     const auth=await authorization(st);
     if(auth.local==='changed')throw error('REVIEW_REQUIRED');
     await runner.join(st,auth);
     return 'active';
   }
-  return {inspect,confirm,enter,runner,status,backup};
+  return {inspect,confirm,enter,runner,status,backup,collectPurchase};
 }
 const make=()=>createBridge({currentDevice:getDevice});
 export const inspectPair=()=>make().inspect();
-export const confirmPair=(report,id,password)=>make().confirm(report,id,password);
+export const confirmPair=(report,id,password,sources)=>make().confirm(report,id,password,sources);
 

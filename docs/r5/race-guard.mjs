@@ -50,6 +50,26 @@ export const ready = (async () => {
     heartbeatSeconds: R5_CONFIG.heartbeatSeconds,
     onPaused: () => console.info('[r5] 切到后台，云端计时已暂停'),
   });
+  // 换图前的页面只停止本地心跳。若新页面没能接管，必须用交接时的
+  // 原会话结束计时。仅结束原会话，不能关闭已经轮换的会话或无凭证的普通入口。
+  let handoffExit, closingDuringStart = false;
+  function closeUnusedHandoff() {
+    if (handoffExit || !resumeSessionId || transferred || closingDuringStart || session.active ||
+        gate.currentSessionId() !== resumeSessionId) return;
+    const panel = document.getElementById('r5-family-check');
+    const note = panel && document.createElement('div');
+    if (note) {
+      note.setAttribute('role', 'status');
+      note.textContent = '正在结束换赛道前的计时…';
+      panel.appendChild(note);
+    }
+    // gate.stop 自带 keepalive，页面在核对中途被关闭也只发送一次。
+    handoffExit = gate.stop('exit').then(st => st?.active === false, () => false).then(ended => {
+      if (note) note.textContent = ended
+        ? '换赛道前的计时已结束。'
+        : '暂时无法确认上一局是否已停止计时，请联网后在通行证查看剩余时间。';
+    });
+  }
   const guard = createGuard({
     doc: document,
     gate,
@@ -103,8 +123,10 @@ export const ready = (async () => {
     } catch { /* ignore */ }
   }, false);
   window.addEventListener('pagehide', event => {
-    if (!startRequested) { leftBeforeStart = true; return; }
-    if (transferred) return;
+    if (transferred || handoffExit) return;
+    if (!startRequested) { leftBeforeStart = true; closeUnusedHandoff(); return; }
+    // start 尚未返回时由下面的 session.end 接管，防止其与启动异常路径重复 stop。
+    closingDuringStart = !session.active;
     if (trackHandoffTimer !== null && session.active && !guard.isExpired() && !guard.isLocked()) {
       // 新页 start 会接管同一个计时会话。旧页仅停本地心跳，避免迟到的 stop 与 start 竞争。
       clearTimeout(trackHandoffTimer);
@@ -130,7 +152,7 @@ export const ready = (async () => {
   window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
     // 已移交的旧页面从缓存恢复时不能继续开车，也不能用旧 sid 再次启动或关闭新会话。
-    if (leftBeforeStart || transferred || trackHandoffTimer !== null) {
+    if (leftBeforeStart || transferred || handoffExit || trackHandoffTimer !== null) {
       transferred = true;
       clearTimeout(trackHandoffTimer);
       session.destroy();
@@ -143,7 +165,10 @@ export const ready = (async () => {
   window.__R5_GUARD__ = guard;
   try {
     const result = await guard.boot();
-    if (!result.ok) console.info('[r5] 未放行:', result.reason || result.error);
+    if (!result.ok) {
+      closeUnusedHandoff();
+      console.info('[r5] 未放行:', result.reason || result.error);
+    }
     if (result.ok) {
       requestBirthdayClaim = async () => {
         if (device !== getDevice() || guard.isLocked() || guard.isExpired()) return null;
@@ -155,6 +180,7 @@ export const ready = (async () => {
     }
     return !!result.ok;
   } catch (e) {
+    closeUnusedHandoff();
     console.error('[r5] 守卫异常:', e);
     clearGrant();
     guard.lockDown('net', 'R5_GATEWAY_ERROR');

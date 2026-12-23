@@ -15,6 +15,8 @@ const balance = row => hasBalance(row) ? row.coins.toLocaleString('zh-CN') + ' �
 const windowHint = '请用孩子原来玩赛车的窗口打开通行证。平时点桌面图标就从图标进入，在浏览器里玩就用原来的浏览器。';
 const mergeRule = '金币和当前车使用选中的一份，余额不相加。两边的车库和通关记录合并，碎片、碎片车和生日车以云端为准。';
 const keepBackups = '妈妈和外婆的原始存档都会保留备份。';
+const unselected = '未选中的窗口保留原备份，不参与合并，也不会自动覆盖。';
+const storyOnly = '只有剧情记录，按初始车库显示';
 const syncHint = '换手机前，请先联网结束上一局，再在另一台手机上重新进入赛车。';
 
 function stamp(at) {
@@ -53,15 +55,22 @@ function note(title, detail, tone = '') {
   return box;
 }
 
-function card(role, row, choose) {
+const sourceWindow = row => row.standalone === true ? '桌面图标' : row.standalone === false ? '浏览器窗口' : '窗口未知';
+const sourceLabel = (report,row) => names[row.role] + ' ' + (report.rows.filter(item=>item.role === row.role).indexOf(row) + 1);
+function card(role, row, choose, title) {
   const box = node('article');
-  box.append(node('h3', names[role] + '的手机'));
+  box.append(node('h3', title || names[role] + '的手机'));
   if (!row) {
     box.append(node('p', '等待备份', 'family-detail'));
     return box;
   }
-  const source = row.standalone === true ? '桌面图标' : row.standalone === false ? '浏览器窗口' : '窗口未知';
-  box.append(node('p', source, 'family-detail'), node('p', balance(row), 'family-balance'));
+  if (row.here) {
+    const here = node('strong', '当前窗口');
+    here.style.cssText = 'color:#155399;background:#e6f1ff;border-radius:6px;padding:2px 6px;font-size:12px;align-self:flex-start;margin-bottom:4px';
+    box.append(here);
+  }
+  box.append(node('p', sourceWindow(row), 'family-detail'), node('p', balance(row), 'family-balance'));
+  if (row.storyOnly) box.append(node('p', storyOnly, 'family-detail'));
   const details = node('dl');
   const unlocked = Array.isArray(row.vehicles) ? [...new Set(row.vehicles)] : [];
   const fields = [
@@ -100,9 +109,10 @@ export function createFamilyPanel(dialog) {
     const rows = report.rows || [];
     const pairs = ['mom','grandma'].map(role => rows.filter(row => row.role === role));
     const duplicate = pairs.some(group => group.length > 1);
-    const ready = rows.length === 2 && pairs.every(group => group.length === 1) &&
-      rows.every(row => row.id && hasBalance(row)) && rows[0].id !== rows[1].id;
-    const canChoose = mode === 'collect' && ready && report.role === 'mom' && report.canConfirm === true;
+    const ready = pairs.every(group => group.some(row => row.id && hasBalance(row))) &&
+      rows.length === pairs.flat().length && new Set(rows.map(row=>row.id)).size === rows.length;
+    const canChoose = mode === 'collect' && ready && report.role === 'mom' && report.canConfirm === true &&
+      (!duplicate || pairs[0].filter(row=>row.here && hasBalance(row)).length === 1);
     if (mode === 'off') {
       content.append(note('家庭同步尚未开启', '本次没有备份或合并存档。'));
     } else if (mode === 'active') {
@@ -128,7 +138,8 @@ export function createFamilyPanel(dialog) {
       };
       const title = duplicate ? '同一位家长有多份备份' : (status[local] || '核对两台手机的进度');
       let hint = windowHint + ' 两台都备份后，点下方刷新。';
-      if (duplicate) hint = '已暂停合并，不会自动选取。' + windowHint + ' 刷新后仍有多份，请先核对来源。';
+      if (duplicate && canChoose) hint = '请先结束游戏并刷新备份，再为妈妈和外婆各选一个窗口。妈妈只能选当前窗口。' + unselected;
+      else if (duplicate) hint = '请在妈妈原来玩赛车的窗口打开家庭存档并刷新。' + unselected;
       else if (canChoose) hint = '两份备份已到齐。请先在两台手机上结束游戏并刷新备份，再选择要保留的金币余额。';
       else if (ready && report.role !== 'mom') hint = '两份备份已到齐。请在妈妈手机上打开家庭存档并刷新，完成确认。';
       else if (ready) hint = '暂时无法合并。' + windowHint + ' 核对后再刷新。';
@@ -139,19 +150,74 @@ export function createFamilyPanel(dialog) {
     if (issue) content.append(node('p', issue, 'family-note family-warn'));
     if (mode === 'collect' || (mode === 'active' && rows.length)) {
       if (mode === 'active') content.append(node('h3', '首次备份记录（非实时余额）'));
-      const grid = node('div', '', 'family-grid');
-      for (const [index, role] of ['mom','grandma'].entries()) {
-        const list = pairs[index];
-        if (!list.length) grid.append(card(role));
-        for (const row of list) grid.append(card(role, row, canChoose ? chosen => confirmView(report, chosen) : null));
+      if (duplicate && canChoose) {
+        pickSources(report, pairs);
+      } else {
+        const grid = node('div', '', 'family-grid');
+        const selectedRows = pairs.flat();
+        for (const [index, role] of ['mom','grandma'].entries()) {
+          const list = pairs[index];
+          if (!list.length) grid.append(card(role));
+          for (const row of list) grid.append(card(role, row, canChoose ? chosen => confirmView(report, chosen, selectedRows) : null, duplicate ? sourceLabel(report,row) : ''));
+        }
+        content.append(grid);
       }
-      content.append(grid);
       if (mode === 'collect') content.append(node('p', mergeRule + keepBackups, 'family-detail'));
     }
     content.append(button('刷新家庭存档', refresh));
   }
 
-  function confirmView(report, chosen) {
+  function pickSources(report, pairs) {
+    const selectedRows = [null,null];
+    const summary = node('p', '请选择妈妈和外婆的备份。', 'family-detail');
+    summary.setAttribute('role','status');
+    const next = button('对比选中的两份', () => {
+      if (selectedRows.every(Boolean)) compareSources(report,selectedRows);
+    }, true);
+    next.disabled = true;
+    for (const [index, group] of pairs.entries()) {
+      const grid = node('div', '', 'family-grid');
+      const options = [];
+      for (const row of group) {
+        const title = sourceLabel(report,row);
+        const box = card(row.role,row,null,title);
+        if (group.length === 1) box.style.gridColumn = '1 / -1';
+        if (row.role === 'mom' && !row.here) {
+          box.append(node('p', '要用这份，请回到对应的妈妈手机窗口。', 'family-detail'));
+        } else if (row.id && hasBalance(row)) {
+          const pick = button('选择' + title, () => {
+            selectedRows[index] = row;
+            for (const option of options) {
+              const active = option.row === row;
+              option.pick.setAttribute('aria-pressed', String(active));
+              option.pick.classList.toggle('family-primary',active);
+              option.box.style.boxShadow = active ? 'inset 0 0 0 2px #155fc6' : '';
+            }
+            summary.textContent = selectedRows.map((r,i)=>r ? '已选' + sourceLabel(report,r) : (i ? '外婆待选' : '妈妈待选')).join(' · ');
+            next.disabled = !selectedRows.every(Boolean);
+          });
+          pick.setAttribute('aria-pressed','false');
+          options.push({pick,box,row});
+          box.append(pick);
+        }
+        grid.append(box);
+      }
+      content.append(grid);
+    }
+    content.append(summary,next);
+  }
+
+  function compareSources(report,selectedRows) {
+    reset();
+    const grid = node('div', '', 'family-grid');
+    for (const row of selectedRows) {
+      grid.append(card(row.role,row,chosen=>confirmView(report,chosen,selectedRows),sourceLabel(report,row)));
+    }
+    content.append(note('选择一份金币余额', mergeRule + unselected),grid,
+      button('重新选择窗口',()=>showReport(report)),button('刷新家庭存档',refresh));
+  }
+
+  function confirmView(report, chosen, selectedRows) {
     reset();
     const form = node('form');
     form.autocomplete = 'off';
@@ -168,9 +234,15 @@ export function createFamilyPanel(dialog) {
     submit.type = 'submit';
     submit.disabled = true;
     password.addEventListener('input', () => { submit.disabled = submitting || !password.value; });
-    const cancel = button('取消，返回对比', () => showReport(report));
-    form.append(node('h3', '请妈妈再次确认'), node('p', mergeRule + keepBackups), node('p', syncHint, 'family-detail'), label, feedback, submit, cancel);
-    const source = (chosen.standalone ? '桌面图标' : '浏览器窗口') + ' · ' + stamp(chosen.at);
+    const multi = report.rows.length > 2;
+    const cancel = button('取消，返回对比', () => multi ? compareSources(report,selectedRows) : showReport(report));
+    form.append(node('h3', '请妈妈再次确认'));
+    if (chosen.storyOnly) form.append(node('p', storyOnly + '。确认后以 0 金币开始。', 'family-note family-warn'));
+    if (multi) {
+      for (const row of selectedRows) form.append(node('p', sourceLabel(report,row) + ' · ' + sourceWindow(row) + ' · ' + stamp(row.at), 'family-detail'));
+    }
+    form.append(node('p', mergeRule + keepBackups + (multi ? unselected : '')), node('p', syncHint, 'family-detail'), label, feedback, submit, cancel);
+    const source = sourceWindow(chosen) + ' · ' + stamp(chosen.at);
     content.append(note('将使用' + names[chosen.role] + '手机的 ' + balance(chosen), '当前车为' + car(chosen.current) + '。' + source), form);
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -178,7 +250,7 @@ export function createFamilyPanel(dialog) {
       submitting = close.disabled = password.disabled = submit.disabled = cancel.disabled = true;
       feedback.textContent = '正在核验并合并，请稍候…';
       try {
-        const request = confirmPair(report, chosen.id, password.value);
+        const request = confirmPair(report, chosen.id, password.value, selectedRows.map(row => row.id));
         password.value = '';
         const next = await request;
         if (next?.mode !== 'active') throw new Error('未能确认合并结果，请返回对比并刷新。');

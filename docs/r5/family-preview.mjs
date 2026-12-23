@@ -11,12 +11,12 @@ function badge(state) {
     el.style.cssText='position:fixed;z-index:500;top:calc(4px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;background:#162c48eb;color:white;font:12px system-ui;border-radius:12px;padding:5px 10px;white-space:nowrap';
     document.body.append(el);
   }
-  el.textContent='进度保存在本机，等待同步';
+  el.textContent=state==='reopen'?'家庭档已确认，请结束本局后重新进入赛车':'进度保存在本机，等待同步';
 }
 function refresh(){
   if(mode==='active')return bridge.runner.sync();
   if(mode==='collect')return bridge.inspect().then(r=>{
-    if(r.mode==='active')badge('pending');
+    if(r.mode==='active')badge('reopen');
   }).catch(()=>{});
 }
 export function scheduleFamilySync(){
@@ -51,7 +51,8 @@ export async function prepareFamilyPreview() {
     if(!localStorage.getItem(JOURNAL)&&e.code==='R5_NOT_FOUND'){mode='off';return true}
     return blocked(e);
   }
-  if(mode==='active')globalThis.__R5_FAMILY__=Object.freeze({purchase:bridge.runner.purchase});
+  if(mode==='active')globalThis.__R5_FAMILY__=Object.freeze({mode,purchase:bridge.runner.purchase});
+  if(mode==='collect')globalThis.__R5_FAMILY__=Object.freeze({mode,purchase:bridge.collectPurchase});
   return true;
 }
 export function watchFamilySave(){

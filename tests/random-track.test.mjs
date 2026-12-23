@@ -84,7 +84,7 @@ test('T4 自由探索维持隔离，入口与审核版本一致；清单登记�
   const manifest = JSON.parse(text('production-sha256.json'));
   const baseline = {
     // 家长单局授权在点击开始时移交，核对守卫、会话 SDK 与发布清单。
-    'r5/race-guard.mjs': 'a67af5e173591de903a0b570d5b4455e125148664020c76cb4111c4349961947',
+    'r5/race-guard.mjs': '4ab30e88fd5708c9023adf8e3f98e9be2022562748cbe3f245eab04394e74c56',
     'r5/r5-online.mjs': '5c44a43b44f22fb20ed03cdced5729384c4c90ffa5f6a9517ec52c286c74212a',
     'r5/config.mjs': null,
     'r5/grant.mjs': null,

@@ -22,8 +22,8 @@ const bridge = `
     if (window.offline) throw Error('simulated offline');
     return window.report;
   }
-  export async function confirmPair(report, id, password) {
-    window.submissions.push([report === window.report, id, password === 'test-pass']);
+  export async function confirmPair(report, id, password, sources) {
+    window.submissions.push([report === window.report, id, password === 'test-pass', sources]);
     if (password !== 'test-pass') throw Error('请核对妈妈的登录密码。');
     await new Promise(resolve => window.submitDone = resolve);
     return { mode:'active', role:'mom', local:'joined', revision:9, rows:report.rows, canConfirm:false };
@@ -117,7 +117,7 @@ try {
     assert.equal(await panel.isVisible(), true);
     await page.evaluate(() => { document.querySelector('#family-content form').requestSubmit(); window.submitDone(); });
     await panel.getByText('家庭同步已开启').waitFor();
-    assert.deepEqual(await page.evaluate(() => window.submissions), [[true,'b',false],[true,'b',true]]);
+    assert.deepEqual(await page.evaluate(() => window.submissions), [[true,'b',false,['a','b']],[true,'b',true,['a','b']]]);
     assert.equal(await password.count(), 0);
     assert.ok(await page.evaluate(() => !/test-pass|cancelled|wrong/.test(JSON.stringify([localStorage, sessionStorage, location.href]))));
     await refresh({ ...ready, mode:'active', local:'changed' });
@@ -131,6 +131,46 @@ try {
     assert.equal(await canPick(), 0);
     assert.match(await text(), /有多份备份/);
     await noOverflow(panel);
+    assert.equal(await panel.getByText('对比选中的两份').count(),0);
+    const multi = { ...ready, rows:[
+      { ...mom, mine:true, here:false, id:'c', standalone:false, coins:444 },
+      grandma, { ...mom, mine:true, here:true, current:'red', storyOnly:true, vehicles:[], missing:['lrv2.garage.coins','lrv2.garage.current'] }, { ...grandma, id:'d', standalone:true, coins:1510 },
+    ] };
+    await refresh(multi);
+    assert.equal(await panel.getByText('当前窗口',{exact:true}).count(),1);
+    assert.match(await text(), /只有剧情记录，按初始车库显示/);
+    assert.match(await text(), /金币、当前车/);
+    assert.equal(await panel.getByRole('button',{name:'选择妈妈 1'}).count(),0);
+    assert.match(await text(), /未选中的窗口保留原备份/);
+    const compare = panel.getByRole('button',{name:'对比选中的两份'});
+    assert.ok(await compare.isDisabled());
+    await click('选择妈妈 2');
+    assert.ok(await compare.isDisabled());
+    await click('选择外婆 1');
+    await click('选择外婆 2');
+    await noOverflow(panel);
+    await compare.click();
+    assert.equal(await panel.locator('article').count(),2);
+    assert.ok(!(await text()).includes('12,345 金币'));
+    await click('选妈妈的金币');
+    assert.match(await text(), /确认后以 0 金币开始/);
+    await click('取消，返回对比');
+    await click('选外婆的金币');
+    assert.match(await text(), /将使用外婆手机的 1,510 金币/);
+    await click('取消，返回对比');
+    await click('重新选择窗口');
+    assert.ok(await compare.isDisabled());
+    await click('选择外婆 2');
+    await click('选择妈妈 2');
+    await compare.click();
+    await click('选外婆的金币');
+    await password.fill('test-pass');
+    await submit.click();
+    await page.evaluate(() => window.submitDone());
+    await panel.getByText('家庭同步已开启').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.submissions.at(-1)), [true,'d',true,['a','d']]);
+    await refresh({...multi,canConfirm:false});
+    assert.equal(await compare.count(),0);
     await page.setViewportSize({ width:640, height:320 });
     await noOverflow(panel);
     await refresh({ ...ready, canConfirm:false, role:'grandma' });

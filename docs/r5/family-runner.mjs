@@ -66,7 +66,10 @@ export function createRunner({storage:s,post,family,journalKey:key,error,onResto
   async function run(view) {
     for(let retry=0;retry<8;retry++) {
       const j=capture(),before=snap(s),prior=s.getItem(key);
-      const patch=delta(readLocalSave(s),j.base);
+      const local=readLocalSave(s);
+      const accounted=(j.coins??0)+j.pending.reduce((n,e)=>n+e.coin_delta,0);
+      if((local.coins.coins??0)>accounted)throw error('REVIEW_REQUIRED');
+      const patch=delta(local,j.base);
       const dirty=!!(j.pending.length||Object.keys(patch).length);
       let st=view;view=null;
       if(dirty) {
@@ -83,7 +86,10 @@ export function createRunner({storage:s,post,family,journalKey:key,error,onResto
         if(latest.baseline!==j.baseline||latest.rev>st.revision)continue;
         latest.pending=latest.pending.filter(e=>!ids.has(e.event_id));
         if(latest.pending.length||!unchanged(s,before)||prior!==s.getItem(key)){
-          latest.rev=st.revision;save(latest);continue;
+          // An acknowledged event is not a completed restore. Keep the last
+          // applied revision until every changed key has actually been written.
+          latest.coins+=batch.reduce((n,e)=>n+e.coin_delta,0);
+          save(latest);view={...st,status:'OK'};continue;
         }
         restore(st,latest);
       } else {
