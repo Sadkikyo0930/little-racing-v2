@@ -12,6 +12,7 @@ import { n as createKart, t as characters } from '../model-MAgXfVWW.js';
 
 // [yaw in radians, camera elevation in degrees, zoom, vertical and lateral aim]
 const poses = {
+  frag_aurora: [.81, 11.1, .876, -.156, .076],
   'bubble-rescue': [.806, 10.25, .857, -.036, .024],
   'tiger-kart': [.78, 8.5, .87, -.126, -.07],
   'monster-truck': [.75, 8.5, .84, -.143, .035],
@@ -32,7 +33,7 @@ function driver() {
 }
 
 async function displayModel(id) {
-  if (id === 'bubble-rescue') {
+  if (id === 'bubble-rescue' || id === 'frag_aurora') {
     await loadRiggedKart(id);
     return createRiggedKart(id, {garage:true}).group;
   }

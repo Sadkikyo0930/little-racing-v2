@@ -5,7 +5,7 @@ const names = { mom: '妈妈', grandma: '外婆' };
 const vehicles = new Map(Object.entries({
   red: '红色赛车', turtle: '海龟冲浪车', moto: '闪电小摩托', scholar: '学习奖励车',
   'bubble-rescue': '泡泡消防车', 'tiger-kart': '虎啸流星', 'monster-truck': '雷霆巨兽',
-  frag_common: '雷霆破晓', frag_rare: '秋名疾影', frag_car_common_01:'雷霆破晓', frag_car_rare_01:'秋名疾影',
+  frag_aurora: '极光飞梭', frag_car_aurora_01: '极光飞梭', frag_common: '雷霆破晓', frag_rare: '秋名疾影', frag_car_common_01:'雷霆破晓', frag_car_rare_01:'秋名疾影',
   'birthday-star-6': '六星闪耀', 'six-star-supercar-2026': '六星闪耀',
 }));
 const car = id => vehicles.get(id) || id || '未记录';
@@ -72,7 +72,7 @@ function card(role, row, choose, title) {
   box.append(node('p', sourceWindow(row), 'family-detail'), node('p', balance(row), 'family-balance'));
   if (row.storyOnly) box.append(node('p', storyOnly, 'family-detail'));
   const details = node('dl');
-  const unlocked = Array.isArray(row.vehicles) ? [...new Set(row.vehicles)] : [];
+  const unlocked = Array.isArray(row.vehicles) ? [...new Set(row.vehicles.map(id => id === "frag_car_aurora_01" ? "frag_aurora" : id))] : [];
   const fields = [
     ['当前车', car(row.current)],
     ['已解锁车辆' + (unlocked.length ? ' · ' + unlocked.length + ' 辆' : ''), unlocked.map(car).join('、') || '未记录'],

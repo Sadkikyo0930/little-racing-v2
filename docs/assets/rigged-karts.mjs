@@ -8,7 +8,14 @@ import { createCFlame } from './c-flame.mjs';
 
 const codes = ['FL', 'FR', 'RL', 'RR'];
 const RESCUE = 'bubble-rescue';
+const SHUTTLE = 'frag_aurora';
+let lightDrive;
 const configs = {
+  [SHUTTLE]: {
+    scale: 1, road: 0, driver: true, steerMax: 16,
+    cam: { dist: 7.54, height: 4.0, lookY: 1.23, lookAhead: 4.4 },
+    camShort: { dist: 7.94, height: 4.27, lookY: 1.21, lookAhead: 4.1 },
+  },
   [RESCUE]: {
     scale: 1, road: 0, driver: true, steerMax: 16,
     cam: { dist: 7.4, height: 4.22, lookY: 1.3, lookAhead: 4.7 },
@@ -49,6 +56,14 @@ async function rescueDriver() {
 }
 
 async function loadKartScene(id, config) {
+  if (id === SHUTTLE) {
+    const [parts,hero] = await Promise.all([import('../packs/CAR-001/r2/entry.mjs'), rescueDriver()]);
+    const {root} = parts.buildAurora();
+    lightDrive = parts.lightDrive;
+    hero.name = 'HeroADriving';
+    root.getObjectByName('DriverMount').add(hero);
+    return root;
+  }
   if (id === RESCUE) {
     const [{ buildRescue }, hero] = await Promise.all([import('./bubble-rescue.mjs'), rescueDriver()]);
     const { root, attach } = buildRescue();
@@ -119,7 +134,7 @@ export function createRiggedKart(id, { garage = false } = {}) {
   body.add(model);
   group.add(body);
   // RELEASE-07: boss-approved C-scheme flame, body-local outlets, no legacy column.
-  const cFlame = garage || id === RESCUE ? null : createCFlame();
+  const cFlame = garage || id === SHUTTLE || id === RESCUE ? null : createCFlame();
   if (cFlame) {
     cFlame.setCar(id);
     body.add(cFlame.root);
@@ -130,7 +145,7 @@ export function createRiggedKart(id, { garage = false } = {}) {
   }
 
   // The main race animator expects a driver transform. The empty handle needs no mesh.
-  const driver = id === RESCUE ? model.getObjectByName('DriverMount') : new Group();
+  const driver = id === RESCUE || id === SHUTTLE ? model.getObjectByName('DriverMount') : new Group();
   if (config.driver && !model.getObjectByName('DriverMount').getObjectByName('HeroADriving')) {
     const hero = createHeroADriver({ y: 0, z: 0, scale: 1 });
     model.getObjectByName('DriverMount').add(hero);
@@ -156,9 +171,10 @@ export function createRiggedKart(id, { garage = false } = {}) {
 
   const rescue = id === RESCUE ? attachRescue(model) : null;
   if (rescue) group.rescue = rescue;
-  const visualHook = rescue ? (kart, dt) => rescue.update(dt, {
+  const jets = !garage && id === SHUTTLE ? lightDrive(model) : null;
+  const visualHook = jets || (rescue ? (kart, dt) => rescue.update(dt, {
     speed: kart.speed, steer: kart.steerVisual, drift: kart.drifting, boost: kart.boostTime > 0,
-  }) : undefined;
-  return { group, body, driver, driverLean: rescue ? .32 : 0, visualHook, wheels, blob, flames: [], cFlame, wheelRadius: wheels[0].radius,
+  }) : undefined);
+  return { group, body, driver, driverLean: jets ? .28 : rescue ? .32 : 0, visualHook, wheels, blob, flames: [], cFlame, wheelRadius: wheels[0].radius,
     steerMax: config.steerMax * Math.PI / 180, cam: config.cam, camShort: config.camShort };
 }
