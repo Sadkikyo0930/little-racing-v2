@@ -2,7 +2,7 @@
 // purchase/equip handlers continue to belong to the game's existing garage.
 const slots = ['tiger-kart','monster-truck','red','turtle','moto','frag_common','frag_rare','scholar','birthday-star-6'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const file = name => new URL(name + '.webp', import.meta.url).href;
+const file = name => new URL(name.startsWith('frag_aurora') ? '../../packs/CAR-001/r2/' + name + '.webp' : name + '.webp', import.meta.url).href;
 function picture(name, priority) {
   const img = new Image();
   img.alt = '';
@@ -35,7 +35,7 @@ const photos = new Map();
 export function prime(id) {
   const network = navigator.connection;
   if (network?.saveData || network?.effectiveType?.includes('2g') ||
-      (!slots.includes(id) && id !== 'bubble-rescue') || photos.has(id)) return;
+      (!slots.includes(id) && id !== 'bubble-rescue' && id !== 'frag_aurora') || photos.has(id)) return;
   const img = picture(id,'low');
   photos.set(id,img);
   img.decode().catch(() => { if (photos.get(id) === img) photos.delete(id); });
@@ -62,8 +62,8 @@ const gauges = [
 
 const sprite = id => {
   // Keep the nine existing positions and their cached atlas unchanged.
-  if (id === 'bubble-rescue') {
-    return `<span class="pit-mini" data-car="${id}" style="background:center/contain no-repeat url('${file('bubble-rescue-mini')}')" aria-hidden="true"></span>`;
+  if (id === 'bubble-rescue' || id === 'frag_aurora') {
+    return `<span class="pit-mini" data-car="${id}" style="background:center/contain no-repeat url('${file(id+'-mini')}')" aria-hidden="true"></span>`;
   }
   const pos = slots.indexOf(id);
   return `<span class="pit-mini" data-car="${id}" style="background-position:${(pos%3)*50}% ${Math.floor(pos/3)*50}%" aria-hidden="true"></span>`;
@@ -183,6 +183,9 @@ export class Showroom {
     });
     pUnlock.hidden = isOwned(state) || state === 'buyable';
     for (const btn of cards.children) btn.setAttribute('aria-pressed', String(btn.dataset.id === car.id));
+    if (car.id === 'frag_aurora') {
+      panel.querySelector('.gpDesc').textContent = isOwned(state) ? '漂移点亮双环，出弯喷出冰芯脉冲。' : car.desc;
+    }
     this.fitPanel();
     this.reveal();
     if (this.id === car.id) return;
